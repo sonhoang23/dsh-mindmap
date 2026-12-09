@@ -4,6 +4,7 @@ export interface Rect { x:number; y:number; width:number; height:number }
 export interface EditorGeometry { anchor?:Rect; viewport:Rect }
 export type Direction = 'left'|'right'|'up'|'down'
 export type DropPosition = 'before'|'child'|'after'
+export interface DropPreview { rect?:Rect; position?:DropPosition; valid:boolean; message:string; point:{x:number;y:number} }
 const clamp=(v:number,lo:number,hi:number)=>Math.min(Math.max(v,lo),Math.max(lo,hi))
 export function intersects(a:Rect,b:Rect) {
   return a.x+a.width>b.x && a.x<b.x+b.width && a.y+a.height>b.y && a.y<b.y+b.height

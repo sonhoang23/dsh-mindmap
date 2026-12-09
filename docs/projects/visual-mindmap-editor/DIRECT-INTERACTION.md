@@ -4,12 +4,15 @@
 
 | ID | Scope | Status |
 | --- | --- | --- |
-| DI1 | Inline label edit and provisional node creation, Enter/Esc/valid blur | IN_PROGRESS |
-| DI2 | Floating selected-node toolbar, more menu, compact history/save, picker fallback | IN_PROGRESS |
-| DI3 | Canvas-scoped Tab/Shift+Tab, spatial arrow navigation and IME handling | IN_PROGRESS |
-| DI4 | Dedicated drag handle, before/child/after destination, atomic verified move | TODO |
+| DI1 | Inline label edit and provisional node creation, Enter/Esc/valid blur | LIVE_PENDING |
+| DI2 | Floating selected-node toolbar, more menu, compact history/save, picker fallback | LIVE_PENDING |
+| DI3 | Canvas-scoped Tab/Shift+Tab, spatial arrow navigation and IME handling | LIVE_PENDING |
+| DI4 | Dedicated drag handle, before/child/after destination, atomic verified move | IN_PROGRESS |
 | DI5 | Mobile visual viewport, regression tests, documentation, live acceptance | TODO |
 
 Design: public screenRect and render/zoom/fold events drive CSS-pixel overlay. No shadow DOM edits. New node is provisional until valid text is applied, so cancel leaves Markdown/undo untouched. Leaf deletion without dialog, subtree deletion still confirms; undo available. Escape deselects canvas, then Tab traverses normally; inputs preserve native focus/IME. Keep advanced functions hidden in more menu and accessible picker available. Drag begins on dedicated handle, not canvas body, to preserve pan and pinch. All live interaction still requires DSH acceptance.
 
 Baseline: addf100b; prior CI 93/93, artifact workflow success. Prior user feedback confirms basic CRUD usable but cumbersome, not full acceptance.
+
+- DI1–DI3 CI [48269359970](https://github.com/sonhoang23/dsh-mindmap/actions/runs/48269359970): 96/96 tests, typecheck/build/bundle audit. No live UI acceptance yet.
+- DI4: dedicated pointer-capture handle, drag/drop marker and ghost, exact destination validation cached per node/zone, staged atomic move (one undo), stale/cycle/opaque/root guard, no clipboard mutation. CI pending.

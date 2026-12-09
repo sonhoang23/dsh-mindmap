@@ -7,8 +7,8 @@
 - Latest verified implementation: 6d3d60565f540897015280e25c7171ac92504ebd (CI 48216442365)
 - Last completed work: P0/P1 source implementation, stabilization and automated checks; user/developer docs updated. Real DSH acceptance has not been run.
 - Task status: 17/34 DONE, 16/34 LIVE_PENDING, 1/34 BLOCKED (release gate). LIVE_PENDING includes live-only tasks, not completed acceptance.
-- Current phase: MM-DIRECT redesign (DI1–DI3 under verification); live acceptance still pending.
-- Next task: verify DI1–DI3 CI, fix failures, implement DI4 drag/drop, DI5 mobile polish/docs and record live acceptance gaps. See DIRECT-INTERACTION.md.
+- Current phase: MM-DIRECT DI4 drag/drop under verification; DI1–DI3 automated checks passed.
+- Next task: verify DI4 CI, polish interaction edge cases, update README/user guide/acceptance and record live gaps.
 - Existing state feature: source already on main; CI at baseline run 48200426626 passed. This does not establish CRUD or real-device acceptance.
 - Checks: latest implementation CI 48216442365 passed 93/93 tests (14 files), typecheck, build and browser bundle audit. Final documentation/artifact-workflow CI pending at commit creation. Earlier failures and fixes recorded below.
 - Open risks: unverified real DSH renderer hit/selection, layout/keyboard/accessibility, mobile touch/IME, host lifecycle/conflict and persistent-state regression; source-only benchmark does not measure browser rendering. Native source write remains unsupported; Setext, opaque/disjoint notes and ambiguous structures may be raw-editor only.
@@ -83,3 +83,5 @@
 
 ### Direct Interaction redesign
 - Owner tried P0/P1 and requested fewer steps and direct canvas editing. Added anchored inline form, provisional creation, selected-node toolbar, compact global controls, scoped Tab/arrow navigation and visual viewport geometry. Await CI; dedicated drag/drop follows.
+
+- DI1–DI3 CI 48269359970 passed 96/96. Added dedicated drag handle and target marker with atomic validated move, before/child/after zones, cancellation and stale guard. Await DI4 CI.

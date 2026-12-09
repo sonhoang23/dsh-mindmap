@@ -5,7 +5,7 @@ import type { NodeRef, NodeSourceMap } from './node-source-map.ts'
 import type { EditorShortcut } from './editor-shortcuts.ts'
 import type { AdvancedAction } from './advanced-node-editor.ts'
 import { intersects, placeOverlay } from './editor-geometry.ts'
-import type { EditorGeometry, Rect } from './editor-geometry.ts'
+import type { DropPreview, EditorGeometry, Rect } from './editor-geometry.ts'
 
 export type EditorRequest = { action: EditorShortcut | 'updateNotes' | 'deletePromote' | 'more'; sequence:number }
 interface Props {
@@ -21,6 +21,10 @@ interface Props {
   onAdvanced(ref:NodeRef,action:AdvancedAction):boolean
   onClearClipboard():void
   onFormActive(active:boolean,finish?:()=>boolean):void
+  dragPreview?:DropPreview
+  onDragStart(ref:NodeRef):boolean
+  onDragMove(x:number,y:number):void
+  onDragEnd(cancelled:boolean,x?:number,y?:number):void
 }
 type InputMode='rename'|'addChild'|'addSibling'|'updateNotes'
 type InputState={mode:InputMode;ref:NodeRef;value:string;original:string}
@@ -37,6 +41,20 @@ export function NodeEditorUI(p:Props) {
   const formRef=useRef<HTMLFormElement|null>(null)
   const menuRef=useRef<HTMLDivElement|null>(null)
   const composing=useRef(false)
+  const dragPointer=useRef<{id:number;startX:number;startY:number;handle:HTMLButtonElement;moved:boolean}|undefined>()
+  const dragEnd=(cancelled:boolean,x?:number,y?:number)=>{
+    const session=dragPointer.current
+    if(!session)return
+    dragPointer.current=undefined
+    p.onDragEnd(cancelled||!session.moved,x,y)
+    if(session.handle.hasPointerCapture(session.id))session.handle.releasePointerCapture(session.id)
+    p.onFocusCanvas()
+  }
+  useEffect(()=>{
+    const escape=(event:KeyboardEvent)=>{if(event.key==='Escape'&&dragPointer.current){event.preventDefault();event.stopPropagation();dragEnd(true)}}
+    window.addEventListener('keydown',escape,true)
+    return()=>{window.removeEventListener('keydown',escape,true);if(dragPointer.current)dragEnd(true)}
+  },[])
   const notes=more||input?.mode==='updateNotes' ? node&&p.map?editableNodeNotes(p.map,node.ref):undefined : undefined
   const editable=Boolean(node?.label)&&!p.busy
   const root=node?.parentId===undefined
@@ -117,7 +135,7 @@ export function NodeEditorUI(p:Props) {
   const btn=(text:string,label:string,action:()=>void,disabled=false,extra:Record<string,unknown>={})=>h('button',{type:'button',title:label,'aria-label':label,onClick:action,disabled,...extra},text)
   const view=p.geometry.viewport,anchor=p.geometry.anchor
   const visible=Boolean(anchor&&intersects(anchor,view))
-  const toolbar=placeOverlay(view,anchor,p.compact?240:212,p.compact?46:36,'toolbar')
+  const toolbar=placeOverlay(view,anchor,p.compact?288:254,p.compact?46:36,'toolbar')
   const menu=placeOverlay(view,anchor,p.compact?270:248,285,'menu')
   const inputBox=input?placeOverlay(view,anchor,input.mode==='updateNotes'?300:Math.max(160,anchor?.width??180),
     input.mode==='updateNotes'?210:Math.max(p.compact?46:36,Math.min(110,(anchor?.height??36)+8)),
@@ -134,12 +152,32 @@ export function NodeEditorUI(p:Props) {
         h('option',{value:''},'Chọn node'),
         ...(p.map?.nodes.map(n=>h('option',{key:n.ref.id,value:n.ref.id},'　'.repeat(Math.min(10,n.path.length))+(n.rawLabel??n.kind+' (chỉ đọc)')))??[]))),
       btn('Đóng','Đóng danh sách',()=>setPicker(false))):null,
-    node&&!input&&visible?h('div',{className:'dsh-mm-direct-toolbar',style:boxStyle(toolbar),role:'group','aria-label':'Thao tác node đang chọn'},
+    node&&!input&&(visible||Boolean(dragPointer.current))?h('div',{className:'dsh-mm-direct-toolbar',style:boxStyle(toolbar),role:'group','aria-label':'Thao tác node đang chọn'},
       btn('✎','Sửa tên (F2)',()=>act('rename'),!editable),
       btn('+','Thêm node con (Tab)',()=>act('addChild'),!editable,{className:'dsh-mm-add'}),
       btn('≡+','Thêm cùng cấp (Enter)',()=>act('addSibling'),!editable||root),
       btn('−','Xóa node (Delete)',()=>act('deleteSubtree'),!editable||root),
       btn('⋯','Thao tác nâng cao',()=>act('more'),p.busy,{'aria-expanded':more}),
+      btn('⠿','Kéo nhánh vào node khác hoặc trước/sau node',()=>{},!editable||root,{
+        className:'dsh-mm-drag-handle',
+        onPointerDown:(e:React.PointerEvent<HTMLButtonElement>)=>{
+          if(e.button!==0||dragPointer.current||!p.onDragStart(node.ref))return
+          e.preventDefault();e.stopPropagation();setMore(false)
+          const handle=e.currentTarget
+          dragPointer.current={id:e.pointerId,startX:e.clientX,startY:e.clientY,handle,moved:false}
+          try{handle.setPointerCapture(e.pointerId)}catch{dragEnd(true)}
+        },
+        onPointerMove:(e:React.PointerEvent<HTMLButtonElement>)=>{
+          const drag=dragPointer.current
+          if(!drag||drag.id!==e.pointerId)return
+          e.preventDefault();e.stopPropagation()
+          if(Math.hypot(e.clientX-drag.startX,e.clientY-drag.startY)>8)drag.moved=true
+          if(drag.moved)p.onDragMove(e.clientX,e.clientY)
+        },
+        onPointerUp:(e:React.PointerEvent<HTMLButtonElement>)=>{if(dragPointer.current?.id===e.pointerId){e.preventDefault();e.stopPropagation();dragEnd(false,e.clientX,e.clientY)}},
+        onPointerCancel:(e:React.PointerEvent<HTMLButtonElement>)=>{if(dragPointer.current?.id===e.pointerId)dragEnd(true)},
+        onLostPointerCapture:()=>dragEnd(true),
+      }),
     ):null,
     node&&!input&&more?h('div',{ref:menuRef,className:'dsh-mm-direct-menu',style:boxStyle(menu),role:'group','aria-label':'Thao tác nâng cao'},
       h('strong',null,node.rawLabel??'Node chỉ đọc'),
@@ -159,6 +197,10 @@ export function NodeEditorUI(p:Props) {
       p.clipboard?h('small',null,(p.clipboard.mode==='cut'?'Đã chọn cắt: ':'Đã sao chép: ')+p.clipboard.label+(p.clipboard.stale?' (đã cũ)':'')):null,
       p.clipboard?btn('Bỏ clipboard','Bỏ clipboard',p.onClearClipboard):null,
     ):null,
+    p.dragPreview?.rect?h('div',{className:'dsh-mm-drop-target '+(p.dragPreview.valid?'dsh-mm-drop-valid':'dsh-mm-drop-invalid')+' dsh-mm-drop-'+p.dragPreview.position,
+      style:{left:p.dragPreview.rect.x,top:p.dragPreview.position==='after'?p.dragPreview.rect.y+p.dragPreview.rect.height:p.dragPreview.rect.y,width:p.dragPreview.rect.width,height:p.dragPreview.position==='child'?p.dragPreview.rect.height:3},'aria-hidden':true}):null,
+    p.dragPreview?h('div',{className:'dsh-mm-drag-ghost',role:'status',style:boxStyle(placeOverlay(view,{x:p.dragPreview.point.x+12,y:p.dragPreview.point.y+12,width:0,height:0},190,54,'inline'))},
+      h('strong',null,node?.rawLabel??'Nhánh'),h('small',null,p.dragPreview.message)):null,
     input&&inputBox?h('form',{ref:formRef,className:'dsh-mm-inline'+(input.mode==='updateNotes'?' dsh-mm-notes':input.mode==='rename'?'':' dsh-mm-new'),style:boxStyle(inputBox),
       'aria-label':labels[input.mode],onSubmit:(e:{preventDefault():void})=>{e.preventDefault();submit(true)}},
       h('textarea',{ref:textRef,rows:input.mode==='updateNotes'?4:1,value:input.value,spellCheck:false,disabled:p.busy,

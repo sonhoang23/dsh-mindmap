@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { buildNodeSourceMap } from '../src/client/node-source-map.ts'
-import { advancedNodeCommand, captureBranch } from '../src/client/advanced-node-editor.ts'
+import { advancedNodeCommand, captureBranch, moveBranchTo } from '../src/client/advanced-node-editor.ts'
 import type { AdvancedAction, BranchClipboard } from '../src/client/advanced-node-editor.ts'
 const fixture='# Root\n\n## A\n- first\n  - leaf\n- second\n\n## B\n- last\n'
 const pick=(source:string,label:string,revision=0,occurrence=0)=>{
@@ -68,5 +68,37 @@ describe('advanced Markdown tree commands',()=>{
     expect(captureBranch(map,node.ref,'copy')).toBeUndefined()
     expect(command(opaque,'A','moveDown')).toMatchObject({ok:false})
     expect(command(fixture,'B','pasteChild')).toMatchObject({ok:false,code:'empty-clipboard'})
+  })
+})
+
+
+describe('atomic drag/drop destination moves',()=>{
+  function move(source:string,from:string,to:string,position:Parameters<typeof moveBranchTo>[5]){
+    const map=buildNodeSourceMap(source,0)
+    const a=map.nodes.find(n=>n.rawLabel===from)!,b=map.nodes.find(n=>n.rawLabel===to)!
+    return moveBranchTo(map,source,0,a.ref,b.ref,position)
+  }
+  it('moves entire subtree before or after a compatible destination',()=>{
+    const before=success(move(fixture,'second','first','before'))
+    expect(before.markdown).toBe(fixture.replace('- first\n  - leaf\n- second','- second\n- first\n  - leaf'))
+    expect(before.map.byId.get(before.selection.id)?.rawLabel).toBe('second')
+    const after=success(move(fixture,'first','second','after'))
+    expect(after.markdown).toBe(before.markdown)
+  })
+  it('moves branches across parents and remaps descendants',()=>{
+    const result=success(move(fixture,'first','B','child'))
+    expect(result.markdown).toBe(fixture.replace('- first\n  - leaf\n','').trimEnd()+'\n- first\n  - leaf\n')
+    const original=buildNodeSourceMap(fixture,0).nodes.find(n=>n.rawLabel==='leaf')!
+    expect(result.remap?.get(original.ref.id)).toBe(result.map.nodes.find(n=>n.rawLabel==='leaf')?.ref.id)
+    const before=success(move(fixture,'first','last','before'))
+    expect(before.map.nodes.find(n=>n.rawLabel==='first')?.path).toEqual([1,0])
+  })
+  it('rejects root moves, cycles, stale revisions, unsupported targets; no-op drop creates no patch',()=>{
+    expect(move(fixture,'Root','A','child')).toMatchObject({ok:false})
+    expect(move(fixture,'A','leaf','child')).toMatchObject({ok:false,code:'cycle'})
+    expect(move(fixture,'A','Root','before')).toMatchObject({ok:false})
+    expect(move(fixture,'first','second','before')).toMatchObject({ok:true,markdown:fixture,patches:[]})
+    const map=buildNodeSourceMap(fixture,0),from=map.nodes.find(n=>n.rawLabel==='first')!,to=map.nodes.find(n=>n.rawLabel==='last')!
+    expect(moveBranchTo(map,fixture,0,from.ref,{...to.ref,revision:1},'child')).toMatchObject({ok:false,code:'stale-revision'})
   })
 })

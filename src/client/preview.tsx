@@ -22,10 +22,10 @@ import type { NodeCommand } from './node-editor.ts'
 import { NodeEditorUI } from './node-editor-ui.tsx'
 import type { EditorRequest } from './node-editor-ui.tsx'
 import { editorShortcut, isTap } from './editor-shortcuts.ts'
-import { directionalNode } from './editor-geometry.ts'
-import type { Direction, EditorGeometry } from './editor-geometry.ts'
+import { directionalNode, dropPosition } from './editor-geometry.ts'
+import type { Direction, DropPreview, EditorGeometry } from './editor-geometry.ts'
 import type { Markmap } from '@markmap/view'
-import { advancedNodeCommand, captureBranch } from './advanced-node-editor.ts'
+import { advancedNodeCommand, captureBranch, moveBranchTo } from './advanced-node-editor.ts'
 import type { AdvancedAction, BranchClipboard } from './advanced-node-editor.ts'
 import { canAutosaveState, hasStatePatch, prepareEditorSave } from './editor-persistence.ts'
 
@@ -132,6 +132,10 @@ const CSS = [
   '.dsh-mm-inline textarea {flex:1 1 50px;min-width:0;min-height:28px;resize:vertical;border:0;outline:0;background:transparent;color:inherit;padding:4px;font:14px/1.4 inherit;font-family:inherit;font-size:14px;box-sizing:border-box;}',
   '.dsh-mm-inline button {flex:none;min-width:26px;padding:2px;border:0;} .dsh-mm-inline button[type=submit] {color:#2678d9;}',
   '.dsh-mm-inline small {flex:1 0 100%;color:var(--dsw-alias-state-error-primary,#c33);background:var(--dsw-alias-bg-layer-1,#fff);padding:3px;}',
+  '.dsh-mm-drag-handle {cursor:grab!important;touch-action:none!important;} .dsh-mm-drag-handle:active {cursor:grabbing!important;}',
+  '.dsh-mm-drop-target {position:absolute;z-index:5;pointer-events:none;box-sizing:border-box;border:2px solid #dc2626;border-radius:5px;background:#dc262611;} .dsh-mm-drop-valid {border-color:#16a34a;background:#16a34a18;}',
+  '.dsh-mm-drop-before,.dsh-mm-drop-after {border:0;background:#dc2626;border-radius:2px;} .dsh-mm-drop-valid.dsh-mm-drop-before,.dsh-mm-drop-valid.dsh-mm-drop-after {background:#16a34a;}',
+  '.dsh-mm-drag-ghost {pointer-events:none;position:absolute;z-index:6;box-sizing:border-box;padding:6px;background:var(--dsw-alias-bg-layer-1,#fff);color:inherit;border:1px solid #2683eb;border-radius:6px;box-shadow:0 3px 12px #0004;overflow:hidden;} .dsh-mm-drag-ghost strong,.dsh-mm-drag-ghost small {display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}',
   '.dsh-mm-new {border-style:dashed;} .dsh-mm-notes textarea {flex-basis:100%;min-height:90px;}',
   '.dsh-mindmap-compact .dsh-mm-global-editor {top:58px;} .dsh-mindmap-compact .dsh-mm-picker {top:108px;}',
   '.dsh-mindmap-compact .dsh-mm-direct-layer button {min-height:44px;} .dsh-mindmap-compact .dsh-mm-inline textarea,.dsh-mindmap-compact .dsh-mm-direct-menu select {font-size:16px;}',
@@ -208,6 +212,8 @@ export function MindmapPanel(props: MindmapPanelProps) {
   const finishForm = useRef<(()=>boolean)|undefined>()
   const [geometry,setGeometry] = useState<EditorGeometry>({viewport:{x:0,y:0,width:0,height:0}})
   const editorMapRef = useRef<ReturnType<typeof buildNodeSourceMap>|undefined>()
+  const [dragPreview,setDragPreview] = useState<DropPreview|undefined>()
+  const dragSession=useRef<{map:ReturnType<typeof buildNodeSourceMap>;from:NodeRef;key?:string;result?:ReturnType<typeof moveBranchTo>}|undefined>()
   const editorMap = useMemo(() => {
     if (!editing) return
     try { return buildNodeSourceMap(draft, revision) } catch { return undefined }
@@ -830,6 +836,56 @@ export function MindmapPanel(props: MindmapPanelProps) {
       return true
     }catch(error){setFeedback('Không thể chỉnh sửa: '+String(error));return false}
   }
+  const beginBranchDrag=(ref:NodeRef)=>{
+    if(writing.current||saving||formActive.current||ref.revision!==history.revision)return false
+    try{
+      const map=editorMapRef.current
+      if(!map||map.source!==history.current.source||map.revision!==history.revision||!captureBranch(map,ref,'cut')){
+        setFeedback('Không thể kéo: nhánh không có phạm vi Markdown an toàn.');return false
+      }
+      dragSession.current={map,from:ref};return true
+    }catch(error){setFeedback('Không thể kéo nhánh: '+String(error));return false}
+  }
+  const previewBranchDrop=(x:number,y:number)=>{
+    const session=dragSession.current,el=mapRef.current,mm=el?.mm
+    if(!session||!el||!mm)return
+    const base=el.getBoundingClientRect(),point={x:x-base.x,y:y-base.y}
+    if(session.map.revision!==history.revision||session.map.source!==history.current.source){
+      session.result=undefined;setDragPreview({valid:false,point,message:'Bản nháp đã đổi'});return
+    }
+    const item=mm.hitAt(...mm.layoutPoint(x,y))
+    const node=item?.kind==='node'||item?.kind==='link'||item?.kind==='toggle'||item?.kind==='action'?session.map.byId.get(item.nodeId):undefined
+    const box=node?mm.screenRect(node.ref.id):undefined
+    if(!node||!box||x<base.left||x>base.right||y<base.top||y>base.bottom||x<box.x||x>box.x+box.width||y<box.y||y>box.y+box.height){
+      session.key=undefined;session.result=undefined
+      setDragPreview({valid:false,point,message:'Kéo đến một node đích'});return
+    }
+    const position=dropPosition(box,y),key=node.ref.id+':'+position
+    // Full validation once per destination/zone, not every pointer pixel.
+    if(session.key!==key){
+      session.key=key
+      session.result=moveBranchTo(session.map,session.map.source,session.map.revision,session.from,node.ref,position)
+    }
+    const valid=Boolean(session.result?.ok)
+    setDragPreview({valid,point,rect:{x:box.x-base.x,y:box.y-base.y,width:box.width,height:box.height},position,
+      message:valid?(position==='child'?'Thả để làm node con':position==='before'?'Thả để đặt trước':'Thả để đặt sau'):'Không thể đặt tại đây'})
+  }
+  const finishBranchDrag=(cancelled:boolean,x?:number,y?:number)=>{
+    const session=dragSession.current
+    if(!session)return
+    if(!cancelled&&x!==undefined&&y!==undefined)previewBranchDrop(x,y)
+    const result=session.result
+    dragSession.current=undefined;setDragPreview(undefined)
+    if(cancelled)return
+    if(writing.current||saving||session.map.revision!==history.revision||session.map.source!==history.current.source){
+      setFeedback('Không thể di chuyển: bản nháp đã đổi.');return
+    }
+    if(!result?.ok){if(result)setFeedback('Không thể di chuyển: '+result.message);return}
+    if(!result.patches.length)return
+    history.context(editContext())
+    const frame=frameForCommand(result,history.current.folded)
+    history.commit(frame);applyEditFrame(frame)
+  }
   const rawEdit = (source: string) => {
     if (writing.current || saving || source === history.current.source) return
     // Raw input may temporarily be invalid Markdown. Keep native textarea
@@ -1324,6 +1380,7 @@ export function MindmapPanel(props: MindmapPanelProps) {
       onSelect:(id?:string)=>selectEditorNode(id,true),onCommand:runNodeCommand,onHistory:historyAction,onSave:()=>{void save()},onExport:exportMarkdown,onExit:toggleEditor,
       clipboard:branchClipboard?{mode:branchClipboard.mode,label:branchClipboard.branch.tree.node.rawLabel??'Nhánh',stale:branchClipboard.mode==='cut'&&(branchClipboard.cutRevision!==revision||branchClipboard.cutSource!==draft)}:undefined,
       onCapture:captureEditorBranch,onAdvanced:runAdvancedCommand,onClearClipboard:()=>setBranchClipboard(undefined),onFormActive:(active:boolean,finish?:()=>boolean)=>{formActive.current=active;finishForm.current=finish},onFocusCanvas:()=>mapRef.current?.focus({preventScroll:true}),
+      dragPreview,onDragStart:beginBranchDrag,onDragMove:previewBranchDrop,onDragEnd:finishBranchDrag,
       onOpenLink:selectedLink?()=>{const target=resolveMarkdownLink(path,selectedLink);if(target&&onOpenLink){void Promise.resolve().then(()=>onOpenLink(target)).catch(()=>setFeedback('Không thể mở liên kết.'))}else if(/^https?:\/\//i.test(selectedLink)){window.open(selectedLink,'_blank','noopener,noreferrer')}else setFeedback('Không thể mở liên kết này.')}:undefined }) : null,
     ),
   )
