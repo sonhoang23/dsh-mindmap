@@ -1,0 +1,32 @@
+# MM-EDITOR — Acceptance and regression matrix
+
+All cases are TODO until evidence is recorded. Automated CI and live acceptance are separate; update each result with commit, environment, tester, result and link. Run `pnpm install --frozen-lockfile` and `pnpm run check` (typecheck/Vitest/build/bundle audit). Do not weaken audit.
+
+| Case | Scenario | Expected | Gate |
+| --- | --- | --- | --- |
+| A01 | Open old .mindmap.md in Reading mode | Existing rendering/links/fold/zoom/Fit unchanged; no writes | E3 |
+| A02 | Edit heading and list label incl. inline link, CJK/Vietnamese, emoji | Correct source slice only; preserve markup and encoding | E1 |
+| A03 | Add sibling after subtree; add child in nested list and heading | Correct order/parent/indentation; no accidental new sibling | E1 |
+| A04 | Delete subtree vs delete-promote with notes | Correct ranges and descendants; confirmation; safe root restriction | E1/E3 |
+| A05 | Ordered/task list, blank lines, CRLF, BOM, comments/frontmatter | Preserve untouched bytes/markers; maintain parseability | E1 |
+| A06 | Mixed heading/list, table, fence, reference definitions, Setext, HTML | Supported edits correct; ambiguous operations refused without changes | E1 |
+| A07 | Repeated labels, synthetic root, stale node reference after raw edit | Exact target or safe refusal; no wrong-node mutation | E1/E2 |
+| A08 | Undo/redo many commands, branching history, cancel and no-op | Correct draft/selection; new edit clears redo; bounded history | E2 |
+| A09 | Raw editor -> visual -> raw, IME composition | Shared draft, consistent dirty state; no stale offset usage | E2/E3 |
+| A10 | Move camera while editing, edit name/structure, resize and undo | Preserve viewport, unrelated folds and appearance; selection remapped or fallback | E2 |
+| A11 | Content dirty during state autosave / file write | No background content write; pending settings serialized safely; explicit YAML wins | E2 |
+| A12 | Concurrent external edit immediately before save | Conflict, original external bytes safe, local draft retained/exportable | E2/E4 |
+| A13 | Native with Better Sidebar disabled and local Studio | All core CRUD draft/Undo/Redo, export copy; no source save claim | E4 live |
+| A14 | Better Sidebar writable / missing mtime / read-only | Explicit save only when allowed; reopen correct; stale writes rejected | E4 live |
+| A15 | Desktop shortcuts and focus; input text undo/Tab/IME | Scoped shortcuts; host unaffected; accessibility controls | E3 live |
+| A16 | Mobile Android Chrome and iOS Safari; keyboard, pinch, tap, rotation | No accidental edit, reachable actions, no keyboard obstruction, retained zoom | E4 live |
+| A17 | Move up/down, promote/demote across allowed types | Correct source and hierarchy; unsupported transitions refused; no cycles | E5 |
+| A18 | Duplicate/cut/copy/paste subtree, duplicate labels and notes | Correct parent/ordering/content, fresh mapping; clipboard errors safe | E5 |
+| A19 | Large map 100 and 1000+ nodes; repeated edits/undo | Record real timings/latency/memory; no write per keystroke; acceptable interaction | E6 |
+| A20 | Export SVG/PNG/MD, theme/layout/width, reading state reload, fold IDs | No regressions in previous feature; config compact; body intact | E6 |
+| A21 | Reload/close/discard with unsaved content | Guard where supported; no silent discard on controlled transitions; truthful limitations | E4 |
+| A22 | Clean install/restart native and integrated with built client | No loader errors, correct features, document exact DSH version/profile | E6 live |
+
+## Results log
+- Planning baseline: no new CRUD tests executed; all cases pending.
+- Template: case | commit | automated/live | DSH/browser/device | result | evidence | remaining issue.

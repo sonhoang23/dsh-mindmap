@@ -8,3 +8,7 @@
 - Preserve zoom, Fit, Level, layouts, wrap, links, exports, draft safety, dark/light appearance and mobile usability.
 - Run pnpm run check (typecheck, tests, build, bundle audit). Test native with Better Sidebar disabled and integrated mode with it enabled. Never claim live acceptance based solely on CI.
 - Keep README.md, README.vi.md, docs and changelog aligned. Prefer small reversible changes and protect unrelated user work.
+
+## Active multi-session project
+
+For Visual Markdown Mindmap Editor (MM-EDITOR), read [PLAN](docs/projects/visual-mindmap-editor/PLAN.md), [CHECKPOINT](docs/projects/visual-mindmap-editor/CHECKPOINT.md) and [TASKS](docs/projects/visual-mindmap-editor/TASKS.md) before implementing. Verify actual main/CI, continue the earliest unblocked task, maintain evidence and detailed task-ID commits, update the checkpoint at session end. See [decision log](docs/projects/visual-mindmap-editor/DECISIONS.md) and [acceptance matrix](docs/projects/visual-mindmap-editor/ACCEPTANCE.md). Do not rely on chat history or mark unrun tests complete.
