@@ -30,3 +30,7 @@ All cases are TODO until evidence is recorded. Automated CI and live acceptance 
 ## Results log
 - Planning baseline: no new CRUD tests executed; all cases pending.
 - Template: case | commit | automated/live | DSH/browser/device | result | evidence | remaining issue.
+
+- Phase 0 automated contract: 1cc7383, CI [48212312244](https://github.com/sonhoang23/dsh-mindmap/actions/runs/48212312244), 53/53. Parser source offsets, duplicate IDs, synthetic roots, runtime method existence only.
+- Phase 1 initial source-map/rename: 91f2cc9, CI [48212729388](https://github.com/sonhoang23/dsh-mindmap/actions/runs/48212729388), 60/60. A02/A05/A07 engine coverage; no live acceptance.
+- Phase 1 structural commands: ad1dd7c, CI [48213190358](https://github.com/sonhoang23/dsh-mindmap/actions/runs/48213190358), 69/69. A03/A04/A05/A06 engine coverage, bounded supported syntax; no UI acceptance.

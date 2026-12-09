@@ -11,10 +11,10 @@ Status values: TODO | IN_PROGRESS | BLOCKED | DONE | LIVE_PENDING. No implementa
 | E1.1 | Build revision-bound source map; validate source ownership and spans | E0.4 | DONE |
 | E1.2 | Pure patch application; nonoverlap/UTF-16/bounds/unchanged-slice validation; reparse semantic guards | E1.1 | DONE |
 | E1.3 | Rename mapped heading/list label; preserve inline Markdown/markers | E1.2 | DONE |
-| E1.4 | Add child and sibling using source-specific insertion rules | E1.2 | IN_PROGRESS |
-| E1.5 | Delete subtree; delete-promote only safely representable cases, root guards | E1.2 | IN_PROGRESS |
-| E1.6 | Edit owned multiline notes; reject ambiguous notes/opaque syntax | E1.2 | TODO |
-| E1.7 | Unit and negative fixtures; phase 1 gate | E1.3–6 | TODO |
+| E1.4 | Add child and sibling using source-specific insertion rules | E1.2 | DONE |
+| E1.5 | Delete subtree; delete-promote only safely representable cases, root guards | E1.2 | DONE |
+| E1.6 | Edit owned multiline notes; reject ambiguous notes/opaque syntax | E1.2 | IN_PROGRESS |
+| E1.7 | Unit and negative fixtures; phase 1 gate | E1.3–6 | IN_PROGRESS |
 | E2.1 | Shared transaction history (Undo/Redo; bounded memory; selection context) | E1.7 | TODO |
 | E2.2 | Integrate raw/visual draft revision, dirty state and stale-ref protection | E2.1 | TODO |
 | E2.3 | Explicit save, export, conflict handling and state autosave serialization | E2.2 | TODO |
@@ -46,3 +46,6 @@ Progress is by verified tasks, not estimates. Add evidence under each session in
 
 - E1.1–E1.3: [91f2cc9](https://github.com/sonhoang23/dsh-mindmap/commit/91f2cc902cc3679c7bd2c84f6609562d0b35fce4), [CI 48212729388](https://github.com/sonhoang23/dsh-mindmap/actions/runs/48212729388), 60/60 tests, typecheck/build/bundle audit passed.
 - E1.4–E1.5: add child/sibling, subtree delete and guarded list promote implementation/tests authored; CI pending.
+
+- E1.4–E1.5: [ad1dd7c](https://github.com/sonhoang23/dsh-mindmap/commit/ad1dd7c07a2ef2d41eb0cbabe58613d07734ed1c), [CI 48213190358](https://github.com/sonhoang23/dsh-mindmap/actions/runs/48213190358), 69/69 tests, typecheck/build/audit passed. Delete-promote intentionally limited to validated plain nested lists.
+- E1.6–E1.7: direct paragraph notes and unified command dispatcher implemented; verify final Phase 1 CI before advancing.

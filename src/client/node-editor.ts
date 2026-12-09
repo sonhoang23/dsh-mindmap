@@ -285,3 +285,120 @@ export function editNodeStructure(snapshot: NodeSourceMap, current: string, revi
     return error('invalid-patch', cause instanceof Error ? cause.message : String(cause))
   }
 }
+
+
+export interface EditableNotes {
+  span: SourceSpan
+  /** Editor-friendly Markdown, normalized LF and without list indentation. */
+  text: string
+  indent: string
+  existing: boolean
+}
+
+/**
+ * Map only direct, contiguous paragraph notes with provable AST ownership.
+ * Markmap's rendered notes omit source positions: never use them as offsets.
+ * Opaque blocks (code, tables, HTML, references) stay in the raw MD editor.
+ */
+export function editableNodeNotes(map: NodeSourceMap, ref: NodeRef): EditableNotes | undefined {
+  if (ref.revision !== map.revision || !map.gfm) return
+  const target = map.byId.get(ref.id)
+  if (!target?.ast || !target.source || !target.label) return
+  let direct: AstNode[]
+  if (target.kind === 'heading' && target.astParent === map.ast) {
+    const siblings = map.ast.children ?? []
+    const index = siblings.indexOf(target.ast)
+    if (index < 0) return
+    direct = []
+    for (let i = index + 1; i < siblings.length && siblings[i].type !== 'heading'; i++) direct.push(siblings[i])
+  } else if (target.kind === 'listItem' && target.astParent?.type === 'list') {
+    direct = (target.ast.children ?? []).slice(1)
+  } else return
+  if (direct.some(block => block.type !== 'paragraph' && block.type !== 'list')) return
+  const paragraphs = direct.filter(block => block.type === 'paragraph')
+  if (paragraphs.some(block => containsAstType(block, hiddenOrGlobal))) return
+  const semanticNotes = target.semantic.notes
+  if (!Array.isArray(semanticNotes) || semanticNotes.length !== paragraphs.length ||
+      semanticNotes.some(note => note?.block?.type !== 'paragraph')) return
+  const source = map.source
+  if (!paragraphs.length) {
+    const end = lineEnd(source, target.label.end)
+    // In a list, follow the first paragraph, not the full item subtree.
+    // Its initial single-line label has already been verified by the mapper.
+    const indent = target.kind === 'listItem' ? listPrefix(map, target)?.childIndent : ''
+    if (indent === undefined) return
+    return { span: { start: end, end }, text: '', indent, existing: false }
+  }
+  const firstIndex = direct.indexOf(paragraphs[0])
+  if (paragraphs.some((block, i) => direct[firstIndex + i] !== block)) return
+  const spans = paragraphs.map(block => astSpan(block, map.offsetShift, source.length))
+  if (spans.some(span => !span)) return
+  for (let i = 1; i < spans.length; i++)
+    if (!/^\s*$/.test(source.slice(spans[i - 1]!.end, spans[i]!.start))) return
+  const start = spans[0]!.start, end = spans.at(-1)!.end
+  const indent = source.slice(lineStart(source, start), start)
+  if (!/^ *$/.test(indent)) return
+  const expected = target.kind === 'listItem' ? listPrefix(map, target)?.childIndent : ''
+  if (expected === undefined || indent !== expected) return
+  const lines = source.slice(start, end).split(/\r\n|\n/)
+  for (let i = 1; i < lines.length; i++) {
+    if (!lines[i].trim()) { lines[i] = ''; continue }
+    if (!lines[i].startsWith(indent)) return // Lazy continuation is ambiguous.
+    lines[i] = lines[i].slice(indent.length)
+  }
+  return { span: { start, end }, text: lines.join('\n'), indent, existing: true }
+}
+
+/** Edit existing direct paragraph notes, add notes to a note-free mapped node,
+ * or clear its notes. Reparse and verify ownership and all other node semantics. */
+export function updateNodeNotes(snapshot: NodeSourceMap, current: string, revision: number,
+  ref: NodeRef, markdownNotes: string): EditResult {
+  if (snapshot.source !== current || snapshot.revision !== revision || ref.revision !== revision)
+    return error('stale-revision', 'Draft changed; select the node again')
+  const target = snapshot.byId.get(ref.id)
+  const notes = editableNodeNotes(snapshot, ref)
+  if (!target || !notes) return error('unsupported-notes', 'Notes cannot be mapped safely; use Markdown editor')
+  if (revision === Number.MAX_SAFE_INTEGER) return error('revision-limit', 'Draft revision exhausted')
+  const value = markdownNotes.replace(/\r\n/g, '\n')
+  if (/[\r\0]/.test(value) || (value && (!value.trim() || /^\n|\n$/.test(value))))
+    return error('invalid-notes', 'Enter Markdown paragraphs without leading/trailing blank lines')
+  if (value === notes.text)
+    return { ok: true, markdown: current, patches: [], selection: ref, map: snapshot }
+  const eol = eolAt(current, notes.span.end)
+  const lines = value.split('\n')
+  const indented = lines.map((line, i) => line && (i || !notes.existing) ? notes.indent + line : line).join(eol)
+  const replacement = notes.existing ? indented :
+    eol + eol + indented + (notes.span.end < current.length ? eol : '')
+  try {
+    const patch = { ...notes.span, expected: current.slice(notes.span.start, notes.span.end), text: replacement }
+    const markdown = applySourcePatches(current, [patch])
+    const next = buildNodeSourceMap(markdown, revision + 1)
+    if (!next.gfm || next.nodes.length !== snapshot.nodes.length)
+      return error('structure-changed', 'Notes would change Markdown tree structure')
+    const byPath = new Map(next.nodes.map(node => [pathKey(node.path), node]))
+    const selected = byPath.get(pathKey(target.path))
+    if (!selected || editableNodeNotes(next, selected.ref)?.text !== value)
+      return error('structure-changed', 'Notes would create an unsupported block or change ownership')
+    for (const old of snapshot.nodes) {
+      const node = byPath.get(pathKey(old.path))
+      if (!node || old.kind !== node.kind || old.children.length !== node.children.length ||
+          old.rawLabel !== node.rawLabel || !same(old.semantic.content, node.semantic.content) ||
+          !same(old.semantic.data, node.semantic.data) ||
+          (old.ref.id !== ref.id && !same(old.semantic.notes, node.semantic.notes)))
+        return error('structure-changed', 'Notes would change unrelated nodes')
+    }
+    return { ok: true, markdown, patches: [patch], selection: selected.ref, map: next }
+  } catch (cause) {
+    return error('invalid-patch', cause instanceof Error ? cause.message : String(cause))
+  }
+}
+
+export type NodeCommand = StructuralCommand | { kind: 'rename'; label: string } | { kind: 'updateNotes'; notes: string }
+export function executeNodeCommand(snapshot: NodeSourceMap, source: string, revision: number,
+  ref: NodeRef, command: NodeCommand): EditResult {
+  switch (command.kind) {
+    case 'rename': return renameNode(snapshot, source, revision, ref, command.label)
+    case 'updateNotes': return updateNodeNotes(snapshot, source, revision, ref, command.notes)
+    default: return editNodeStructure(snapshot, source, revision, ref, command)
+  }
+}

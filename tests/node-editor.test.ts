@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { buildNodeSourceMap } from '../src/client/node-source-map.ts'
-import { applySourcePatches, editNodeStructure, renameNode } from '../src/client/node-editor.ts'
+import { applySourcePatches, editNodeStructure, renameNode, editableNodeNotes, updateNodeNotes, executeNodeCommand } from '../src/client/node-editor.ts'
 import { MIXED, SIMPLE, SETEXT, TITLE_ROOT } from './fixtures/editor-markdown.ts'
 
 describe('revision-bound source mapping', () => {
@@ -162,5 +162,65 @@ describe('safe structural commands', () => {
     expect(edit(SIMPLE, 'A', { kind: 'deletePromote' })).toMatchObject({ ok: false, code: 'unsupported-promote' })
     expect(edit(SIMPLE, 'one', { kind: 'addSibling', label: 'bad\n- injected' })).toMatchObject({ ok: false })
     expect(edit(SIMPLE, 'one', { kind: 'addSibling', label: '[x] task' })).toMatchObject({ ok: false })
+  })
+})
+
+
+describe('direct paragraph notes', () => {
+  const source = '# Root\n\n## A\nFirst **note**.\nContinued.\n\nSecond paragraph.\n\n- child\n\n## B\nKeep this.\n'
+  function get(source: string, label: string) {
+    const map = buildNodeSourceMap(source, 0)
+    const node = map.nodes.find(n => n.rawLabel === label)!
+    if (!node) throw Error('Missing fixture node ' + label)
+    return { map, node }
+  }
+  function success(result: ReturnType<typeof updateNodeNotes>) {
+    if (!result.ok) throw Error(result.code + ': ' + result.message)
+    return result
+  }
+  it('edits contiguous heading notes without changing node labels, child list or next section', () => {
+    const { map, node } = get(source, 'A')
+    const notes = editableNodeNotes(map, node.ref)!
+    expect(notes.text).toBe('First **note**.\nContinued.\n\nSecond paragraph.')
+    const value = 'Mới **ghi chú** 🌱.\nDòng tiếp.\n\n[Link](https://example.com)'
+    const result = success(updateNodeNotes(map, source, 0, node.ref, value))
+    expect(result.markdown).toBe(source.slice(0, notes.span.start) + value + source.slice(notes.span.end))
+    expect(editableNodeNotes(result.map, result.selection)?.text).toBe(value)
+  })
+  it('retains CRLF and list continuation indentation', () => {
+    const source = '# Root\r\n\r\n- item\r\n\r\n  First note.\r\n  Continued.\r\n\r\n  - child\r\n- sibling\r\n'
+    const { map, node } = get(source, 'item')
+    expect(editableNodeNotes(map, node.ref)?.text).toBe('First note.\nContinued.')
+    const result = success(updateNodeNotes(map, source, 0, node.ref, 'Ghi chú.\nDòng hai.'))
+    expect(result.markdown).toBe(source.replace('First note.\r\n  Continued.', 'Ghi chú.\r\n  Dòng hai.'))
+  })
+  it('adds notes to a note-free heading and list item using the same command dispatcher', () => {
+    const { map, node } = get(SIMPLE, 'A')
+    const result = success(executeNodeCommand(map, SIMPLE, 0, node.ref, { kind: 'updateNotes', notes: 'A note.' }))
+    expect(editableNodeNotes(result.map, result.selection)?.text).toBe('A note.')
+    expect(result.markdown).toBe(SIMPLE.replace('## A\n- one', '## A\n\nA note.\n\n- one'))
+    const item = get(SIMPLE, 'one')
+    const listResult = success(updateNodeNotes(item.map, SIMPLE, 0, item.node.ref, 'Note for one.'))
+    expect(editableNodeNotes(listResult.map, listResult.selection)?.text).toBe('Note for one.')
+    expect(listResult.markdown).toBe(SIMPLE.replace('- one\n  - inner', '- one\n\n  Note for one.\n\n  - inner'))
+  })
+  it('clears an existing note and treats an unchanged edit as a no-op', () => {
+    const { map, node } = get(source, 'B')
+    const noOp = success(updateNodeNotes(map, source, 0, node.ref, 'Keep this.'))
+    expect(noOp.patches).toHaveLength(0)
+    const result = success(updateNodeNotes(map, source, 0, node.ref, ''))
+    expect(result.markdown).toBe(source.replace('Keep this.', ''))
+    expect(editableNodeNotes(result.map, result.selection)?.text).toBe('')
+  })
+  it('refuses ambiguous notes, stale refs and structural or opaque block injection', () => {
+    const { map, node } = get(source, 'A')
+    for (const text of ['### new heading', '- new item', '~~~\ncode\n~~~', '<!-- hidden -->'])
+      expect(updateNodeNotes(map, source, 0, node.ref, text)).toMatchObject({ ok: false })
+    expect(updateNodeNotes(map, source + '\n', 0, node.ref, 'Other')).toMatchObject({ ok: false, code: 'stale-revision' })
+    const opaque = get(MIXED, 'Trùng tên')
+    expect(editableNodeNotes(opaque.map, opaque.node.ref)).toBeUndefined()
+    const split = '# Root\n\n## A\nOne.\n\n- child\n\nTwo.\n'
+    const disjoint = get(split, 'A')
+    expect(editableNodeNotes(disjoint.map, disjoint.node.ref)).toBeUndefined()
   })
 })

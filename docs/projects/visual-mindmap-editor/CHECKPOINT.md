@@ -4,12 +4,12 @@
 - Date: 2026-12-09
 - Branch: main
 - Reviewed implementation baseline: 9cccd8b0555e2126b4a08f3208a8ed1a9f8c5e94
-- Last completed work: E1.1–E1.3 verified; E1.4–E1.5 structural commands authored, CI pending.
-- Implementation task progress: 7/34 (see TASKS for canonical count and states).
-- Current phase: 1, E1.4–E1.5 under verification.
-- Next task: verify structural command CI; fix failures, then E1.6 owned notes and E1.7 phase 1 gate.
+- Last completed work: E1.4–E1.5 verified; E1.6 notes and E1.7 gate tests authored, CI pending.
+- Implementation task progress: 9/34 (see TASKS for canonical count and states).
+- Current phase: 1, E1.6–E1.7 under verification.
+- Next task: verify final Phase 1 CI; fix any failed notes probes; mark E1.6–E1.7 only after green checks. Then E2.1 bounded history.
 - Existing state feature: source already on main; CI at baseline run 48200426626 passed. This does not establish CRUD or real-device acceptance.
-- Checks: Phase 0 CI 48212312244 passed 53/53; E1.1–E1.3 CI 48212729388 passed 60/60 and bundle audit; E1.4–E1.5 CI pending. No UI changed.
+- Checks: Phase 0 CI 48212312244 passed 53/53; E1.1–E1.3 CI 48212729388 passed 60/60 and bundle audit; E1.4–E1.5 CI 48213190358 passed 69/69; final Phase 1 CI pending. No UI changed.
 - Open risks: parser offset semantics and ownership of notes, public renderer hit/select/focus API, stable mapping through rename/move, host conflict handling, native write restrictions, mobile IME/gestures.
 - Constraints: no bookmark, no P2 drag/drop/multi-select, no extra persisted IDs or JSON; native read-only source with export copy; explicit content save; no automatic release.
 
@@ -47,3 +47,6 @@
 
 ### 2026-12-09 — structural commands
 - E1.1–E1.3 verified by CI 48212729388 (60 tests). Added pure addChild/addSibling/deleteSubtree/deletePromote engine and fixture tests; no UI, no write API changes. Verify exact CI before next task.
+
+### 2026-12-09 — direct paragraph notes and final Phase 1 probes
+- Verified structural CI 48213190358 (69 tests). Added editableNodeNotes/updateNodeNotes and unified executeNodeCommand. Notes are directly owned contiguous paragraph blocks; list indentation and line endings retained. Opaque/disjoint/ambiguous notes are raw-editor only. Check final CI before Phase 2.
