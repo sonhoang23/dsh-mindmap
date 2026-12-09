@@ -37,3 +37,7 @@ The existing bundle exposes runtime engine methods `layoutPoint(clientX, clientY
 | BOM, CRLF, emoji, CJK, Vietnamese, duplicate labels | Verify exact slices and revision-bound mapping with fixtures |
 
 Initial contract: use AST and runtime tree from same parse, source reference bound to exact source plus revision, validated disjoint patches in reverse order, reparse and verify expected tree transformation, fail closed. Phase 1 begins only after contract CI succeeds; browser interaction and host acceptance remain future gates. Undo bounds and raw coalescing are phase 2 design decisions; no additional dependency is needed for the initial spike.
+
+## Automated evidence — verified
+
+[CI run 48212312244](https://github.com/sonhoang23/dsh-mindmap/actions/runs/48212312244), commit 1cc7383: TypeScript, 53/53 tests (8 files), build and bundle audit passed. BOM shift=1 with either LF or CRLF; CRLF without BOM shift=0. Exported engine class: Markmap. Phase 0 closed for pure engine work. Live pointer and public declaration validation still required before UI integration.

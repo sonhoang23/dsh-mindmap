@@ -26,3 +26,8 @@ Add entries with date, task ID, status (proposed/accepted/superseded), alternati
 ## 2026-12-09 — Phase 0 investigation (pending CI)
 
 - E0.1–E0.4: see [PHASE-0.md](PHASE-0.md) for parser AST capture, runtime renderer methods, host capability matrix, initial supported grammar and fail-closed patch contract. No source mutation until contract tests pass. Public declaration visibility and live pointer behavior remain UI adapter verification gates.
+
+## 2026-12-09 — Verified parser contract / initial engine
+
+- D09 (E0.1, verified): captured AST matches Markmap positions; BOM requires +1 UTF-16 offset, CRLF requires no correction. Synthetic roots have no source. Markmap runtime engine export confirmed by CI 48212312244.
+- D10 (E1.1–E1.3, proposed implementation awaiting CI): source snapshot includes exact Markdown, numeric revision, AST span and structural path. Single-line ATX/list labels are editable when unambiguous; Setext, inline HTML/fold directives and synthetic nodes are read-only initially. Require exact-source patch, valid UTF-16 boundaries, reparse and semantic/tree comparison. No persistent node IDs. Explicitly reject structural injection through a rename.
