@@ -9,7 +9,7 @@ const clamp=(v:number,lo:number,hi:number)=>Math.min(Math.max(v,lo),Math.max(lo,
 export function intersects(a:Rect,b:Rect) {
   return a.x+a.width>b.x && a.x<b.x+b.width && a.y+a.height>b.y && a.y<b.y+b.height
 }
-export function placeOverlay(view:Rect,anchor:Rect|undefined,width:number,height:number,kind:'toolbar'|'inline'|'new'|'notes'|'menu'):Rect {
+export function placeOverlay(view:Rect,anchor:Rect|undefined,width:number,height:number,kind:'toolbar'|'inline'|'new'|'sibling'|'notes'|'menu'):Rect {
   const margin=6
   width=Math.max(0,Math.min(width,view.width-2*margin))
   height=Math.max(0,Math.min(height,view.height-2*margin))
@@ -21,11 +21,14 @@ export function placeOverlay(view:Rect,anchor:Rect|undefined,width:number,height
       x=anchor.x+(anchor.width-width)/2
       y=anchor.y-height-8
       if(y<top)y=anchor.y+anchor.height+8
+    }else if(kind==='sibling'){
+      x=anchor.x;y=anchor.y+anchor.height+12
+      if(y+height>bottom)y=anchor.y-height-12
     }else if(kind==='new'){
       x=anchor.x+anchor.width+20;y=anchor.y
       if(x+width>right){x=anchor.x;y=anchor.y+anchor.height+12}
     }
-  }else if(kind==='inline'||kind==='new'||kind==='notes'){x=left+(view.width-width)/2;y=top+Math.max(0,(view.height-height)/3)}
+  }else if(kind==='inline'||kind==='new'||kind==='sibling'||kind==='notes'){x=left+(view.width-width)/2;y=top+Math.max(0,(view.height-height)/3)}
   return {x:clamp(x,left,right-width),y:clamp(y,top,bottom-height),width,height}
 }
 export function directionalNode(origin:Rect,candidates:readonly {id:string;rect:Rect}[],dir:Direction):string|undefined {

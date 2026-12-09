@@ -16,3 +16,5 @@ Baseline: addf100b; prior CI 93/93, artifact workflow success. Prior user feedba
 
 - DI1–DI3 CI [48269359970](https://github.com/sonhoang23/dsh-mindmap/actions/runs/48269359970): 96/96 tests, typecheck/build/bundle audit. No live UI acceptance yet.
 - DI4: dedicated pointer-capture handle, drag/drop marker and ghost, exact destination validation cached per node/zone, staged atomic move (one undo), stale/cycle/opaque/root guard, no clipboard mutation. CI pending.
+
+- DI4 first CI [48269819409](https://github.com/sonhoang23/dsh-mindmap/actions/runs/48269819409) found optional renderer hit node ID. Guard it before lookup. Added exception-safe drop preview and improved sibling input positioning, compact viewport/keyboard clipping, menu toggle and offscreen selection fallback. Recheck pending.

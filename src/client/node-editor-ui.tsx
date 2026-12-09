@@ -127,7 +127,7 @@ export function NodeEditorUI(p:Props) {
   useEffect(()=>{if(p.request)act(p.request.action)},[p.request?.sequence])
   useEffect(()=>{
     if(!more&&!picker)return
-    const outside=(e:PointerEvent)=>{if(menuRef.current&&!menuRef.current.contains(e.target as Node)){setMore(false);setPicker(false)}}
+    const outside=(e:PointerEvent)=>{const target=e.target;if(target instanceof Element&&target.closest('.dsh-mm-direct-toolbar,.dsh-mm-global-editor'))return;if(menuRef.current&&!menuRef.current.contains(target as Node)){setMore(false);setPicker(false)}}
     const esc=(e:KeyboardEvent)=>{if(e.key==='Escape'){setMore(false);setPicker(false);p.onFocusCanvas()}}
     document.addEventListener('pointerdown',outside);document.addEventListener('keydown',esc)
     return()=>{document.removeEventListener('pointerdown',outside);document.removeEventListener('keydown',esc)}
@@ -135,11 +135,11 @@ export function NodeEditorUI(p:Props) {
   const btn=(text:string,label:string,action:()=>void,disabled=false,extra:Record<string,unknown>={})=>h('button',{type:'button',title:label,'aria-label':label,onClick:action,disabled,...extra},text)
   const view=p.geometry.viewport,anchor=p.geometry.anchor
   const visible=Boolean(anchor&&intersects(anchor,view))
-  const toolbar=placeOverlay(view,anchor,p.compact?288:254,p.compact?46:36,'toolbar')
+  const toolbar=placeOverlay(view,anchor,p.compact?288:254,p.compact?52:38,'toolbar')
   const menu=placeOverlay(view,anchor,p.compact?270:248,285,'menu')
   const inputBox=input?placeOverlay(view,anchor,input.mode==='updateNotes'?300:Math.max(160,anchor?.width??180),
-    input.mode==='updateNotes'?210:Math.max(p.compact?46:36,Math.min(110,(anchor?.height??36)+8)),
-    input.mode==='rename'?'inline':input.mode==='updateNotes'?'notes':'new'):undefined
+    input.mode==='updateNotes'?210:Math.max(p.compact?58:48,Math.min(110,(anchor?.height??36)+16)),
+    input.mode==='rename'?'inline':input.mode==='updateNotes'?'notes':input.mode==='addSibling'?'sibling':'new'):undefined
   return h('div',{className:'dsh-mm-direct-layer','aria-label':'Công cụ chỉnh sửa trực tiếp'},
     h('div',{className:'dsh-mm-global-editor',role:'group','aria-label':'Lịch sử và lưu'},
       btn('↶','Hoàn tác',()=>act('undo'),p.busy||!p.canUndo),
@@ -152,7 +152,8 @@ export function NodeEditorUI(p:Props) {
         h('option',{value:''},'Chọn node'),
         ...(p.map?.nodes.map(n=>h('option',{key:n.ref.id,value:n.ref.id},'　'.repeat(Math.min(10,n.path.length))+(n.rawLabel??n.kind+' (chỉ đọc)')))??[]))),
       btn('Đóng','Đóng danh sách',()=>setPicker(false))):null,
-    node&&!input&&(visible||Boolean(dragPointer.current))?h('div',{className:'dsh-mm-direct-toolbar',style:boxStyle(toolbar),role:'group','aria-label':'Thao tác node đang chọn'},
+    node&&!input&&(view.width>0||Boolean(dragPointer.current))?h('div',{className:'dsh-mm-direct-toolbar',style:boxStyle(toolbar),role:'group','aria-label':'Thao tác node đang chọn'},
+      !visible?btn('◎','Đưa node vào vùng nhìn',()=>{p.onSelect(node.ref.id);p.onFocusCanvas()},p.busy):null,
       btn('✎','Sửa tên (F2)',()=>act('rename'),!editable),
       btn('+','Thêm node con (Tab)',()=>act('addChild'),!editable,{className:'dsh-mm-add'}),
       btn('≡+','Thêm cùng cấp (Enter)',()=>act('addSibling'),!editable||root),

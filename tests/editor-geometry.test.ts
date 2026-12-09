@@ -5,6 +5,7 @@ describe('direct editor overlay geometry',()=>{
   it('anchors rename at the node; clamps creation and toolbar to viewport',()=>{
     expect(placeOverlay(view,anchor,160,36,'inline')).toMatchObject({x:100,y:120})
     expect(placeOverlay(view,anchor,160,36,'new').y).toBe(160)
+    expect(placeOverlay(view,anchor,160,36,'sibling')).toMatchObject({x:100,y:160})
     const placed=placeOverlay(view,{x:290,y:53,width:40,height:30},240,40,'toolbar')
     expect(placed.x+placed.width).toBeLessThanOrEqual(314)
     expect(placed.y).toBe(91)

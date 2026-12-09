@@ -122,21 +122,21 @@ const CSS = [
   '.dsh-mm-global-editor {top:6px;left:8px;display:flex;align-items:center;gap:3px;padding:3px;max-width:calc(100% - 16px);}',
   '.dsh-mm-global-editor small {padding:0 5px;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;}',
   '.dsh-mm-direct-toolbar {display:flex;align-items:center;justify-content:space-evenly;gap:2px;padding:2px;overflow:hidden;}',
-  '.dsh-mm-direct-toolbar button {flex:1 1 0;min-width:0;font-size:16px;padding:2px;border:0;}',
+  ' .dsh-mm-direct-toolbar button {flex:1 1 0;min-width:0;font-size:16px;padding:2px;border:0;line-height:1.1;} .dsh-mm-direct-toolbar .dsh-mm-add {min-width:32px;}',
   '.dsh-mm-direct-toolbar .dsh-mm-add {background:#2678d9;color:#fff;font-size:22px;font-weight:600;}',
   '.dsh-mm-direct-menu {z-index:3;display:grid;grid-template-columns:1fr 1fr;gap:4px;padding:7px;overflow:auto;}',
   '.dsh-mm-direct-menu strong,.dsh-mm-direct-menu small,.dsh-mm-direct-menu label {grid-column:1/-1;overflow-wrap:anywhere;}',
   '.dsh-mm-direct-menu button {text-align:left;} .dsh-mm-picker {top:48px;left:8px;max-width:calc(100% - 16px);max-height:60%;}',
   '.dsh-mm-direct-menu select {width:100%;min-height:36px;color:inherit;background:var(--dsw-alias-bg-base,#fff);border:1px solid #8887;border-radius:5px;}',
-  '.dsh-mm-inline {z-index:4;display:flex;flex-wrap:wrap;align-items:stretch;gap:2px;padding:2px;border:2px solid #2683eb;overflow:visible;max-height:none!important;}',
-  '.dsh-mm-inline textarea {flex:1 1 50px;min-width:0;min-height:28px;resize:vertical;border:0;outline:0;background:transparent;color:inherit;padding:4px;font:14px/1.4 inherit;font-family:inherit;font-size:14px;box-sizing:border-box;}',
+  '.dsh-mm-inline {z-index:4;display:flex;flex-wrap:wrap;align-items:stretch;gap:2px;padding:2px;border:2px solid #2683eb;overflow:auto;min-height:0;}',
+  '.dsh-mm-inline textarea {flex:1 1 50px;min-width:0;min-height:24px;resize:none;border:0;outline:0;background:transparent;color:inherit;padding:4px;font-family:inherit;font-size:14px;line-height:1.4;box-sizing:border-box;}',
   '.dsh-mm-inline button {flex:none;min-width:26px;padding:2px;border:0;} .dsh-mm-inline button[type=submit] {color:#2678d9;}',
   '.dsh-mm-inline small {flex:1 0 100%;color:var(--dsw-alias-state-error-primary,#c33);background:var(--dsw-alias-bg-layer-1,#fff);padding:3px;}',
   '.dsh-mm-drag-handle {cursor:grab!important;touch-action:none!important;} .dsh-mm-drag-handle:active {cursor:grabbing!important;}',
   '.dsh-mm-drop-target {position:absolute;z-index:5;pointer-events:none;box-sizing:border-box;border:2px solid #dc2626;border-radius:5px;background:#dc262611;} .dsh-mm-drop-valid {border-color:#16a34a;background:#16a34a18;}',
   '.dsh-mm-drop-before,.dsh-mm-drop-after {border:0;background:#dc2626;border-radius:2px;} .dsh-mm-drop-valid.dsh-mm-drop-before,.dsh-mm-drop-valid.dsh-mm-drop-after {background:#16a34a;}',
   '.dsh-mm-drag-ghost {pointer-events:none;position:absolute;z-index:6;box-sizing:border-box;padding:6px;background:var(--dsw-alias-bg-layer-1,#fff);color:inherit;border:1px solid #2683eb;border-radius:6px;box-shadow:0 3px 12px #0004;overflow:hidden;} .dsh-mm-drag-ghost strong,.dsh-mm-drag-ghost small {display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}',
-  '.dsh-mm-new {border-style:dashed;} .dsh-mm-notes textarea {flex-basis:100%;min-height:90px;}',
+  '.dsh-mm-new {border-style:dashed;}  .dsh-mm-notes textarea {flex-basis:100%;min-height:56px;resize:vertical;}',
   '.dsh-mindmap-compact .dsh-mm-global-editor {top:58px;} .dsh-mindmap-compact .dsh-mm-picker {top:108px;}',
   '.dsh-mindmap-compact .dsh-mm-direct-layer button {min-height:44px;} .dsh-mindmap-compact .dsh-mm-inline textarea,.dsh-mindmap-compact .dsh-mm-direct-menu select {font-size:16px;}',
 ].join('')
@@ -669,9 +669,10 @@ export function MindmapPanel(props: MindmapPanelProps) {
     const draw=()=>{
       const rect=selectedId?mm.screenRect(selectedId):undefined, base=el.getBoundingClientRect()
       const vv=window.visualViewport
-      const left=Math.max(0,(vv?.offsetLeft??0)-base.left),top=Math.max(compact?104:46,(vv?.offsetTop??0)-base.top)
+      const left=Math.max(0,(vv?.offsetLeft??0)-base.left),visibleTop=Math.max(0,(vv?.offsetTop??0)-base.top)
       const right=Math.min(base.width,(vv?(vv.offsetLeft+vv.width):window.innerWidth)-base.left)
       const bottom=Math.min(base.height,(vv?(vv.offsetTop+vv.height):window.innerHeight)-base.top)
+      const top=bottom-visibleTop>180?Math.max(compact?104:46,visibleTop):visibleTop
       const anchor=rect?{x:rect.x-base.x,y:rect.y-base.y,width:rect.width,height:rect.height}:undefined
       const next={anchor,viewport:{x:left,y:top,width:Math.max(0,right-left),height:Math.max(0,bottom-top)}}
       const overlay=highlightRef.current
@@ -854,7 +855,7 @@ export function MindmapPanel(props: MindmapPanelProps) {
       session.result=undefined;setDragPreview({valid:false,point,message:'Bản nháp đã đổi'});return
     }
     const item=mm.hitAt(...mm.layoutPoint(x,y))
-    const node=item?.kind==='node'||item?.kind==='link'||item?.kind==='toggle'||item?.kind==='action'?session.map.byId.get(item.nodeId):undefined
+    const node=item?.nodeId?session.map.byId.get(item.nodeId):undefined
     const box=node?mm.screenRect(node.ref.id):undefined
     if(!node||!box||x<base.left||x>base.right||y<base.top||y>base.bottom||x<box.x||x>box.x+box.width||y<box.y||y>box.y+box.height){
       session.key=undefined;session.result=undefined
@@ -864,7 +865,8 @@ export function MindmapPanel(props: MindmapPanelProps) {
     // Full validation once per destination/zone, not every pointer pixel.
     if(session.key!==key){
       session.key=key
-      session.result=moveBranchTo(session.map,session.map.source,session.map.revision,session.from,node.ref,position)
+      try{session.result=moveBranchTo(session.map,session.map.source,session.map.revision,session.from,node.ref,position)}
+      catch(error){session.result={ok:false,code:'invalid-drop',message:error instanceof Error?error.message:String(error)}}
     }
     const valid=Boolean(session.result?.ok)
     setDragPreview({valid,point,rect:{x:box.x-base.x,y:box.y-base.y,width:box.width,height:box.height},position,

@@ -85,3 +85,5 @@
 - Owner tried P0/P1 and requested fewer steps and direct canvas editing. Added anchored inline form, provisional creation, selected-node toolbar, compact global controls, scoped Tab/arrow navigation and visual viewport geometry. Await CI; dedicated drag/drop follows.
 
 - DI1–DI3 CI 48269359970 passed 96/96. Added dedicated drag handle and target marker with atomic validated move, before/child/after zones, cancellation and stale guard. Await DI4 CI.
+
+- DI4 first CI 48269819409 failed typecheck (optional hit node ID); corrected guard. Refined viewport clipping, sibling position and floating toolbar behavior. Recheck pending.
