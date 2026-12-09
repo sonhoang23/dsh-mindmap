@@ -7,8 +7,8 @@
 - Latest verified implementation: 11e6a60bbc11d45619b79404e2b4abff9923de34
 - Last completed work: Phase 0 and Phase 1 complete at their automated gates; six pure P0 mutation commands and 21 editor unit tests verified.
 - Implementation task progress: 12/34 (see TASKS for canonical count and states).
-- Current phase: 3/4, visual UI and host integration under verification.
-- Next task: verify visual UI CI; repair declaration/UI failures if any, then record P0 live pending and continue isolated P1 commands only behind verified automated contracts.
+- Current phase: 5, P1 pure structural commands under verification; Phase 3/4 live acceptance pending.
+- Next task: verify P1 structural engine CI, then connect advanced controls and complete automated stabilization; live DSH acceptance and release remain gated.
 - Existing state feature: source already on main; CI at baseline run 48200426626 passed. This does not establish CRUD or real-device acceptance.
 - Checks: Phase 0 CI 48212312244 passed 53/53; E1.1–E1.3 CI 48212729388 passed 60/60 and bundle audit; E1.4–E1.5 CI 48213190358 passed 69/69; final Phase 1 CI 48213637024 passed 74/74 (21 editor command tests), typecheck/build/bundle audit. No UI changed.
 - Open risks: public renderer declaration/live pointer integration, history/draft transaction lifecycle, remapping folds after content edits, conflict handling, native write restrictions, mobile IME/gestures. Supported source ranges are validated; Setext/opaque notes/ambiguous structures remain read-only in visual commands.
@@ -67,3 +67,6 @@
 
 ### Phase 3/4 direct editing UI
 - Shared draft integration CI 48215185235 passed; real lifecycle not run. Added editor mode, public renderer hit tests, selection outline, accessible node picker, contextual bottom panel, text/notes forms and delete confirmation, scoped shortcut mapping, explicit save/export. Mobile 44px controls and safe-area panel. CI pending.
+
+### P0 UI verified / P1 engine
+- CI 48215519056 passed 81 tests after fixing an initial node-picker syntax error (48215446270). Native/desktop/mobile live tests remain pending; user asked to continue all feasible source implementation, so isolate P1 engine and test it independently. Added advanced-node-editor.ts for safe move, relevel, duplicate and staged cut/copy/paste; CI pending.

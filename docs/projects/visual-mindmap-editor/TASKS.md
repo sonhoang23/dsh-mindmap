@@ -20,19 +20,19 @@ Status values: TODO | IN_PROGRESS | BLOCKED | DONE | LIVE_PENDING. No implementa
 | E2.3 | Explicit save, export, conflict handling and state autosave serialization | E2.2 | LIVE_PENDING |
 | E2.4 | Preserve camera/selection/fold remapping on edits and undo; guard resize/refit | E2.2 | LIVE_PENDING |
 | E2.5 | Lifecycle/history/persistence integration tests; phase 2 gate | E2.3–4 | LIVE_PENDING |
-| E3.1 | Reading/Editing mode, node select/deselect and visual highlight | E2.5 | IN_PROGRESS |
-| E3.2 | Contextual toolbar/menu, quick edit and node notes editor | E3.1 | IN_PROGRESS |
-| E3.3 | Child/sibling/delete operations UI, confirmation/count/Undo feedback | E3.2 | IN_PROGRESS |
-| E3.4 | Keyboard shortcuts, focus, IME and accessible controls | E3.2 | IN_PROGRESS |
-| E3.5 | Desktop regression and editor integration tests; phase 3 gate | E3.3–4 | IN_PROGRESS |
-| E4.1 | Mobile edit mode, tap select, bottom sheet, safe area/keyboard/rotation | E3.5 | IN_PROGRESS |
-| E4.2 | Native and Studio draft/export copy, truthful write availability | E3.5 | IN_PROGRESS |
-| E4.3 | Better Sidebar guarded save and conflict UX; regression of state autosave | E3.5 | IN_PROGRESS |
-| E4.4 | Real desktop/mobile/native/integrated P0 acceptance and P0 candidate review | E4.1–3 | IN_PROGRESS |
-| E5.1 | Move sibling up/down within valid source container | E4.4 | TODO |
-| E5.2 | Promote/demote, safe reindent/heading depth and cycle prevention | E5.1 | TODO |
-| E5.3 | Duplicate subtree with new mapping, preserve notes and syntax | E5.1 | TODO |
-| E5.4 | Internal cut/copy/paste branch; clipboard permission and stale refs | E5.2–3 | TODO |
+| E3.1 | Reading/Editing mode, node select/deselect and visual highlight | E2.5 | LIVE_PENDING |
+| E3.2 | Contextual toolbar/menu, quick edit and node notes editor | E3.1 | LIVE_PENDING |
+| E3.3 | Child/sibling/delete operations UI, confirmation/count/Undo feedback | E3.2 | LIVE_PENDING |
+| E3.4 | Keyboard shortcuts, focus, IME and accessible controls | E3.2 | LIVE_PENDING |
+| E3.5 | Desktop regression and editor integration tests; phase 3 gate | E3.3–4 | LIVE_PENDING |
+| E4.1 | Mobile edit mode, tap select, bottom sheet, safe area/keyboard/rotation | E3.5 | LIVE_PENDING |
+| E4.2 | Native and Studio draft/export copy, truthful write availability | E3.5 | LIVE_PENDING |
+| E4.3 | Better Sidebar guarded save and conflict UX; regression of state autosave | E3.5 | LIVE_PENDING |
+| E4.4 | Real desktop/mobile/native/integrated P0 acceptance and P0 candidate review | E4.1–3 | LIVE_PENDING |
+| E5.1 | Move sibling up/down within valid source container | E4.4 | IN_PROGRESS |
+| E5.2 | Promote/demote, safe reindent/heading depth and cycle prevention | E5.1 | IN_PROGRESS |
+| E5.3 | Duplicate subtree with new mapping, preserve notes and syntax | E5.1 | IN_PROGRESS |
+| E5.4 | Internal cut/copy/paste branch; clipboard permission and stale refs | E5.2–3 | IN_PROGRESS |
 | E5.5 | Structural editor controls and test matrix; phase 5 gate | E5.4 | TODO |
 | E6.1 | Performance benchmark, accessibility and all regression tests | E5.5 | TODO |
 | E6.2 | Update README EN/VI, CHANGELOG, user/developer docs and handover | E6.1 | TODO |
@@ -59,3 +59,5 @@ Progress is by verified tasks, not estimates. Add evidence under each session in
 - E2.1 CI 48215031197: full check passed. E2.2–E2.5 shared draft/history and renderer restore integration authored; check pending, live verification remains separate.
 
 - E2.2–E2.5 CI 48215185235 passed; browser lifecycle acceptance pending. E3/E4 visual UI and mobile panel implemented, verification pending.
+
+- P0 visual UI CI 48215519056 passed 81 tests; initial syntax failure 48215446270 corrected. Live DSH acceptance not available. Owner requested entire implementation in this session: P1 pure commands authored with independent verification; release gate remains closed.

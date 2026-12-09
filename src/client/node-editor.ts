@@ -6,7 +6,7 @@ export type EditResult =
   | { ok: true; markdown: string; patches: SourcePatch[]; selection: NodeRef; map: NodeSourceMap; remap?: ReadonlyMap<string, string> }
   | { ok: false; code: string; message: string }
 
-function safeBoundary(source: string, offset: number) {
+export function safeBoundary(source: string, offset: number) {
   if (offset <= 0 || offset >= source.length) return true
   const a = source.charCodeAt(offset - 1), b = source.charCodeAt(offset)
   return !(a >= 0xd800 && a <= 0xdbff && b >= 0xdc00 && b <= 0xdfff) &&
@@ -77,8 +77,8 @@ export type StructuralCommand =
   | { kind: 'addChild' | 'addSibling'; label: string }
   | { kind: 'deleteSubtree' | 'deletePromote' }
 
-interface OwnedRange extends SourceSpan { blocks: readonly AstNode[] }
-function ownedRange(map: NodeSourceMap, target: SourceNode): OwnedRange | undefined {
+export interface OwnedRange extends SourceSpan { blocks: readonly AstNode[] }
+export function ownedRange(map: NodeSourceMap, target: SourceNode): OwnedRange | undefined {
   const { source, offsetShift } = map
   if (!target.ast || !target.source || !target.label) return
   let blocks: AstNode[] = [target.ast]
@@ -104,7 +104,7 @@ function ownedRange(map: NodeSourceMap, target: SourceNode): OwnedRange | undefi
       !/^[ \t]*$/.test(source.slice(last.end, end))) return
   return { start: Math.max(start, offsetShift), end, blocks }
 }
-function listPrefix(map: NodeSourceMap, node: SourceNode) {
+export function listPrefix(map: NodeSourceMap, node: SourceNode) {
   if (node.kind !== 'listItem' || !node.source || !node.label) return
   const prefix = map.source.slice(lineStart(map.source, node.source.start), node.source.start).replace(/^\uFEFF/, '')
   const text = map.source.slice(node.source.start, node.label.start)
@@ -113,25 +113,25 @@ function listPrefix(map: NodeSourceMap, node: SourceNode) {
   return { indent: prefix, marker, task: typeof node.ast?.checked === 'boolean' ? '[ ] ' : '',
     childIndent: prefix + ' '.repeat(marker.length) }
 }
-function eolAt(source: string, end: number) {
+export function eolAt(source: string, end: number) {
   if (source.startsWith('\r\n', end)) return '\r\n'
   if (source.startsWith('\n', end)) return '\n'
   return source.includes('\r\n') ? '\r\n' : '\n'
 }
-function prefixMatches(path: readonly number[], prefix: readonly number[]) {
+export function prefixMatches(path: readonly number[], prefix: readonly number[]) {
   return path.length >= prefix.length && prefix.every((value, index) => path[index] === value)
 }
-function notesWithoutOrdinal(notes: unknown): unknown {
+export function notesWithoutOrdinal(notes: unknown): unknown {
   return Array.isArray(notes) ? notes.map(note => {
     if (!note || typeof note !== 'object') return note
     const { after: _after, ...rest } = note as Record<string, unknown>
     return rest
   }) : notes
 }
-const hiddenOrGlobal = new Set(['html', 'definition', 'footnoteDefinition', 'yaml'])
+export const hiddenOrGlobal = new Set(['html', 'definition', 'footnoteDefinition', 'yaml'])
 const promoteAllowed = new Set(['listItem', 'list', 'paragraph', 'text', 'emphasis', 'strong',
   'delete', 'inlineCode', 'link', 'image', 'linkReference', 'imageReference', 'mark'])
-function canPromoteList(node: AstNode): boolean {
+export function canPromoteList(node: AstNode): boolean {
   return promoteAllowed.has(node.type) && (node.children ?? []).every(canPromoteList)
 }
 
