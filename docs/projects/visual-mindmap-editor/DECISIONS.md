@@ -39,3 +39,5 @@ Add entries with date, task ID, status (proposed/accepted/superseded), alternati
 ## 2026-12-09 — Owned notes (E1.6–E1.7)
 
 - D12 (proposed implementation, CI pending): use direct AST paragraphs for node notes, contiguous only, compare parser note count/kind and reject opaque blocks or lazy indentation. Add/replace/clear notes when mapping is provable, normalize editor LF while preserving source EOL/indent. Reparse and verify notes ownership and unrelated nodes. Unified executeNodeCommand exposes P0 mutations. E1.4–E1.5 verified by CI 48213190358.
+
+- D12 test correction: the first duplicate in MIXED has no direct note, the second has opaque notes. Negative coverage must address the second by distinct ref, not search by displayed label. Record initial failure and rerun without changing production logic.

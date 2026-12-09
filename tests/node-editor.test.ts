@@ -217,8 +217,12 @@ describe('direct paragraph notes', () => {
     for (const text of ['### new heading', '- new item', '~~~\ncode\n~~~', '<!-- hidden -->'])
       expect(updateNodeNotes(map, source, 0, node.ref, text)).toMatchObject({ ok: false })
     expect(updateNodeNotes(map, source + '\n', 0, node.ref, 'Other')).toMatchObject({ ok: false, code: 'stale-revision' })
-    const opaque = get(MIXED, 'Trùng tên')
-    expect(editableNodeNotes(opaque.map, opaque.node.ref)).toBeUndefined()
+    const mixed = buildNodeSourceMap(MIXED, 0)
+    const repeated = mixed.nodes.filter(n => n.rawLabel === 'Trùng tên')
+    // The first duplicate has list children but no directly owned notes.
+    expect(editableNodeNotes(mixed, repeated[0].ref)?.text).toBe('')
+    // The second duplicate owns a table, fence, comment and definition.
+    expect(editableNodeNotes(mixed, repeated[1].ref)).toBeUndefined()
     const split = '# Root\n\n## A\nOne.\n\n- child\n\nTwo.\n'
     const disjoint = get(split, 'A')
     expect(editableNodeNotes(disjoint.map, disjoint.node.ref)).toBeUndefined()

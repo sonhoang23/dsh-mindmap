@@ -49,3 +49,5 @@ Progress is by verified tasks, not estimates. Add evidence under each session in
 
 - E1.4–E1.5: [ad1dd7c](https://github.com/sonhoang23/dsh-mindmap/commit/ad1dd7c07a2ef2d41eb0cbabe58613d07734ed1c), [CI 48213190358](https://github.com/sonhoang23/dsh-mindmap/actions/runs/48213190358), 69/69 tests, typecheck/build/audit passed. Delete-promote intentionally limited to validated plain nested lists.
 - E1.6–E1.7: direct paragraph notes and unified command dispatcher implemented; verify final Phase 1 CI before advancing.
+
+- E1.6–E1.7 first CI [48213504084](https://github.com/sonhoang23/dsh-mindmap/actions/runs/48213504084): 73 passed, 1 failed due to selecting the wrong duplicate fixture. Corrected fixture, verification pending.

@@ -50,3 +50,6 @@
 
 ### 2026-12-09 — direct paragraph notes and final Phase 1 probes
 - Verified structural CI 48213190358 (69 tests). Added editableNodeNotes/updateNodeNotes and unified executeNodeCommand. Notes are directly owned contiguous paragraph blocks; list indentation and line endings retained. Opaque/disjoint/ambiguous notes are raw-editor only. Check final CI before Phase 2.
+
+### 2026-12-09 — Phase 1 fixture correction
+- Final notes CI 48213504084 failed 1/74 tests: the opaque-note negative fixture selected the first of two identical headings, which actually has only list children and no directly owned notes. Corrected selection to the second duplicate and explicitly asserted the first is note-free. No command safety logic relaxed. Re-run CI before closing Phase 1.
