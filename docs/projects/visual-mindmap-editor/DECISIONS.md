@@ -31,3 +31,7 @@ Add entries with date, task ID, status (proposed/accepted/superseded), alternati
 
 - D09 (E0.1, verified): captured AST matches Markmap positions; BOM requires +1 UTF-16 offset, CRLF requires no correction. Synthetic roots have no source. Markmap runtime engine export confirmed by CI 48212312244.
 - D10 (E1.1–E1.3, proposed implementation awaiting CI): source snapshot includes exact Markdown, numeric revision, AST span and structural path. Single-line ATX/list labels are editable when unambiguous; Setext, inline HTML/fold directives and synthetic nodes are read-only initially. Require exact-source patch, valid UTF-16 boundaries, reparse and semantic/tree comparison. No persistent node IDs. Explicitly reject structural injection through a rename.
+
+## 2026-12-09 — Structural commands (E1.4–E1.5)
+
+- D11 (proposed implementation, CI pending): determine heading subtree via root AST sibling depth and list subtree via listItem AST range. Append heading child unless existing direct children are only lists or H6; preserve list marker, numbering and indentation, new task siblings unchecked. Verify actual post-edit tree through path correspondence. Delete refuses hidden/global constructs such as reference definitions/comments; delete-promote initially only plain nested list parents with verifiable indentation and no owned non-list block. Keep unsupported cases editable through raw Markdown. E1.1–E1.3 verified by CI 48212729388; no live acceptance yet.

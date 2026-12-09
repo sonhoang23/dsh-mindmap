@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { buildNodeSourceMap } from '../src/client/node-source-map.ts'
-import { applySourcePatches, renameNode } from '../src/client/node-editor.ts'
+import { applySourcePatches, editNodeStructure, renameNode } from '../src/client/node-editor.ts'
 import { MIXED, SIMPLE, SETEXT, TITLE_ROOT } from './fixtures/editor-markdown.ts'
 
 describe('revision-bound source mapping', () => {
@@ -86,5 +86,81 @@ describe('rename node', () => {
     const synthetic = buildNodeSourceMap(TITLE_ROOT, 0)
     expect(renameNode(synthetic, TITLE_ROOT, 0, synthetic.byId.get('root')!.ref, 'A')).toMatchObject({ ok: false })
     expect(renameNode(map, SIMPLE, 5, root.ref, 'Root')).toMatchObject({ ok: true, markdown: SIMPLE, patches: [] })
+  })
+})
+
+
+describe('safe structural commands', () => {
+  function edit(source: string, rawLabel: string, command: Parameters<typeof editNodeStructure>[4], occurrence = 0) {
+    const map = buildNodeSourceMap(source, 0)
+    const node = map.nodes.filter(n => n.rawLabel === rawLabel)[occurrence]
+    if (!node) throw Error('Missing fixture node ' + rawLabel)
+    return editNodeStructure(map, source, 0, node.ref, command)
+  }
+  function success(result: ReturnType<typeof editNodeStructure>) {
+    if (!result.ok) throw Error(result.code + ': ' + result.message)
+    return result
+  }
+  it('adds a sibling after a full nested list subtree and before the next sibling', () => {
+    const result = success(edit(SIMPLE, 'one', { kind: 'addSibling', label: 'new sibling' }))
+    expect(result.markdown).toBe(SIMPLE.replace('  - inner\n- two', '  - inner\n- new sibling\n- two'))
+    const selected = result.map.byId.get(result.selection.id)!
+    expect(selected.rawLabel).toBe('new sibling')
+    expect(result.map.byId.get(selected.parentId!)?.rawLabel).toBe('A')
+  })
+  it('adds a nested child with marker-aware indentation and preserves task state', () => {
+    const source = '# Root\r\n\r\n- [x] parent\r\n- sibling\r\n'
+    const result = success(edit(source, 'parent', { kind: 'addChild', label: '子 🌱' }))
+    expect(result.markdown).toBe(source.replace('- [x] parent', '- [x] parent\r\n  - 子 🌱'))
+    const selected = result.map.byId.get(result.selection.id)!
+    expect(result.map.byId.get(selected.parentId!)?.rawLabel).toBe('parent')
+  })
+  it('adds a heading sibling after its complete subtree and a list child to a heading owning lists', () => {
+    const sibling = success(edit(SIMPLE, 'A', { kind: 'addSibling', label: 'A2' }))
+    expect(sibling.markdown).toBe(SIMPLE.replace('- two\n\n## B', '- two\n\n## A2\n\n## B'))
+    const child = success(edit(SIMPLE, 'A', { kind: 'addChild', label: 'more' }))
+    expect(child.markdown).toBe(SIMPLE.replace('- two\n\n## B', '- two\n- more\n\n## B'))
+  })
+  it('adds a heading child to a root with headings, and a list child at H6', () => {
+    const result = success(edit(SIMPLE, 'Root', { kind: 'addChild', label: 'C' }))
+    expect(result.map.byId.get(result.selection.id)?.kind).toBe('heading')
+    expect(result.markdown).toBe(SIMPLE.trimEnd() + '\n\n## C\n')
+    const deepest = '# Root\n\n###### Deep\n'
+    expect(success(edit(deepest, 'Deep', { kind: 'addChild', label: 'leaf' })).markdown)
+      .toBe('# Root\n\n###### Deep\n\n- leaf\n')
+  })
+  it('preserves ordered markers and starts new task siblings unchecked', () => {
+    const ordered = '# Root\n\n3. first\n4. second\n'
+    expect(success(edit(ordered, 'first', { kind: 'addSibling', label: 'between' })).markdown)
+      .toBe('# Root\n\n3. first\n3. between\n4. second\n')
+    const tasks = '# Root\n\n- [x] first\n- [ ] second\n'
+    expect(success(edit(tasks, 'first', { kind: 'addSibling', label: 'between' })).markdown)
+      .toBe('# Root\n\n- [x] first\n- [ ] between\n- [ ] second\n')
+  })
+  it('deletes only a selected list subtree, including its descendants', () => {
+    const result = success(edit(SIMPLE, 'one', { kind: 'deleteSubtree' }))
+    expect(result.markdown).toBe(SIMPLE.replace('- one\n  - inner\n', ''))
+    expect(result.map.nodes.some(n => n.rawLabel === 'inner')).toBe(false)
+    expect(result.map.byId.get(result.selection.id)?.rawLabel).toBe('two')
+  })
+  it('deletes a heading subtree with owned plain notes but preserves unrelated sections', () => {
+    const source = '# Root\n\n## A\nA note.\n- leaf\n\n## B\nB note.\n'
+    const result = success(edit(source, 'A', { kind: 'deleteSubtree' }))
+    expect(result.markdown).toBe(source.replace('## A\nA note.\n- leaf\n', ''))
+    expect(result.map.nodes.some(n => n.rawLabel === 'leaf')).toBe(false)
+  })
+  it('promotes children of an unambiguous list parent while retaining their subtree', () => {
+    const source = '# Root\n\n- parent\n  - first\n    - nested\n  - second\n- next\n'
+    const result = success(edit(source, 'parent', { kind: 'deletePromote' }))
+    expect(result.markdown).toBe('# Root\n\n- first\n  - nested\n- second\n- next\n')
+    expect(result.map.byId.get(result.selection.id)?.rawLabel).toBe('first')
+  })
+  it('refuses root deletion, hidden definitions/comments, ambiguous promotion and structural injection', () => {
+    expect(edit(SIMPLE, 'Root', { kind: 'deleteSubtree' })).toMatchObject({ ok: false, code: 'root-restricted' })
+    expect(edit(SIMPLE, 'Root', { kind: 'addSibling', label: 'no' })).toMatchObject({ ok: false })
+    expect(edit(MIXED, 'Trùng tên', { kind: 'deleteSubtree' }, 1)).toMatchObject({ ok: false, code: 'opaque-content' })
+    expect(edit(SIMPLE, 'A', { kind: 'deletePromote' })).toMatchObject({ ok: false, code: 'unsupported-promote' })
+    expect(edit(SIMPLE, 'one', { kind: 'addSibling', label: 'bad\n- injected' })).toMatchObject({ ok: false })
+    expect(edit(SIMPLE, 'one', { kind: 'addSibling', label: '[x] task' })).toMatchObject({ ok: false })
   })
 })

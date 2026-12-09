@@ -4,12 +4,12 @@
 - Date: 2026-12-09
 - Branch: main
 - Reviewed implementation baseline: 9cccd8b0555e2126b4a08f3208a8ed1a9f8c5e94
-- Last completed work: Phase 0 contract CI verified; Phase 1 source map, patch transaction and rename authored, CI pending.
-- Implementation task progress: 4/34 (see TASKS for canonical count and states).
-- Current phase: 1, E1.1–E1.3 implementation under verification.
-- Next task: verify Phase 1 first commit CI; fix any issues, mark E1.1–E1.3 only after green checks, then E1.4 child/sibling creation.
+- Last completed work: E1.1–E1.3 verified; E1.4–E1.5 structural commands authored, CI pending.
+- Implementation task progress: 7/34 (see TASKS for canonical count and states).
+- Current phase: 1, E1.4–E1.5 under verification.
+- Next task: verify structural command CI; fix failures, then E1.6 owned notes and E1.7 phase 1 gate.
 - Existing state feature: source already on main; CI at baseline run 48200426626 passed. This does not establish CRUD or real-device acceptance.
-- Checks: Phase 0 CI 48212312244 passed 53/53 tests and bundle audit; Phase 1 CI pending. No UI changed.
+- Checks: Phase 0 CI 48212312244 passed 53/53; E1.1–E1.3 CI 48212729388 passed 60/60 and bundle audit; E1.4–E1.5 CI pending. No UI changed.
 - Open risks: parser offset semantics and ownership of notes, public renderer hit/select/focus API, stable mapping through rename/move, host conflict handling, native write restrictions, mobile IME/gestures.
 - Constraints: no bookmark, no P2 drag/drop/multi-select, no extra persisted IDs or JSON; native read-only source with export copy; explicit content save; no automatic release.
 
@@ -44,3 +44,6 @@
 ### 2026-12-09 — Phase 0 verified / Phase 1 initial engine
 - Verified [CI 48212312244](https://github.com/sonhoang23/dsh-mindmap/actions/runs/48212312244) for 1cc7383: typecheck, 53 tests, build, bundle audit. BOM offset shift=1, CRLF shift=0, engine export Markmap. Native/live checks not executed.
 - Added node-source-map.ts, node-editor.ts and node-editor.test.ts. First slice implements revision-bound label source mapping, exact-source patches and rename validation. No UI or file save integration yet. Next: verify CI and add child/sibling, then deletion/notes.
+
+### 2026-12-09 — structural commands
+- E1.1–E1.3 verified by CI 48212729388 (60 tests). Added pure addChild/addSibling/deleteSubtree/deletePromote engine and fixture tests; no UI, no write API changes. Verify exact CI before next task.

@@ -8,11 +8,11 @@ Status values: TODO | IN_PROGRESS | BLOCKED | DONE | LIVE_PENDING. No implementa
 | E0.2 | Verify public hitAt/selection/focus/transform/fold APIs and event coordinates against pinned Markmap; no private DOM/store reliance | — | DONE |
 | E0.3 | Inspect native/local and Better Sidebar save/reload lifecycle; document supported capability matrix | — | DONE |
 | E0.4 | Create mixed Markdown fixtures, supported/unsupported syntax rules and API/patch design ADR | E0.1–3 | DONE |
-| E1.1 | Build revision-bound source map; validate source ownership and spans | E0.4 | IN_PROGRESS |
-| E1.2 | Pure patch application; nonoverlap/UTF-16/bounds/unchanged-slice validation; reparse semantic guards | E1.1 | IN_PROGRESS |
-| E1.3 | Rename mapped heading/list label; preserve inline Markdown/markers | E1.2 | IN_PROGRESS |
-| E1.4 | Add child and sibling using source-specific insertion rules | E1.2 | TODO |
-| E1.5 | Delete subtree; delete-promote only safely representable cases, root guards | E1.2 | TODO |
+| E1.1 | Build revision-bound source map; validate source ownership and spans | E0.4 | DONE |
+| E1.2 | Pure patch application; nonoverlap/UTF-16/bounds/unchanged-slice validation; reparse semantic guards | E1.1 | DONE |
+| E1.3 | Rename mapped heading/list label; preserve inline Markdown/markers | E1.2 | DONE |
+| E1.4 | Add child and sibling using source-specific insertion rules | E1.2 | IN_PROGRESS |
+| E1.5 | Delete subtree; delete-promote only safely representable cases, root guards | E1.2 | IN_PROGRESS |
 | E1.6 | Edit owned multiline notes; reject ambiguous notes/opaque syntax | E1.2 | TODO |
 | E1.7 | Unit and negative fixtures; phase 1 gate | E1.3–6 | TODO |
 | E2.1 | Shared transaction history (Undo/Redo; bounded memory; selection context) | E1.7 | TODO |
@@ -43,3 +43,6 @@ Progress is by verified tasks, not estimates. Add evidence under each session in
 
 - E0.1–E0.4 evidence: [Phase 0](PHASE-0.md), [CI 48212312244](https://github.com/sonhoang23/dsh-mindmap/actions/runs/48212312244), 53 tests passed; live renderer pointer and declaration checks remain Phase 3 adapter gates.
 - E1.1–E1.3: source map, patch transaction and rename implementation authored; exact CI pending.
+
+- E1.1–E1.3: [91f2cc9](https://github.com/sonhoang23/dsh-mindmap/commit/91f2cc902cc3679c7bd2c84f6609562d0b35fce4), [CI 48212729388](https://github.com/sonhoang23/dsh-mindmap/actions/runs/48212729388), 60/60 tests, typecheck/build/bundle audit passed.
+- E1.4–E1.5: add child/sibling, subtree delete and guarded list promote implementation/tests authored; CI pending.
