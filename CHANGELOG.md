@@ -1,5 +1,12 @@
 # Changelog
 
+## Unreleased — Direct Interaction redesign (MM-DIRECT)
+
+- Replace permanent bottom panel with node-anchored inline editor, provisional child/sibling input, floating toolbar, advanced menu and compact history/save controls. Enter/valid blur applies, Esc cancels; leaf deletion is undoable without confirmation, subtree deletion still confirms.
+- Add canvas-only Tab/Shift+Tab, spatial arrow navigation, focus restoration, accessible node picker, IME-safe text input and visual-viewport clamping for mobile keyboards.
+- Add dedicated pointer-capture drag handle with validated before/child/after drop, target marker, ghost, cancellation, one undo transaction and no source mutation during preview. Reject stale refs, incompatible structures, cycles and root move.
+- Preserve source mapping, exact-source CRUD, history, guarded explicit saves/export, pending reading-state policy and Native read-only source boundaries. 99/99 tests passed at stabilization commit; live interaction acceptance and release pending.
+
 ## Unreleased — Visual Markdown Mindmap Editor (MM-EDITOR)
 
 - Add AST/revision-bound Markdown node mapping and exact-source validated CRUD, owned paragraph notes, subtree delete and guarded delete-promote. No extra node IDs or persisted tree.

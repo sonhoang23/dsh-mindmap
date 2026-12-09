@@ -2,7 +2,7 @@
 
 - Decision date: 2026-12-09
 - Owner: repository owner
-- Status: P0/P1 source implementation completed and automated checks passed; real DSH desktop/mobile acceptance and release decision pending; see CHECKPOINT
+- Status: P0/P1 and owner-approved Direct Interaction redesign implemented and automated checks passed; live DSH acceptance and release pending; see CHECKPOINT
 - Priority: P0 (product feature)
 - Target branch: main
 - Baseline: 9cccd8b0555e2126b4a08f3208a8ed1a9f8c5e94
@@ -16,7 +16,7 @@ The owner has accepted the proposal for direct CRUD of Mindmap nodes after testi
 ## 2. Scope
 
 P0: Reading/Editing mode, node selection, quick label editing, Markdown-aware node detail editor (label and safely attributable notes), child/sibling creation, subtree deletion and delete-with-promote where representable, Undo/Redo, explicit save or export, keyboard and touch operation, state integration, docs/tests.
-P1: sibling reordering, promote/demote, duplicate subtree, internal cut/copy/paste; system clipboard only via supported permission/user gesture. Deliver after P0 correctness. Drag/drop, multi-select, collaborative editing, named bookmarks/presets, rich WYSIWYG, custom node IDs and new persistence services are out of scope. Do not add unrelated dependencies or release until gates pass.
+P1: sibling reordering, promote/demote, duplicate subtree, internal cut/copy/paste; system clipboard only via supported permission/user gesture. Deliver after P0 correctness. Drag/drop was added in the subsequent owner-approved [Direct Interaction redesign](DIRECT-INTERACTION.md); multi-select, collaborative editing, named bookmarks/presets, rich WYSIWYG, custom node IDs and new persistence services are out of scope. Do not add unrelated dependencies or release until gates pass.
 
 ## 3. Product and UX contract
 
@@ -98,3 +98,7 @@ At the start of every session: read AGENTS.md, this plan, CHECKPOINT.md, TASKS.m
 ## 8. Definition of done
 
 All P0/P1 tasks implemented or explicitly deferred with owner approval; source-only edits preserve Markdown; explicit save guarded; existing persistent state works; native, local and integrated UX truthful; automated check and real acceptance recorded; tests and docs linked; release decision recorded. Bookmark and P2 remain out of scope.
+
+## Subsequent owner-approved UX redesign
+
+The original panel UX was tried by the owner and judged too many steps. [MM-DIRECT](DIRECT-INTERACTION.md) supersedes the original contextual panel/quick edit/Tab/deferred drag decisions: direct inline text, floating controls, provisional create, valid blur, immediate undoable leaf deletion, canvas-scoped shortcuts, dedicated validated drag and mobile visual-viewport clamping. Original source mapping, safety, host permission and explicit save contracts remain. Live acceptance is still mandatory.

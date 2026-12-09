@@ -1,6 +1,6 @@
 # Hướng dẫn Visual Markdown Mindmap Editor (MM-EDITOR)
 
-Trạng thái: tính năng P0/P1 đã triển khai trong source, CI tự động đã qua, **chưa phát hành và chưa nghiệm thu DSH thực tế**.
+Trạng thái: Direct Interaction đã triển khai trong source, CI tự động đã qua. Người dùng đã thử CRUD đời trước và yêu cầu giảm thao tác; **chưa phát hành và chưa nghiệm thu tương tác bản mới trên DSH thực tế**.
 
 ## Bắt đầu
 
@@ -16,44 +16,49 @@ dsh plugin --profile web install
 
 Điều chỉnh profile nếu khác web. Khởi động lại hoàn toàn DSH Web và hard refresh. Không ghi đè local worktree đang có thay đổi; không dùng bundle cũ trong Git để đánh giá tính năng mới.
 
-## Chỉnh sửa
+## Chỉnh sửa trực tiếp — Direct Interaction
 
-1. Mở file .mindmap.md. Reading mode là mặc định, zoom/pan/fold/link như trước.
-2. Bấm **Chỉnh sửa node** (desktop) hoặc **Sửa node** (mobile). Click/tap một node; nếu khó chọn, dùng danh sách Node.
-3. Sửa tên, thêm node con/cùng cấp, chỉnh ghi chú dạng đoạn văn, xóa nhánh. Xóa giữ con hỗ trợ danh sách lồng nhau đã xác minh. Các thao tác xóa có xác nhận.
-4. Mở nhóm **Sắp xếp và sao chép nhánh**: Lên/Xuống, Nâng/Hạ cấp, Nhân bản, Sao chép, Cắt, Dán con/cùng cấp. Cắt chỉ đánh dấu; bản gốc chưa mất cho tới khi dán thành công. Cắt trở nên stale khi bản nháp đổi; cắt lại nếu cần. Clipboard nội bộ từng panel, không đọc clipboard hệ thống.
-5. Hoàn tác/Làm lại dùng chung bản nháp. Chuyển Markdown Editor nếu cần chỉnh cấu trúc không hỗ trợ. Chọn node khác/thoát khi đang nhập có xác nhận bỏ nội dung chưa áp dụng.
-6. Với Better Sidebar có mtime hợp lệ: Lưu MD ghi bản nháp bằng API có kiểm tra phiên bản. Với Native/Studio: Xuất MD tải bản sao; không tự ghi file gốc. Nếu có xung đột, giữ bản nháp và xuất bản sao trước khi reload.
+1. Mở file .mindmap.md. Reading mode mặc định, zoom/pan/fold/link như trước. Bấm **Chỉnh sửa node** trên desktop hoặc **Sửa node** trên mobile.
+2. Double click node để mở ô nhập ngay trên node; hoặc chọn node, bấm ✎. Enter hoặc click ra ngoài với nội dung hợp lệ để áp dụng vào bản nháp. Esc hoặc × hủy. Nếu nội dung lỗi, giữ ô nhập để sửa. Ghi chú dài ở menu ⋯ có xác nhận riêng.
+3. Chọn node, bấm + hoặc Tab để mở ô node con mới ngay cạnh node; Enter khi canvas có focus để thêm cùng cấp. Nhập và Enter để áp dụng, sau đó focus trở lại canvas. Node mới chỉ là ô nhập tạm, hủy không sinh node rỗng. Enter trên root tạo con.
+4. Delete hoặc nút − xóa node lá ngay, Undo có thể khôi phục. Nếu xóa cả nhánh hoặc giữ con, vẫn xác nhận. Nút ⋯ chứa ghi chú, nhân bản, nâng/hạ cấp, Lên/Xuống, cắt/sao chép/dán con/cùng cấp và mở link được chọn. Cắt chỉ đánh dấu, đến khi dán hợp lệ mới chuyển nhánh; clipboard nội bộ theo panel.
+5. Kéo tay nắm ⠿ ở thanh công cụ tới node đích: 1/4 trên = trước, giữa = con, 1/4 dưới = sau. Chỉ báo xanh khi engine xác nhận; đỏ nếu không hợp lệ. Esc/hủy con trỏ không đổi nguồn; thả hợp lệ là một bước Undo. Kéo thân node/canvas vẫn là pan/zoom, không phải drag/drop.
+6. Thanh nhỏ trên canvas có Undo, Redo, Lưu/Xuất và danh sách node dự phòng. Trên mobile chạm node để hiện công cụ, ô nhập được giới hạn theo visual viewport khi bàn phím mở; không còn panel thường trực chiếm đáy.
+7. Better Sidebar có mtime hợp lệ: Lưu ghi bản nháp bằng API có kiểm tra phiên bản. Native/Studio: Xuất MD tải bản sao, không ghi file gốc. Nếu xung đột, giữ bản nháp và xuất trước khi nạp lại.
 
 ## Phím tắt khi focus canvas
 
 | Phím | Lệnh |
 | --- | --- |
-| F2 / double click | Sửa tên |
-| Enter | Thêm cùng cấp |
-| Insert | Thêm con |
-| Delete | Xóa nhánh (xác nhận) |
+| F2 / double click | Sửa trực tiếp |
+| Enter | Thêm cùng cấp (root: thêm con); trong ô nhập: áp dụng |
+| Tab / Insert | Thêm con |
+| Shift+Tab | Nâng cấp |
+| Mũi tên | Chọn node theo hướng trên sơ đồ |
+| Delete | Xóa lá; xác nhận nếu cả nhánh |
 | Alt+Up/Down | Di chuyển cùng cấp |
 | Alt+Left/Right | Nâng/hạ cấp |
 | Ctrl/Cmd+D | Nhân bản |
-| Ctrl/Cmd+C/X/V | Sao chép/cắt/dán con trong clipboard nội bộ |
-| Ctrl/Cmd+Z / Ctrl/Cmd+Shift+Z / Ctrl+Y | Hoàn tác / làm lại |
+| Ctrl/Cmd+C/X/V | Sao chép/cắt/dán con bằng clipboard nội bộ |
+| Ctrl/Cmd+Z / Ctrl/Cmd+Shift+Z / Ctrl+Y | Hoàn tác/làm lại |
 | Ctrl/Cmd+S | Lưu/xuất |
-| Esc | Hủy hoặc bỏ chọn |
+| Esc | Hủy ô nhập/kéo/menu hoặc bỏ chọn |
 
-Tab/Shift+Tab dành cho focus accessibility. Input giữ native text/IME shortcuts. Ghi chú multiline xác nhận bằng nút hoặc Ctrl/Cmd+Enter.
+Tab/Shift+Tab chỉ thao tác node khi canvas focus và có node đang chọn; Esc bỏ chọn để Tab chuyển focus. Ô nhập giữ phím native/IME; ghi chú multiline áp dụng bằng nút hoặc Ctrl/Cmd+Enter. Menu và các nút có nhãn accessibility. Double click và kéo dùng public Markmap hit/geometry, không sửa DOM của renderer.
 
 ## Lưu trữ và giới hạn
 
 Markdown là nguồn duy nhất; không thêm node ID, sidecar hay dữ liệu cây riêng. Lịch sử session 80 bước / 12 MiB ước tính; khi reload bên ngoài có thể reset để tránh ghi sai nguồn. Tự lưu cấu hình dừng khi Editing mode hoặc draft dirty; lưu nội dung tường minh có thể gộp trạng thái pending khi bật autosave, YAML người dùng tự sửa được ưu tiên. Lưu hoặc xuất draft gốc vẫn khả dụng khi merge metadata lỗi. Zoom/pan/fold được khôi phục theo correspondence đã kiểm chứng; chọn node ngoài viewport có thể đưa node vào vùng nhìn.
 
-Chỉ chỉnh node với source span được chứng minh: ATX heading và list label một dòng, ghi chú paragraph liên tiếp, thao tác cây tương thích. Setext, HTML/fold directive trong label, synthetic root, opaque/disjoint notes, global definitions/comments hoặc cấu trúc ambiguous bị chặn khi thao tác có nguy cơ ảnh hưởng nguồn. Chuyển sang raw Markdown để tự sửa. Không hỗ trợ drag/drop, multi-select hoặc bookmark trong phạm vi này.
+Chỉ chỉnh node với source span được chứng minh: ATX heading và list label một dòng, ghi chú paragraph liên tiếp, thao tác cây tương thích. Setext, HTML/fold directive trong label, synthetic root, opaque/disjoint notes, global definitions/comments hoặc cấu trúc ambiguous bị chặn khi thao tác có nguy cơ ảnh hưởng nguồn. Chuyển sang raw Markdown để tự sửa. Drag/drop hỗ trợ các nhánh/đích có phạm vi nguồn xác minh được; không chuyển tự do vị trí node theo pixel và không hỗ trợ multi-select hoặc bookmark.
 
 ## Nghiệm thu trước phát hành
 
 - Native trước, Better Sidebar tắt: CRUD, Undo/Redo, copy export, raw/visual, links, pan/fold, không ghi file gốc.
 - Better Sidebar: explicit save/reopen, state restore, external edit conflict giữ draft; test missing mtime.
-- Mobile Android Chrome và iOS Safari: tap vs pan/pinch, input/IME, keyboard, xoay màn hình, sheet/action targets, focus, export.
+- Mobile Android Chrome và iOS Safari: tap vs pan/pinch, input/IME, keyboard, xoay màn hình, inline overlay, target thả và kích thước nút, focus, export.
 - Large maps: quan sát UI, layout và latency. Benchmark engine CI không chứng minh UI latency.
 
 Ghi kết quả vào [ACCEPTANCE](projects/visual-mindmap-editor/ACCEPTANCE.md) và [CHECKPOINT](projects/visual-mindmap-editor/CHECKPOINT.md) với version DSH, browser/device/profile, commit, case và evidence. Không phát hành trước khi nghiệm thu.
+
+Kiểm thử riêng bản redesign: double click/F2, Enter/blur/Esc, tạo node liên tục bằng Tab/Enter, xóa lá/Undo, toolbar bám khi zoom/pan, menu ⋯, drag trước/con/sau, drag hủy/cycle, kiểm tra bố cục khi bàn phím mobile mở và bảo toàn bản nháp khi lưu sau blur. Xem DI-A01–DI-A08 trong ACCEPTANCE.

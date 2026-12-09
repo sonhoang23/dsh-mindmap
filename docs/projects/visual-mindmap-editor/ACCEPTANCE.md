@@ -41,3 +41,18 @@ All cases are TODO until evidence is recorded. Automated CI and live acceptance 
 - Phase 3/4 UI: first CI 48215446270 failed TypeScript option mapping syntax; corrected fb0dbff, CI 48215519056, 81/81. Type declarations, scoped keys and gesture policy verified; A01/A09/A10/A13–A16/A21/A22 live pending.
 - Phase 5 engine/controls: CI 48215892817 initially 87/88 due heading promotion extra newline; fixed 786d2df, CI 48216046416, 88/88. A17–A18 engine tests passed for supported syntax, actual interaction pending.
 - Phase 6 stabilization: 6d3d605, [CI 48216442365](https://github.com/sonhoang23/dsh-mindmap/actions/runs/48216442365), 93/93, 14 files, build/audit success. A11 explicit save policy tests pass (dirty/edit mode, conflict guard and manual YAML precedence/fallback); A19 engine benchmark (Linux/Node v24.22.3) 101 nodes: parse 64.58ms / five renames 70.82ms / five undos 0.64ms; 1001 nodes: 108.73ms / 397.05ms / 0.27ms. Not real browser latency; A19 UI acceptance pending. A20 existing unit tests/build pass, live regression remains pending. A22 CI builds transient generated bundle; install/restart not run.
+
+## Direct Interaction (MM-DIRECT) acceptance — live pending
+
+| Case | Scenario | Expected |
+| --- | --- | --- |
+| DI-A01 | Desktop double click/F2, enter, valid blur, invalid input, Esc | Inline form follows selected node, no permanent panel, one history entry per successful edit; cancel/invalid does not mutate source |
+| DI-A02 | Add child with +/Tab, sibling with Enter repeatedly | Provisional input is positioned near node; cancel no empty node; successful apply focuses canvas and selects new node |
+| DI-A03 | Zoom/pan/resize, select offscreen, ⋯ and picker | Toolbar/inline position tracks public rect; controls remain reachable; menu toggles; no accidental link opening |
+| DI-A04 | Arrows, Tab, Shift+Tab, Escape, IME | Spatial selection; selected canvas commands scoped; Escape then Tab leaves canvas; native input composition unaffected |
+| DI-A05 | Delete leaf and Ctrl+Z; delete branch and cancel | Immediate leaf deletion is undoable; branch confirmation remains; no source mutation on cancel |
+| DI-A06 | Dedicated handle, before/child/after, invalid target/cycle/cancel | Valid target marker, exactly one undoable source mutation; cancelled/stale/invalid drop no mutation; normal canvas pan/pinch unchanged |
+| DI-A07 | Mobile Android/iOS touch, rotate, virtual keyboard | Tap selects; toolbar buttons usable; input clamped to visible viewport; no permanent bottom sheet; drag handle only; no accidental drop |
+| DI-A08 | Apply/blur then save/export, external edit, reopen | Latest shared draft written only via existing permitted callback or exported copy; manual YAML and reading state preserved; conflict retains draft |
+
+Automated evidence: CI 48269359970 passed 96 tests; first drag CI 48269819409 failed optional hit node ID type and was corrected in 6ae4ff6; [CI 48270071739](https://github.com/sonhoang23/dsh-mindmap/actions/runs/48270071739) passed 99/99, 15 test files, typecheck/build/bundle audit. Pure tests cover spatial geometry, viewport bounds, shortcut policy, exact-source before/after/child drag, descendant remap, stale/cycle/root/no-op. No browser/DSH interaction tests run; all DI live cases remain pending.

@@ -70,3 +70,7 @@ Progress is by verified tasks, not estimates. Add evidence under each session in
 - E6.2: README EN/VI, CHANGELOG, development architecture, user guide, tracker/checkpoint and acceptance updated.
 - E6.3: CI builds/audits transient client; final workflow also retains an artifact of generated lib. Actual DSH installation and live acceptance still pending. No committed generated bundle refresh.
 - E6.4: release/version explicitly held until live acceptance and owner release decision. Not a code blocker for testing from source.
+
+## Subsequent Direct Interaction redesign
+
+See [DIRECT-INTERACTION.md](DIRECT-INTERACTION.md) for DI1–DI5, all LIVE_PENDING after CI 48270071739 (99 tests). Existing 34-task baseline counts unchanged; real DI and baseline host acceptance, then release, remain outstanding.

@@ -2,6 +2,7 @@ import { applySourcePatches, canPromoteList, eolAt, hiddenOrGlobal, listPrefix, 
 import type { EditResult, SourcePatch } from './node-editor.ts'
 import { astSpan, buildNodeSourceMap, containsAstType } from './node-source-map.ts'
 import type { NodeRef, NodeSourceMap, SourceNode } from './node-source-map.ts'
+import type { DropPosition } from './editor-geometry.ts'
 
 export type AdvancedAction = 'moveUp'|'moveDown'|'promote'|'demote'|'duplicate'|'pasteChild'|'pasteSibling'
 type Tree = { node: SourceNode; children: Tree[]; copied?: boolean; depthDelta?: number; changedChildren?: boolean }
@@ -109,9 +110,9 @@ function sameContainer(a:SourceNode,b:SourceNode){
   if(a.parentId!==b.parentId||a.kind!==b.kind)return false
   return a.kind==='heading'?a.ast?.depth===b.ast?.depth:a.astParent===b.astParent
 }
-function insertion(map:NodeSourceMap,target:SourceNode,branch:Branch,asChild:boolean){
+function insertion(map:NodeSourceMap,target:SourceNode,branch:Branch,asChild:boolean,before=false){
   const range=ownedRange(map,target)
-  if(!range||!target.ast||!target.label)return
+  if(!range||!target.ast||!target.label||(!asChild&&!target.parentId))return
   const source=map.source,eol=eolAt(source,range.end)
   let indent='',depth=0,separator=eol
   if(branch.kind==='heading'){
@@ -137,14 +138,15 @@ function insertion(map:NodeSourceMap,target:SourceNode,branch:Branch,asChild:boo
   }else return
   const rebased=rebaseBranch(branch,indent,depth,true)
   if(!rebased)return
-  return {patch:makePatch(source,range.end,range.end,separator+rebased.raw),tree:rebased.tree}
+  const offset=before?range.start:range.end
+  return {patch:makePatch(source,offset,offset,before?rebased.raw+separator:separator+rebased.raw),tree:rebased.tree}
 }
-function pasteCopy(map:NodeSourceMap,target:SourceNode,branch:Branch,asChild:boolean):EditResult{
-  const insert=insertion(map,target,branch,asChild)
+function pasteCopy(map:NodeSourceMap,target:SourceNode,branch:Branch,asChild:boolean,before=false):EditResult{
+  const insert=insertion(map,target,branch,asChild,before)
   if(!insert)return fail('unsupported-paste','Cannot insert this branch at the selected location')
   const tree=treeOf(map,map.rootId)
   const parent=asChild?at(tree,target.path):at(tree,target.path.slice(0,-1))
-  const index=asChild?parent.children.length:target.path.at(-1)!+1
+  const index=asChild?parent.children.length:target.path.at(-1)!+(before?0:1)
   parent.children.splice(index,0,insert.tree);parent.changedChildren=true
   return verify(map,[insert.patch],tree,insert.tree)
 }
@@ -156,7 +158,7 @@ function diffPatch(before:string,after:string):SourcePatch{
   while(end<before.length&&nextEnd<after.length&&(!safeBoundary(before,end)||!safeBoundary(after,nextEnd))){end++;nextEnd++}
   return makePatch(before,start,end,after.slice(start,nextEnd))
 }
-function pasteCut(map:NodeSourceMap,target:SourceNode,clipboard:BranchClipboard,asChild:boolean):EditResult{
+function pasteCut(map:NodeSourceMap,target:SourceNode,clipboard:BranchClipboard,asChild:boolean,before=false):EditResult{
   if(clipboard.cutSource!==map.source||clipboard.cutRevision!==map.revision)
     return fail('stale-cut','Draft changed since cut; select the branch and cut again')
   const original=map.byId.get(clipboard.originalId)
@@ -166,7 +168,7 @@ function pasteCut(map:NodeSourceMap,target:SourceNode,clipboard:BranchClipboard,
   const newTargetId=removed.remap?.get(target.ref.id)
   const newTarget=newTargetId?removed.map.byId.get(newTargetId):undefined
   if(!newTarget)return fail('stale-target','Destination no longer maps after cut')
-  const pasted=pasteCopy(removed.map,newTarget,clipboard.branch,asChild)
+  const pasted=pasteCopy(removed.map,newTarget,clipboard.branch,asChild,before)
   if(!pasted.ok)return pasted
   const next=buildNodeSourceMap(pasted.markdown,map.revision+1)
   const selected=next.byId.get(pasted.selection.id)
@@ -255,4 +257,26 @@ export function advancedNodeCommand(map:NodeSourceMap,source:string,revision:num
     return verify(map,[makePatch(source,parentRange.start,parentRange.end,remaining+separator+moved.raw)],tree,moved.tree)
   }
   return fail('invalid-command','Unknown structural command')
+}
+
+
+/** Atomic drag/drop transaction. The source and destination refs belong to the
+ * same exact draft revision. Reuse guarded remove/insert and verify the final
+ * tree; a rejected or cancelled drop never mutates the original source. */
+export function moveBranchTo(map:NodeSourceMap,source:string,revision:number,from:NodeRef,to:NodeRef,position:DropPosition):EditResult{
+  if(map.source!==source||map.revision!==revision||from.revision!==revision||to.revision!==revision)
+    return fail('stale-revision','Draft changed; start the drag again')
+  if(!map.gfm||revision>=Number.MAX_SAFE_INTEGER-1)return fail('unsupported-source','Source editing unavailable')
+  const original=map.byId.get(from.id),target=map.byId.get(to.id)
+  if(!original?.parentId||!target?.label)return fail('unsupported-drop','Root cannot move; destination must be mapped')
+  if(prefixMatches(target.path,original.path))return fail('cycle','Cannot move a branch into itself or its descendants')
+  if(position!=='child'&&!target.parentId)return fail('unsupported-drop','Cannot place a sibling beside the root')
+  const clip=captureBranch(map,from,'cut')
+  if(!clip)return fail('unsupported-branch','Branch contains unsupported or opaque Markdown')
+  const index=original.path.at(-1)!
+  const targetIndex=target.path.at(-1)!
+  const unchanged=(position==='child'&&original.parentId===target.ref.id&&index===target.children.length-1)||
+    (original.parentId===target.parentId&&((position==='before'&&index===targetIndex-1)||(position==='after'&&index===targetIndex+1)))
+  if(unchanged)return {ok:true,markdown:source,patches:[],selection:from,map}
+  return pasteCut(map,target,clip,position==='child',position==='before')
 }

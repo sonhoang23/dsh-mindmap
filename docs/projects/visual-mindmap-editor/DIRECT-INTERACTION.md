@@ -1,0 +1,22 @@
+# Direct Interaction redesign (MM-DIRECT)
+
+2026-12-09 — owner tested MM-EDITOR and reported excessive steps for simple changes; approved Direct Interaction redesign. Scope: inline editing, floating controls, keyboard-first flow, drag/drop and mobile polish. Reuse validated source engine, history, explicit save and host boundaries. No persistent IDs or new file write API.
+
+| ID | Scope | Status |
+| --- | --- | --- |
+| DI1 | Inline label edit and provisional node creation, Enter/Esc/valid blur | LIVE_PENDING |
+| DI2 | Floating selected-node toolbar, more menu, compact history/save, picker fallback | LIVE_PENDING |
+| DI3 | Canvas-scoped Tab/Shift+Tab, spatial arrow navigation and IME handling | LIVE_PENDING |
+| DI4 | Dedicated drag handle, before/child/after destination, atomic verified move | LIVE_PENDING |
+| DI5 | Mobile visual viewport, regression tests, documentation, live acceptance | LIVE_PENDING |
+
+Design: public screenRect and render/zoom/fold events drive CSS-pixel overlay. No shadow DOM edits. New node is provisional until valid text is applied, so cancel leaves Markdown/undo untouched. Leaf deletion without dialog, subtree deletion still confirms; undo available. Escape deselects canvas, then Tab traverses normally; inputs preserve native focus/IME. Keep advanced functions hidden in more menu and accessible picker available. Drag begins on dedicated handle, not canvas body, to preserve pan and pinch. All live interaction still requires DSH acceptance.
+
+Baseline: addf100b; prior CI 93/93, artifact workflow success. Prior user feedback confirms basic CRUD usable but cumbersome, not full acceptance.
+
+- DI1–DI3 CI [48269359970](https://github.com/sonhoang23/dsh-mindmap/actions/runs/48269359970): 96/96 tests, typecheck/build/bundle audit. No live UI acceptance yet.
+- DI4: dedicated pointer-capture handle, drag/drop marker and ghost, exact destination validation cached per node/zone, staged atomic move (one undo), stale/cycle/opaque/root guard, no clipboard mutation. CI pending.
+
+- DI4 first CI [48269819409](https://github.com/sonhoang23/dsh-mindmap/actions/runs/48269819409) found optional renderer hit node ID. Guard it before lookup. Added exception-safe drop preview and improved sibling input positioning, compact viewport/keyboard clipping, menu toggle and offscreen selection fallback. Recheck pending.
+
+- DI4/DI5 corrected CI [48270071739](https://github.com/sonhoang23/dsh-mindmap/actions/runs/48270071739), 6ae4ff6: 99/99 tests, 15 files, typecheck/build/bundle audit passed. Documentation updated. All five tasks implemented in source; real desktop/mobile interaction remains unverified. No release, no version bump, no new writable Native API.
