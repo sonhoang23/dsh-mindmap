@@ -11,7 +11,9 @@
 | src/client/native-file.ts | Session resource addresses and bounded UTF-8 decode |
 | src/client/native-studio.tsx | Optional native page entry |
 | src/client/standalone.tsx | Local import/new draft |
-| src/client/preview.tsx | Host-independent map UI, draft, exports, callbacks |
+| src/client/preview.tsx | Host-independent map UI, draft, exports, renderer state and callbacks |
+| src/client/mindmap-state.ts | Compact YAML state codec, validation, merge and world-space viewport math |
+| src/client/viewer-options.ts | Markmap options, saved control selection and managed option patches |
 | src/client/better-sidebar.tsx | Optional Better Sidebar routes, guarded writes and viewer registrations |
 | src/client/detect.ts | Frontmatter detection for optional integration |
 | src/index.ts | Host entry; no custom file I/O |
@@ -45,3 +47,23 @@ Source-level tests cover frontmatter precedence, bounded presets, opening Level,
 4. Select an opening Level, reopen/reload, switch documents, and change manual folds; change appearance and toggle Markdown/editor back. Existing folds should remain, and new maps should use the selected opening Level. Test storage disabled and reset to Theo file.
 5. Try invalid theme, spacing, color and unknown option keys; warnings must appear without raw option values, disappear on correction, and not change Markdown. Check screen-reader access.
 6. Repeat with Better Sidebar enabled, then disable it again. Record DSH version, desktop browser, iOS/Android browser, results and screenshots. No live acceptance is implied by this checklist.
+
+## Persistent reading state acceptance
+
+See [the accepted design](./persistent-mindmap-state.md). Run pnpm check, then test with the built client in the actual DSH profile; source tests are not live acceptance.
+
+| Scenario | Expected result |
+| --- | --- |
+| Native Files without Better Sidebar, file with saved YAML | Correct width, appearance, fold snapshot and viewport; read-only indication; export includes pending settings, original file unchanged |
+| Optional Better Sidebar file opened via its Mindmap action | Change width/layout, zoom, pan and fold; wait for saved status; close/reopen and hard refresh restore the same position |
+| Two files in the same workspace | Each has independent frontmatter; no per-file browser storage |
+| Existing unrelated YAML and body | Unknown fields and comments retained; body byte-for-byte unchanged by codec |
+| External edit after opening | Autosave stops with a version conflict; no blind overwrite; explicit reload recovers |
+| Dirty Markdown + changed state | No background write; manual YAML edits win for fields edited by user |
+| Hidden panel / narrow viewport / rotation | Valid restored world center preserved when measurable; explicit Fit still works |
+| Invalid YAML / read-only source | No destructive write and no false saved status |
+| Autosave off, explicit save, reset | Off pauses automatic writes; explicit save available only when writable and clean; reset removes managed state |
+| Close/reload immediately during a write | Verify last completed save; unload is best effort, not a durable synchronous write guarantee |
+| Dense map and long pan | Coalesced writes; no write per animation frame; observe responsiveness and file-watch behavior |
+
+Record DSH version, profile, browser/device, commit and any failure. No bookmark or named preset is in scope.

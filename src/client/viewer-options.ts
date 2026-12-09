@@ -105,3 +105,35 @@ export function visibleWarnings(warnings: readonly string[]): string[] {
 export function exportScheme(scheme: unknown, dark: boolean): 'light' | 'dark' {
   return scheme === 'dark' || (scheme === 'auto' && dark) ? 'dark' : 'light'
 }
+
+// Reflect supported saved values in controls; arbitrary document values still
+// flow through resolveViewerOptions without being rewritten on open.
+export function savedAppearance(raw: Record<string, unknown>) {
+  const choice = (value: unknown, allowed: string[], fallback = 'document') =>
+    allowed.includes(String(value)) ? String(value) : fallback
+  const palette = Object.keys(palettes).find(key => JSON.stringify(palettes[key]) === JSON.stringify(raw.color))
+  const viewport = Object.entries(viewportPresets).find(([, preset]) =>
+    Object.entries(preset).every(([key, value]) => raw[key] === value))?.[0]
+  return {
+    layout: choice(raw.layout, ['tree', 'two-sided', 'org-chart']) as 'document' | 'tree' | 'two-sided' | 'org-chart',
+    width: choice(raw.wrapWidth, ['0', '180', '280', '400'], 'auto'),
+    preferences: {
+      theme: choice(raw.theme, ['classic', 'cards', 'minimal']),
+      scheme: choice(raw.colorScheme, ['light', 'dark', 'auto']),
+      palette: palette ?? 'document',
+      colorDepth: choice(raw.colorDepth, ['0', '1', '2', '3', '4']),
+      levelGap: choice(raw.levelGap, ['40', '80', '120']),
+      siblingGap: choice(raw.siblingGap, ['2', '5', '12']),
+      viewport: viewport ?? 'document',
+    } satisfies ViewerPreferences,
+  }
+}
+export function preferencePatch(key: keyof ViewerPreferences, value: string): Record<string, unknown> {
+  if (key === 'viewport') return value === 'compact' || value === 'large' ? { ...viewportPresets[value] } :
+    { fitPadding: null, fitMaxScale: null, minScale: null, maxScale: null }
+  const field = key === 'scheme' ? 'colorScheme' : key === 'palette' ? 'color' : key
+  if (value === 'document') return { [field]: null }
+  if (key === 'palette') return { [field]: palettes[value] ?? null }
+  if (key === 'colorDepth' || key === 'levelGap' || key === 'siblingGap') return { [field]: Number(value) }
+  return { [field]: value }
+}

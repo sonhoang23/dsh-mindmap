@@ -1,5 +1,13 @@
 # Changelog
 
+## Unreleased — Persistent Mindmap State (Markdown-backed)
+
+- Record the accepted design in docs/persistent-mindmap-state.md: direct compact YAML frontmatter, no bookmarks/presets/sidecars or per-file browser storage.
+- Persist supported Markmap appearance fields and DSH viewport, folded IDs, opening level and reading mode. Restore after initial render; keep the world-space center across resize. Stable Markmap node IDs survive many nonstructural edits; removed IDs are ignored.
+- Debounce automatic writes (1.2s idle / 5s maximum during ongoing interaction), allow explicit save and reset, pause while the Markdown draft is dirty, and use authenticated Better Sidebar read plus mtime-checked write. Explicit YAML edits win over queued autosave fields.
+- Native workspace and local Studio remain read-only for source; export Markdown with settings. No invented write API. Browser shutdown before an async write completes is best effort only.
+- Add codec, viewport math, control mapping and draft-reconciliation tests. Source CI does not establish live DSH acceptance; build the generated client before installation. No version bump or release yet.
+
 ## Unreleased — Mobile First Mindmap Reader
 
 - Remove the fixed reader toolbar in compact panels; keep Markdown editing, save, export and appearance in the floating menu. Keep Level and Fit visible and retain zoom actions in the menu.
