@@ -4,6 +4,8 @@ import type { Context } from '@deepseek-ai/cordis'
 import type { BetterSidebarService, FileViewerProps, TabComponentProps } from 'dsh-better-sidebar'
 import { isMarkdownPath, shouldAutoOpenMindmap } from './detect.ts'
 import { MindmapPanel } from './preview.tsx'
+import { patchMarkdownState } from './mindmap-state.ts'
+import type { StatePatch } from './mindmap-state.ts'
 const TAB = 'dsh-mindmap:file'
 function fileName(path: string): string { return path.split(/[\\/]/).pop() ?? path }
 function markmapIcon() { return h('span', { role: 'img', 'aria-label': 'Mindmap' }, '🧠') }
@@ -62,7 +64,7 @@ async function saveMarkdown(
   const response = await fetch(service.hostRouteUrl('sidebar/write?' + query.toString()), {
     method: 'POST',
     headers: { 'content-type': 'text/plain; charset=utf-8' },
-    body: content.replace(/\r\n/g, '\n'),
+    body: content,
   })
   const result = await readEnvelope<{ ok: true; mtimeMs?: number }>(response)
   if (typeof result.mtimeMs !== 'number') throw new Error('Máy chủ không trả về mốc phiên bản mới.')
@@ -78,7 +80,15 @@ function SidebarMindmap({ path, scope, service, content, mtimeMs, onReload }: Si
     service.openFile(scope, target)
   }, [service, scope.sessionId, scope.cwd])
   const save = useCallback((draft: string, expected: number) => saveMarkdown(service, scope, path, draft, expected), [service, scope.sessionId, scope.cwd, path])
-  return h(MindmapPanel, { path, content, mtimeMs, onReload, onOpenLink: openLink, onSave: save })
+  const persist = useCallback(async (patch: StatePatch, expected: number) => {
+    const latest = await readMarkdown(service, scope, path)
+    if (latest.kind !== 'text' || latest.mtimeMs !== expected)
+      throw new Error('File đã thay đổi hoặc không có phiên bản ghi an toàn')
+    const next = patchMarkdownState(latest.content, patch)
+    const nextMtime = next === latest.content ? expected : await saveMarkdown(service, scope, path, next, expected)
+    return { content: next, mtimeMs: nextMtime }
+  }, [service, scope.sessionId, scope.cwd, path])
+  return h(MindmapPanel, { path, content, mtimeMs, onReload, onOpenLink: openLink, onSave: save, onPersistState: persist })
 }
 export function registerBetterSidebar(ctx: Context): void {
   ctx.effect(() => {
