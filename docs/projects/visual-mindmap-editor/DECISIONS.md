@@ -43,3 +43,5 @@ Add entries with date, task ID, status (proposed/accepted/superseded), alternati
 - D12 test correction: the first duplicate in MIXED has no direct note, the second has opaque notes. Negative coverage must address the second by distinct ref, not search by displayed label. Record initial failure and rerun without changing production logic.
 
 - D10–D12 verified at pure-engine gate: [CI 48213637024](https://github.com/sonhoang23/dsh-mindmap/actions/runs/48213637024), 74/74. Supported grammar and fail-closed limits remain as recorded. Phase 2 must preserve this exact-source contract; no visual integration yet.
+
+- D13 (E2.1): bounded in-memory edit history, 80 entries / 12 MiB estimated history snapshots, raw typing coalesced for 700ms, revisions always advance, explicit commands separate, metadata-only rebase atomic. No persistent history. Engine supplies old-to-new ID map for validated structural correspondence.

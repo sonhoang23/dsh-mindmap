@@ -3,7 +3,7 @@ import type { AstNode, NodeRef, NodeSourceMap, SourceNode, SourceSpan } from './
 
 export interface SourcePatch extends SourceSpan { expected: string; text: string }
 export type EditResult =
-  | { ok: true; markdown: string; patches: SourcePatch[]; selection: NodeRef; map: NodeSourceMap }
+  | { ok: true; markdown: string; patches: SourcePatch[]; selection: NodeRef; map: NodeSourceMap; remap?: ReadonlyMap<string, string> }
   | { ok: false; code: string; message: string }
 
 function safeBoundary(source: string, offset: number) {
@@ -66,7 +66,7 @@ export function renameNode(snapshot: NodeSourceMap, current: string, revision: n
           (before.ref.id !== ref.id && (!same(before.semantic.content, after.semantic.content) || before.rawLabel !== after.rawLabel)))
         return error('structure-changed', 'Label would change unrelated nodes or notes')
     }
-    return { ok: true, markdown, patches: [patch], selection: selected.ref, map: next }
+    return { ok: true, markdown, patches: [patch], selection: selected.ref, map: next, remap: new Map(snapshot.nodes.map(n => [n.ref.id, afterByPath.get(pathKey(n.path))!.ref.id])) }
   } catch (cause) {
     return error('invalid-patch', cause instanceof Error ? cause.message : String(cause))
   }
@@ -251,6 +251,7 @@ export function editNodeStructure(snapshot: NodeSourceMap, current: string, revi
       return [...parentPath, index + path[parentPath.length + 1], ...path.slice(parentPath.length + 2)]
     }
     const expected = new Set<string>()
+    const remap = new Map<string, string>()
     for (const old of snapshot.nodes) {
       const newPath = correspond(old.path)
       if (!newPath) continue
@@ -258,6 +259,7 @@ export function editNodeStructure(snapshot: NodeSourceMap, current: string, revi
       if (expected.has(key)) return error('structure-changed', 'Ambiguous node correspondence')
       expected.add(key)
       const node = afterByPath.get(key)
+      if (node) remap.set(old.ref.id, node.ref.id)
       const isParent = old.ref.id === editParent.ref.id
       if (!node || old.kind !== node.kind || old.rawLabel !== node.rawLabel ||
           !same(old.semantic.content, node.semantic.content) || !same(old.semantic.data, node.semantic.data) ||
@@ -280,7 +282,7 @@ export function editNodeStructure(snapshot: NodeSourceMap, current: string, revi
     }
     if (!selected || expected.size !== next.nodes.length || next.nodes.some(node => !expected.has(pathKey(node.path))))
       return error('structure-changed', 'Unexpected node topology after edit')
-    return { ok: true, markdown, patches: [patch], selection: selected.ref, map: next }
+    return { ok: true, markdown, patches: [patch], selection: selected.ref, map: next, remap }
   } catch (cause) {
     return error('invalid-patch', cause instanceof Error ? cause.message : String(cause))
   }
@@ -387,7 +389,7 @@ export function updateNodeNotes(snapshot: NodeSourceMap, current: string, revisi
           (old.ref.id !== ref.id && !same(old.semantic.notes, node.semantic.notes)))
         return error('structure-changed', 'Notes would change unrelated nodes')
     }
-    return { ok: true, markdown, patches: [patch], selection: selected.ref, map: next }
+    return { ok: true, markdown, patches: [patch], selection: selected.ref, map: next, remap: new Map(snapshot.nodes.map(n => [n.ref.id, byPath.get(pathKey(n.path))!.ref.id])) }
   } catch (cause) {
     return error('invalid-patch', cause instanceof Error ? cause.message : String(cause))
   }

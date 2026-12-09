@@ -7,8 +7,8 @@
 - Latest verified implementation: 11e6a60bbc11d45619b79404e2b4abff9923de34
 - Last completed work: Phase 0 and Phase 1 complete at their automated gates; six pure P0 mutation commands and 21 editor unit tests verified.
 - Implementation task progress: 11/34 (see TASKS for canonical count and states).
-- Current phase: 2, not started.
-- Next task: E2.1 bounded shared edit-history transaction module. Read node-editor.ts, node-source-map.ts, preview.tsx, PLAN section 4 and E2.1–E2.5; define history frames with source, selection/fold context, monotonic revision and bounded bytes, test before integrating the shared draft. Do not bypass phase 2 gate.
+- Current phase: 2, E2.1 under verification.
+- Next task: verify E2.1 CI, then integrate history with shared draft and guarded save / fold restoration (E2.2–E2.5).
 - Existing state feature: source already on main; CI at baseline run 48200426626 passed. This does not establish CRUD or real-device acceptance.
 - Checks: Phase 0 CI 48212312244 passed 53/53; E1.1–E1.3 CI 48212729388 passed 60/60 and bundle audit; E1.4–E1.5 CI 48213190358 passed 69/69; final Phase 1 CI 48213637024 passed 74/74 (21 editor command tests), typecheck/build/bundle audit. No UI changed.
 - Open risks: public renderer declaration/live pointer integration, history/draft transaction lifecycle, remapping folds after content edits, conflict handling, native write restrictions, mobile IME/gestures. Supported source ranges are validated; Setext/opaque notes/ambiguous structures remain read-only in visual commands.
@@ -58,3 +58,6 @@
 ### 2026-12-09 — Phase 1 gate closed
 - Implementation: 91f2cc9, ad1dd7c, db8fee3, 11e6a60. Final [CI 48213637024](https://github.com/sonhoang23/dsh-mindmap/actions/runs/48213637024) succeeded: 74/74 total, 21 editor command tests, 9 files; typecheck/build/bundle audit passed. Initial failing fixture is documented and corrected; no safety logic relaxed.
 - Phase 0/1: 11/34 DONE. No UI, history or new host write integration yet. Phase 2 starts with E2.1. Native/live tests remain pending. Generated client in Git not rebuilt; CI built transient artifact only. No release or version change.
+
+### Phase 2 initial history
+- Added edit-history.ts and tests; 80 entries / 12 MiB history budget (UTF-16 estimate), 700ms raw coalescing, monotonic revision, selection/fold snapshots and command ID correspondence. CI pending.
