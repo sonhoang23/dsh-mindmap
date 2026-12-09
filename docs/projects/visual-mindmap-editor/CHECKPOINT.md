@@ -4,13 +4,13 @@
 - Date: 2026-12-09
 - Branch: main
 - Reviewed implementation baseline: 9cccd8b0555e2126b4a08f3208a8ed1a9f8c5e94
-- Latest verified implementation: 6ae4ff6823b0ad7b2b5fb0887c4c831f911b8222 (CI 48270071739)
-- Last completed work: owner tested original CRUD and approved Direct Interaction redesign. Inline editing, floating controls, keyboard navigation, guarded drag/drop and mobile overlay implemented; automated checks passed.
+- Latest verified implementation: 3c33cc8747aaf5f05ab98468805266e76ce92483 (CI 48274293036)
+- Last completed work: DI6 larger inline editor implemented and automatically verified. Owner has seen redesigned desktop editor, reports prior field too small; mobile not tried.
 - Task status: 17/34 DONE, 16/34 LIVE_PENDING, 1/34 BLOCKED (release gate). LIVE_PENDING includes live-only tasks, not completed acceptance.
-- Current phase: MM-DIRECT DI1–DI5 source complete / LIVE_PENDING; existing MM-EDITOR live acceptance and release review still outstanding.
-- Next task: verify DI6 larger inline field CI, then install fresh built main and retest editing on desktop/mobile, including DI-A09. Do not mark mobile accepted.
+- Current phase: MM-DIRECT DI1–DI6 source complete / LIVE_PENDING; desktop/mobile acceptance and release review outstanding.
+- Next task: retest DI6 and remaining DI-A01–DI-A09 on desktop and real mobile; record evidence. Do not mark mobile accepted.
 - Existing state feature: source already on main; CI at baseline run 48200426626 passed. This does not establish CRUD or real-device acceptance.
-- Checks: CI 48270071739 passed 99/99 tests (15 files), typecheck/build/browser audit. Docs-only final workflow pending at commit creation; artifact retained by CI.
+- Checks: CI 48274293036 passed 102/102 tests (15 files), typecheck/build/browser audit and artifact upload. Live DSH tests not run by assistant.
 - Open risks: real renderer hit/overlay alignment under zoom and scroll, pointer capture on desktop/touch, IME/visual viewport, focus after apply/blur, concurrent save and reading-state regression. Drag candidate validation runs once per target zone and may be slower on large maps; live latency unmeasured. Native source write unsupported; unsupported Markdown falls back to raw editor.
 - Constraints: no bookmark or multi-select, no extra persisted IDs/JSON, drag only via dedicated handle and supported source moves, Native source read-only/export, explicit content save, no automatic release.
 
@@ -92,3 +92,5 @@
 - 9621e57: inline/floating/keyboard; CI 48269359970, 96/96. 80f4e64: drag implementation; first CI 48269819409 failed optional hit node ID type. 6ae4ff6: guard and overlay refinement; CI 48270071739 passed 99/99 (15 files), full build/audit. Update README EN/VI, CHANGELOG, user guide, development and DI acceptance. DI1–DI5 LIVE_PENDING, not DONE. No generated lib committed or release; CI artifact and source rebuild available.
 
 - Owner feedback: Direct Interaction visible on desktop; inline text field too small. Mobile not tried. DI6 enlarges field without changing commands/source semantics. CI pending.
+
+- DI6 verified: 3c33cc8, [CI 48274293036](https://github.com/sonhoang23/dsh-mindmap/actions/runs/48274293036), 102/102. Three new sizing tests (tiny zoomed node, long Unicode label, reduced mobile viewport); bundle artifact retained. No release.

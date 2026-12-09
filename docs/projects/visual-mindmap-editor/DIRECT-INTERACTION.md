@@ -23,4 +23,4 @@ Baseline: addf100b; prior CI 93/93, artifact workflow success. Prior user feedba
 
 ## DI6 — Inline editor sizing refinement
 
-Owner has seen the redesigned editor on desktop and reports text field too small; mobile not tried. Enlarge preferred width and height independent of zoom, wrap display only, 16px font, separate action footer and viewport cap. DI6 implementation pending CI; all live acceptance remains pending.
+Owner has seen the redesigned editor on desktop and reports text field too small; mobile not tried. Enlarge preferred width and height independent of zoom, wrap display only, 16px font, separate action footer and viewport cap. DI6 source implementation verified by [CI 48274293036](https://github.com/sonhoang23/dsh-mindmap/actions/runs/48274293036): 102/102 tests, typecheck/build/bundle audit and artifact upload. Status LIVE_PENDING; all live acceptance remains pending.

@@ -74,3 +74,5 @@ Progress is by verified tasks, not estimates. Add evidence under each session in
 ## Subsequent Direct Interaction redesign
 
 See [DIRECT-INTERACTION.md](DIRECT-INTERACTION.md) for DI1–DI5, all LIVE_PENDING after CI 48270071739 (99 tests). Existing 34-task baseline counts unchanged; real DI and baseline host acceptance, then release, remain outstanding.
+
+- DI6: larger inline editor, CI 48274293036 passed 102/102; LIVE_PENDING (desktop feedback addressed in source; mobile not tested).
