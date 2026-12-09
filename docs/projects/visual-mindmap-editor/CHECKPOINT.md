@@ -6,9 +6,9 @@
 - Reviewed implementation baseline: 9cccd8b0555e2126b4a08f3208a8ed1a9f8c5e94
 - Latest verified implementation: 11e6a60bbc11d45619b79404e2b4abff9923de34
 - Last completed work: Phase 0 and Phase 1 complete at their automated gates; six pure P0 mutation commands and 21 editor unit tests verified.
-- Implementation task progress: 11/34 (see TASKS for canonical count and states).
-- Current phase: 2, E2.1 under verification.
-- Next task: verify E2.1 CI, then integrate history with shared draft and guarded save / fold restoration (E2.2–E2.5).
+- Implementation task progress: 12/34 (see TASKS for canonical count and states).
+- Current phase: 2, E2.2–E2.5 integration under verification.
+- Next task: verify shared draft integration CI, then wire direct visual selection/commands and desktop/mobile UI. Verify live behavior separately.
 - Existing state feature: source already on main; CI at baseline run 48200426626 passed. This does not establish CRUD or real-device acceptance.
 - Checks: Phase 0 CI 48212312244 passed 53/53; E1.1–E1.3 CI 48212729388 passed 60/60 and bundle audit; E1.4–E1.5 CI 48213190358 passed 69/69; final Phase 1 CI 48213637024 passed 74/74 (21 editor command tests), typecheck/build/bundle audit. No UI changed.
 - Open risks: public renderer declaration/live pointer integration, history/draft transaction lifecycle, remapping folds after content edits, conflict handling, native write restrictions, mobile IME/gestures. Supported source ranges are validated; Setext/opaque notes/ambiguous structures remain read-only in visual commands.
@@ -61,3 +61,6 @@
 
 ### Phase 2 initial history
 - Added edit-history.ts and tests; 80 entries / 12 MiB history budget (UTF-16 estimate), 700ms raw coalescing, monotonic revision, selection/fold snapshots and command ID correspondence. CI pending.
+
+### Phase 2 shared draft integration
+- E2.1 CI 48215031197 passed. MindmapPanel shares history, revision, source and selection/fold snapshots; metadata rebase, synchronous dirty guard, explicit save and recovery export, raw edit history, camera/fold restore. Visual UI not wired yet. CI pending.

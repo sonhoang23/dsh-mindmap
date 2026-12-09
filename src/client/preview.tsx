@@ -13,6 +13,12 @@ import type { InitialLevel, ViewerPreferences, ViewOptions } from './viewer-opti
 
 import { captureViewport, mergeStatePatch, patchMarkdownState, readDocumentState, reconcileStatePatch, viewportTranslation } from './mindmap-state.ts'
 import type { StatePatch, ViewportState } from './mindmap-state.ts'
+import { EditHistory, frameForCommand } from './edit-history.ts'
+import type { EditFrame } from './edit-history.ts'
+import { buildNodeSourceMap } from './node-source-map.ts'
+import type { NodeRef } from './node-source-map.ts'
+import { executeNodeCommand } from './node-editor.ts'
+import type { NodeCommand } from './node-editor.ts'
 
 interface ZoomTransform {
   k: number; x: number; y: number
@@ -159,6 +165,12 @@ export function MindmapPanel(props: MindmapPanelProps) {
   const mapRef = useRef<MapElement | null>(null)
   const initializedMap = useRef<MapElement | null>(null)
   const dirty = draft !== saved
+  const historyRef = useRef<EditHistory | null>(null)
+  if (!historyRef.current) historyRef.current = new EditHistory({ source: content, folded: opening.reading.collapsed ?? [] })
+  const history = historyRef.current
+  const [selectedId, setSelectedId] = useState<string | undefined>(undefined)
+  const [revision, setRevision] = useState(history.revision)
+  const restoreFrame = useRef<EditFrame | undefined>(undefined)
   const [autoPersist, setAutoPersist] = useState(Boolean(props.onPersistState))
   const [rememberPosition, setRememberPosition] = useState(true)
   const [rememberBranches, setRememberBranches] = useState(true)
@@ -177,6 +189,18 @@ export function MindmapPanel(props: MindmapPanelProps) {
   const restoring = useRef(false)
   const latest = useRef({ draft, saved, baseline, dirty, autoPersist, rememberPosition, rememberBranches, persist: props.onPersistState })
   latest.current = { draft, saved, baseline, dirty, autoPersist, rememberPosition, rememberBranches, persist: props.onPersistState }
+  const syncHistory = (source: string, patch?: StatePatch) => {
+    const before = history.current.source
+    if (before === source) return
+    if (patch) {
+      try {
+        history.rebase(frame => patchMarkdownState(frame, reconcileStatePatch(before, frame, patch)))
+        if (history.current.source !== source) throw new Error('History rebase mismatch')
+      } catch { history.reset({ source, folded: [...(mapRef.current?.mm?.foldedIds ?? [])] }) }
+    } else history.reset({ source, folded: readDocumentState(source).reading.collapsed ?? [] })
+    setRevision(history.revision)
+    setSelectedId(history.current.selected)
+  }
   const hasPending = () => !!(Object.keys(pending.current.markmap ?? {}).length || Object.keys(pending.current.reading ?? {}).length)
   const flushRef = useRef<(force?: boolean) => Promise<void>>(async () => {})
   const schedule = () => {
@@ -221,6 +245,7 @@ export function MindmapPanel(props: MindmapPanelProps) {
       appearanceEdits.current = { ...pending.current.markmap }
       if (mounted.current) {
         renderedDraft.current = next.content
+        syncHistory(next.content, patch)
         setSaved(next.content)
         setDraft(value => value === current.draft ? next.content : value)
         setBaseline(next.mtimeMs)
@@ -287,6 +312,8 @@ export function MindmapPanel(props: MindmapPanelProps) {
     setNodeWidth(appearance.width)
     setInitialLevel(next.reading.level ?? readInitialLevel())
     setMobilePreferences(previous => ({ ...previous, mode: next.reading.mode ?? readMobilePreferences().mode }))
+    syncHistory(content)
+    restoreFrame.current = undefined
     setDraft(content)
     setSaved(content)
     setBaseline(mtimeMs)
@@ -409,9 +436,11 @@ export function MindmapPanel(props: MindmapPanelProps) {
     catch { /* Invalid frontmatter cannot be safely saved; keep rendering. */ }
     const resolved = resolveViewerOptions(optionSource, preferences, layout, nodeWidth, autoWidth)
     if (initial) element.options = { wrapWidth: autoWidth }
+    const frame = restoreFrame.current?.source === draft ? restoreFrame.current : undefined
     if (initial || renderedDraft.current !== draft) {
-      element.markdown = draft
-      renderedDraft.current = draft
+      if (frame) restoring.current = true
+      try { element.markdown = draft; renderedDraft.current = draft }
+      finally { if (frame) restoring.current = false }
     }
     // The element has already parsed the source and applied document options.
     // Override only the effective in-memory view through Markmap's public API.
@@ -419,7 +448,14 @@ export function MindmapPanel(props: MindmapPanelProps) {
     if (!mm) return
     mm.setOptions(resolved.options)
     setWarnings(visibleWarnings([...(element.warnings ?? []), ...resolved.warnings]))
-    if (initial) {
+    if (frame) {
+      restoring.current = true
+      try { mm.setFoldedIds(frame.folded, { animate: false }) }
+      finally { restoring.current = false }
+      if (camera.current) restoreCamera(mm, camera.current)
+      restoreFrame.current = undefined
+      if (initial) initializedMap.current = element
+    } else if (initial) {
       initializedMap.current = element
       interacted.current = false
       applyInitialLevel(mm, initialLevel)
@@ -570,6 +606,65 @@ export function MindmapPanel(props: MindmapPanelProps) {
     }
   }, [mobileMenuOpen])
 
+  const editContext = () => ({
+    selected: selectedId,
+    folded: [...(mapRef.current?.mm?.foldedIds ?? history.current.folded)].sort(),
+  })
+  const captureEditCamera = () => {
+    const mm = mapRef.current?.mm
+    if (!mm) return
+    const size = mm.element.getBoundingClientRect()
+    const state = captureViewport(mm.transform, size.width, size.height)
+    if (state) camera.current = state
+    window.clearTimeout(readingTimer.current)
+  }
+  const applyEditFrame = (frame: EditFrame, remapFolds = true) => {
+    captureEditCamera()
+    restoreFrame.current = frame
+    latest.current = { ...latest.current, draft: frame.source, dirty: frame.source !== latest.current.saved }
+    setDraft(frame.source)
+    setSelectedId(frame.selected)
+    setRevision(history.revision)
+    if (remapFolds && latest.current.rememberBranches && frame.folded.length <= 4096)
+      queueState({ reading: { collapsed: [...frame.folded] } })
+  }
+  const runNodeCommand = (ref: NodeRef, command: NodeCommand) => {
+    if (writing.current || saving || history.current.source !== latest.current.draft || ref.revision !== history.revision) {
+      setFeedback('Không thể chỉnh sửa: bản nháp đã thay đổi hoặc đang ghi file.')
+      return false
+    }
+    try {
+      const snapshot = buildNodeSourceMap(history.current.source, history.revision)
+      const result = executeNodeCommand(snapshot, history.current.source, history.revision, ref, command)
+      if (!result.ok) { setFeedback('Không thể chỉnh sửa: ' + result.message); return false }
+      if (!result.patches.length) return true
+      history.context(editContext())
+      const frame = frameForCommand(result, history.current.folded)
+      history.commit(frame)
+      applyEditFrame(frame)
+      return true
+    } catch (error) {
+      setFeedback('Không thể chỉnh sửa: ' + (error instanceof Error ? error.message : String(error)))
+      return false
+    }
+  }
+  const rawEdit = (source: string) => {
+    if (writing.current || saving || source === history.current.source) return
+    // Raw input may temporarily be invalid Markdown. Keep native textarea
+    // editing semantics, clear unsafe selection and retain the prior fold IDs
+    // until the next render filters them.
+    history.context(editContext())
+    const frame = { source, folded: history.current.folded }
+    history.commit(frame, 'raw')
+    applyEditFrame(frame, false)
+  }
+  const historyAction = (action: 'undo' | 'redo') => {
+    if (writing.current || saving) return
+    history.context(editContext())
+    const frame = history[action]()
+    if (frame) applyEditFrame(frame)
+  }
+
   const save = async () => {
     if (!onSave || !dirty || saving || writing.current) return
     if (baseline === undefined) {
@@ -606,7 +701,7 @@ export function MindmapPanel(props: MindmapPanelProps) {
       setStateStatus(hasPending() ? 'pending' : 'saved')
       setFeedback('Đã lưu Markdown.')
     } catch (error) {
-      setFeedback('Không thể lưu: ' + (error instanceof Error ? error.message : String(error)) + '. Hãy kiểm tra xung đột phiên bản.')
+      setFeedback('Không thể lưu: ' + (error instanceof Error ? error.message : String(error)) + '. Bản nháp vẫn còn; dùng MD ↓ để xuất bản sao trước khi nạp lại.')
     } finally {
       writing.current = false
       setSaving(false)
@@ -671,6 +766,7 @@ export function MindmapPanel(props: MindmapPanelProps) {
     window.requestAnimationFrame(() => focusButtonRef.current?.focus())
   }
   const switchView = (next: 'mindmap' | 'markdown') => {
+    history.breakGroup()
     setMobileMenuOpen(false)
     if (next === 'markdown' && focusMode) {
       focusTransitionUntil.current = Date.now() + 900
@@ -840,6 +936,10 @@ export function MindmapPanel(props: MindmapPanelProps) {
     setNodeWidth(appearance.width)
     setInitialLevel(next.reading.level ?? readInitialLevel())
     setMobilePreferences(previous => ({ ...previous, mode: next.reading.mode ?? readMobilePreferences().mode }))
+    history.reset({ source, folded: next.reading.collapsed ?? [] })
+    setRevision(history.revision)
+    setSelectedId(undefined)
+    restoreFrame.current = undefined
     setDraft(source)
     setMapEpoch(epoch => epoch + 1)
     onReload?.()
@@ -850,7 +950,8 @@ export function MindmapPanel(props: MindmapPanelProps) {
       download(new Blob([source], { type: 'text/markdown;charset=utf-8' }), fileStem(path) + '.md')
       if (!onSave) setFeedback('Đã yêu cầu tải Markdown kèm cấu hình; file gốc không bị ghi đè.')
     } catch (error) {
-      setFeedback('Không thể xuất cấu hình: ' + (error instanceof Error ? error.message : String(error)))
+      download(new Blob([draft], { type: 'text/markdown;charset=utf-8' }), fileStem(path) + '.md')
+      setFeedback('Đã tải bản nháp Markdown gốc, chưa gộp cấu hình: ' + (error instanceof Error ? error.message : String(error)))
     }
   }
   const localAction = (action?: () => void) => {
@@ -951,6 +1052,8 @@ export function MindmapPanel(props: MindmapPanelProps) {
         mobileMenuOpen ? h('div', { className: 'dsh-mindmap-mobile-popover', role: 'group', 'aria-label': 'Tùy chỉnh cách hiển thị' }, appearanceControls()) : null,
       ) : null,
       h('span', { className: 'dsh-mindmap-grow' }),
+      view === 'markdown' ? button('Hoàn tác', () => historyAction('undo'), undefined, saving || !history.canUndo) : null,
+      view === 'markdown' ? button('Làm lại', () => historyAction('redo'), undefined, saving || !history.canRedo) : null,
       onSave ? button('Lưu' + (dirty ? ' •' : ''), () => { void save() }, undefined, !dirty || saving) : null,
       props.onOpenLocal ? button('Mở Markdown', () => localAction(props.onOpenLocal)) : null,
       props.onNewLocal ? button('Tạo mới', () => localAction(props.onNewLocal)) : null,
@@ -991,7 +1094,7 @@ export function MindmapPanel(props: MindmapPanelProps) {
             className: 'dsh-mindmap-editor',
             value: draft,
             readOnly: saving,
-            onChange: (event: { target: { value: string } }) => setDraft(event.target.value),
+            onChange: (event: { target: { value: string } }) => rawEdit(event.target.value),
             spellCheck: false,
             'aria-label': 'Chỉnh sửa Markdown',
           }) : null,

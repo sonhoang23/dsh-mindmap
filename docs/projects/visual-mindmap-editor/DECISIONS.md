@@ -45,3 +45,5 @@ Add entries with date, task ID, status (proposed/accepted/superseded), alternati
 - D10–D12 verified at pure-engine gate: [CI 48213637024](https://github.com/sonhoang23/dsh-mindmap/actions/runs/48213637024), 74/74. Supported grammar and fail-closed limits remain as recorded. Phase 2 must preserve this exact-source contract; no visual integration yet.
 
 - D13 (E2.1): bounded in-memory edit history, 80 entries / 12 MiB estimated history snapshots, raw typing coalesced for 700ms, revisions always advance, explicit commands separate, metadata-only rebase atomic. No persistent history. Engine supplies old-to-new ID map for validated structural correspondence.
+
+- D14 (E2.2–5): one EditHistory per panel, synchronous dirty guard before autosave, source revision checked on command, metadata-only rebase or safe history reset on mismatch. Raw edit clears unsafe selection; retain fold IDs until render. Explicit save remains existing guarded writer; copy export falls back to raw draft if metadata is malformed. No autosave of content.
