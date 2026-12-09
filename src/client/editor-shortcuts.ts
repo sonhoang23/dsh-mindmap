@@ -1,0 +1,34 @@
+export type EditorShortcut = 'rename' | 'addSibling' | 'addChild' | 'deleteSubtree' | 'undo' | 'redo' | 'save' | 'escape' | 'promote' | 'demote' | 'moveUp' | 'moveDown' | 'duplicate' | 'copy' | 'cut' | 'paste'
+export interface KeyInput { key: string; ctrlKey?: boolean; metaKey?: boolean; altKey?: boolean; shiftKey?: boolean; isComposing?: boolean; defaultPrevented?: boolean }
+export function editorShortcut(e: KeyInput): EditorShortcut | undefined {
+  if (e.isComposing || e.defaultPrevented || e.key === 'Process') return
+  const mod = e.ctrlKey || e.metaKey
+  const key = e.key.toLowerCase()
+  if (mod && !e.altKey) {
+    if (key === 'z') return e.shiftKey ? 'redo' : 'undo'
+    if (key === 'y') return 'redo'
+    if (key === 's') return 'save'
+    if (key === 'd') return 'duplicate'
+    if (key === 'c') return 'copy'
+    if (key === 'x') return 'cut'
+    if (key === 'v') return 'paste'
+    return
+  }
+  if (!mod && e.altKey && !e.shiftKey) {
+    if (key === 'arrowup') return 'moveUp'
+    if (key === 'arrowdown') return 'moveDown'
+    if (key === 'arrowleft') return 'promote'
+    if (key === 'arrowright') return 'demote'
+    return
+  }
+  if (mod || e.altKey) return
+  if (key === 'escape') return 'escape'
+  if (key === 'f2') return 'rename'
+  if (!e.shiftKey && key === 'enter') return 'addSibling'
+  if (!e.shiftKey && key === 'delete') return 'deleteSubtree'
+  // Keep Tab/Shift+Tab for accessible focus traversal. Insert adds a child.
+  if (!e.shiftKey && key === 'insert') return 'addChild'
+}
+export function isTap(start: {x:number;y:number}, end:{x:number;y:number}, multiple: boolean, threshold = 8) {
+  return !multiple && Math.hypot(end.x-start.x,end.y-start.y) <= threshold
+}

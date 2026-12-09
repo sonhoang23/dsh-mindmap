@@ -2,7 +2,7 @@
 
 - Decision date: 2026-12-09
 - Owner: repository owner
-- Status: approved direction / implementation not started
+- Status: P0/P1 source implementation completed and automated checks passed; real DSH desktop/mobile acceptance and release decision pending; see CHECKPOINT
 - Priority: P0 (product feature)
 - Target branch: main
 - Baseline: 9cccd8b0555e2126b4a08f3208a8ed1a9f8c5e94

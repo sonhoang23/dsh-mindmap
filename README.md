@@ -50,6 +50,7 @@ The map opens automatically. Use DSH's document viewer menu to switch back to Ma
 | Pan, zoom, Fit, Level, layouts, wrapping | Yes | Yes |
 | Viewer themes, colors, spacing, opening level, Fit presets and option warnings | Yes | Yes |
 | Markdown draft editing and MD/SVG/PNG export | Yes | Yes |
+| Visual node CRUD, Undo/Redo and tree management (unreleased) | Draft + export copy | Draft + guarded save |
 | Relative Markdown links | Native resource navigation | Sidebar navigation |
 | Auto-detect ordinary .md with markmap: true | Not yet | Yes |
 | Save directly to source | Not yet | Yes, guarded by modification time |
@@ -72,6 +73,14 @@ dsh-mindmap: {viewport: [1.8, 420, 310], collapsed: []}
 ```
 
 See the [accepted design and implementation limitations](./docs/persistent-mindmap-state.md) and [live acceptance checklist](./docs/development.md#persistent-reading-state-acceptance). Build from source before updating an installed DSH plugin.
+
+### Visual Markdown Mindmap Editor (unreleased)
+
+Select **Chỉnh sửa node** on desktop or **Sửa node** in the compact reader, then click/tap a node or choose it in the accessible node picker. Use the contextual panel for rename, child/sibling creation, paragraph notes, delete subtree or supported delete-and-promote. Expand **Sắp xếp và sao chép nhánh** for move up/down, promote/demote, duplicate and internal branch copy/cut/paste. Cut is staged; the original moves only when a validated paste succeeds. Undo/Redo shares the raw Markdown draft. Content changes are explicit saves; appearance/fold state autosave pauses in Editing mode. A writable Better Sidebar file uses **Lưu MD**; Native and local Studio use **Xuất MD** (copy, not source write).
+
+Canvas shortcuts: F2 rename, Enter sibling, Insert child, Delete subtree, Alt+arrows move/promote/demote, Ctrl/Cmd+Z/Shift+Z undo/redo, Ctrl/Cmd+D duplicate, Ctrl/Cmd+C/X/V internal clipboard (paste child), Ctrl/Cmd+S save/export, Esc cancel. Tab retains accessible focus traversal. Complex/ambiguous source and synthetic roots are restricted; raw Markdown is always the fallback.
+
+[Editor user guide](./docs/visual-editor.md) · [Project checkpoint](./docs/projects/visual-mindmap-editor/CHECKPOINT.md). Automated source checks pass; real DSH desktop/mobile acceptance and release are pending. Rebuild from source before installing.
 
 ### Mindmap Studio
 

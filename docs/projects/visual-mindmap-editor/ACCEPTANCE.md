@@ -30,3 +30,14 @@ All cases are TODO until evidence is recorded. Automated CI and live acceptance 
 ## Results log
 - Planning baseline: no new CRUD tests executed; all cases pending.
 - Template: case | commit | automated/live | DSH/browser/device | result | evidence | remaining issue.
+
+- Phase 0 automated contract: 1cc7383, CI [48212312244](https://github.com/sonhoang23/dsh-mindmap/actions/runs/48212312244), 53/53. Parser source offsets, duplicate IDs, synthetic roots, runtime method existence only.
+- Phase 1 initial source-map/rename: 91f2cc9, CI [48212729388](https://github.com/sonhoang23/dsh-mindmap/actions/runs/48212729388), 60/60. A02/A05/A07 engine coverage; no live acceptance.
+- Phase 1 structural commands: ad1dd7c, CI [48213190358](https://github.com/sonhoang23/dsh-mindmap/actions/runs/48213190358), 69/69. A03/A04/A05/A06 engine coverage, bounded supported syntax; no UI acceptance.
+
+- Phase 1 final gate: 11e6a60, CI [48213637024](https://github.com/sonhoang23/dsh-mindmap/actions/runs/48213637024), 74/74 total (21 editor tests). Covers label and contiguous paragraph note edits, create/delete, safe promote, stale refs, source preservation, unsupported negative cases. A02–A07 engine checks passed for supported grammar; A04/A07 UI integration and all live acceptance still pending.
+
+- Phase 2 history: CI 48215031197, 79/79; revision/undo/redo/coalescing/rebase/remap pure tests; shared draft integration CI 48215185235 passed. A08–A12 real lifecycle pending.
+- Phase 3/4 UI: first CI 48215446270 failed TypeScript option mapping syntax; corrected fb0dbff, CI 48215519056, 81/81. Type declarations, scoped keys and gesture policy verified; A01/A09/A10/A13–A16/A21/A22 live pending.
+- Phase 5 engine/controls: CI 48215892817 initially 87/88 due heading promotion extra newline; fixed 786d2df, CI 48216046416, 88/88. A17–A18 engine tests passed for supported syntax, actual interaction pending.
+- Phase 6 stabilization: 6d3d605, [CI 48216442365](https://github.com/sonhoang23/dsh-mindmap/actions/runs/48216442365), 93/93, 14 files, build/audit success. A11 explicit save policy tests pass (dirty/edit mode, conflict guard and manual YAML precedence/fallback); A19 engine benchmark (Linux/Node v24.22.3) 101 nodes: parse 64.58ms / five renames 70.82ms / five undos 0.64ms; 1001 nodes: 108.73ms / 397.05ms / 0.27ms. Not real browser latency; A19 UI acceptance pending. A20 existing unit tests/build pass, live regression remains pending. A22 CI builds transient generated bundle; install/restart not run.
