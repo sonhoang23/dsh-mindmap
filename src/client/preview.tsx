@@ -23,6 +23,8 @@ import { NodeEditorUI } from './node-editor-ui.tsx'
 import type { EditorRequest } from './node-editor-ui.tsx'
 import { editorShortcut, isTap } from './editor-shortcuts.ts'
 import type { Markmap } from '@markmap/view'
+import { advancedNodeCommand, captureBranch } from './advanced-node-editor.ts'
+import type { AdvancedAction, BranchClipboard } from './advanced-node-editor.ts'
 
 interface ZoomTransform {
   k: number; x: number; y: number
@@ -184,6 +186,7 @@ export function MindmapPanel(props: MindmapPanelProps) {
   const [editing, setEditing] = useState(false)
   const [editorRequest, setEditorRequest] = useState<EditorRequest | undefined>()
   const [selectedLink, setSelectedLink] = useState<string | undefined>()
+  const [branchClipboard,setBranchClipboard] = useState<BranchClipboard|undefined>()
   const highlightRef = useRef<HTMLDivElement | null>(null)
   const editorMap = useMemo(() => {
     if (!editing) return
@@ -587,7 +590,7 @@ export function MindmapPanel(props: MindmapPanelProps) {
     const key = (e:KeyboardEvent) => {
       if(e.target!==el && e.composedPath().some(n=>n instanceof HTMLElement && /^(INPUT|TEXTAREA|SELECT|BUTTON)$/.test(n.tagName)))return
       const action=editorShortcut(e)
-      if(!action||['promote','demote','moveUp','moveDown','duplicate','copy','cut','paste'].includes(action))return
+      if(!action)return
       e.preventDefault();e.stopPropagation()
       setEditorRequest(prev=>({action,sequence:(prev?.sequence??0)+1}))
     }
@@ -738,6 +741,29 @@ export function MindmapPanel(props: MindmapPanelProps) {
       setFeedback('Không thể chỉnh sửa: ' + (error instanceof Error ? error.message : String(error)))
       return false
     }
+  }
+  const captureEditorBranch = (ref:NodeRef,mode:'copy'|'cut') => {
+    if(writing.current||saving||ref.revision!==history.revision||history.current.source!==latest.current.draft)return false
+    try{
+      const map=buildNodeSourceMap(history.current.source,history.revision), clip=captureBranch(map,ref,mode)
+      if(!clip){setFeedback('Không thể sao chép/cắt: nhánh chứa cấu trúc chưa hỗ trợ.');return false}
+      setBranchClipboard(clip);return true
+    }catch(error){setFeedback('Không thể sao chép/cắt: '+String(error));return false}
+  }
+  const runAdvancedCommand = (ref:NodeRef,action:AdvancedAction) => {
+    if(writing.current||saving||ref.revision!==history.revision||history.current.source!==latest.current.draft){setFeedback('Không thể chỉnh sửa: bản nháp đã đổi hoặc đang ghi file.');return false}
+    try{
+      const map=buildNodeSourceMap(history.current.source,history.revision)
+      const result=advancedNodeCommand(map,map.source,map.revision,ref,action,branchClipboard)
+      if(!result.ok){setFeedback('Không thể chỉnh sửa: '+result.message);return false}
+      if(result.markdown!==map.source){
+        history.context(editContext())
+        const frame=frameForCommand(result,history.current.folded)
+        history.commit(frame);applyEditFrame(frame)
+      }else selectEditorNode(result.selection.id)
+      if(branchClipboard?.mode==='cut'&&(action==='pasteChild'||action==='pasteSibling'))setBranchClipboard(undefined)
+      return true
+    }catch(error){setFeedback('Không thể chỉnh sửa: '+String(error));return false}
   }
   const rawEdit = (source: string) => {
     if (writing.current || saving || source === history.current.source) return
@@ -1028,6 +1054,7 @@ export function MindmapPanel(props: MindmapPanelProps) {
     setNodeWidth(appearance.width)
     setInitialLevel(next.reading.level ?? readInitialLevel())
     setMobilePreferences(previous => ({ ...previous, mode: next.reading.mode ?? readMobilePreferences().mode }))
+    setBranchClipboard(undefined)
     history.reset({ source, folded: next.reading.collapsed ?? [] })
     setRevision(history.revision)
     setSelectedId(undefined)
@@ -1210,6 +1237,8 @@ export function MindmapPanel(props: MindmapPanelProps) {
     ),
     editing && view==='mindmap' ? h(NodeEditorUI, { map:editorMap, selected:selectedId, busy:saving, dirty, writable:Boolean(onSave && baseline!==undefined), canUndo:history.canUndo,canRedo:history.canRedo,request:editorRequest,
       onSelect:(id?:string)=>selectEditorNode(id,true),onCommand:runNodeCommand,onHistory:historyAction,onSave:()=>{void save()},onExport:exportMarkdown,onExit:toggleEditor,
+      clipboard:branchClipboard?{mode:branchClipboard.mode,label:branchClipboard.branch.tree.node.rawLabel??'Nhánh',stale:branchClipboard.mode==='cut'&&(branchClipboard.cutRevision!==revision||branchClipboard.cutSource!==draft)}:undefined,
+      onCapture:captureEditorBranch,onAdvanced:runAdvancedCommand,onClearClipboard:()=>setBranchClipboard(undefined),
       onOpenLink:selectedLink?()=>{const target=resolveMarkdownLink(path,selectedLink);if(target&&onOpenLink){void Promise.resolve().then(()=>onOpenLink(target)).catch(()=>setFeedback('Không thể mở liên kết.'))}else if(/^https?:\/\//i.test(selectedLink)){window.open(selectedLink,'_blank','noopener,noreferrer')}else setFeedback('Không thể mở liên kết này.')}:undefined }) : null,
   )
 }

@@ -242,10 +242,13 @@ export function advancedNodeCommand(map:NodeSourceMap,source:string,revision:num
     const left=source.slice(parentRange.start,range.start),right=source.slice(range.end,parentRange.end)
     // Remove the exact owned lines, retaining all other source (including
     // whitespace). The separating newline is added only if needed.
-    let remaining=left+right
-    if(remaining.endsWith('\r\n'))remaining=remaining.slice(0,-2)
-    else if(remaining.endsWith('\n'))remaining=remaining.slice(0,-1)
-    const separator=target.kind==='heading'?eol+eol:eol
+    // If the selected branch was last, the existing gap already separates
+    // the promoted branch from its former parent. For an interior branch,
+    // remove only the first following EOL, then add a separator at the end.
+    const remaining=right ? left+right.replace(/^\r?\n/,'') : left
+    const trailing=remaining.match(/(?:\r?\n)+$/)?.[0]??''
+    const missing=Math.max(0,(target.kind==='heading'?2:1)-(trailing.match(/\n/g)?.length??0))
+    const separator=eol.repeat(missing)
     const grand=at(tree,target.path.slice(0,-2)),parentIndex=parent.node.path.at(-1)!
     parent.children.splice(index,1);parent.changedChildren=true
     grand.children.splice(parentIndex+1,0,moved.tree);grand.changedChildren=true

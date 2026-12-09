@@ -8,7 +8,7 @@
 - Last completed work: Phase 0 and Phase 1 complete at their automated gates; six pure P0 mutation commands and 21 editor unit tests verified.
 - Implementation task progress: 12/34 (see TASKS for canonical count and states).
 - Current phase: 5, P1 pure structural commands under verification; Phase 3/4 live acceptance pending.
-- Next task: verify P1 structural engine CI, then connect advanced controls and complete automated stabilization; live DSH acceptance and release remain gated.
+- Next task: verify corrected P1 engine and controls CI; then run benchmark, document user workflow and final acceptance gaps.
 - Existing state feature: source already on main; CI at baseline run 48200426626 passed. This does not establish CRUD or real-device acceptance.
 - Checks: Phase 0 CI 48212312244 passed 53/53; E1.1–E1.3 CI 48212729388 passed 60/60 and bundle audit; E1.4–E1.5 CI 48213190358 passed 69/69; final Phase 1 CI 48213637024 passed 74/74 (21 editor command tests), typecheck/build/bundle audit. No UI changed.
 - Open risks: public renderer declaration/live pointer integration, history/draft transaction lifecycle, remapping folds after content edits, conflict handling, native write restrictions, mobile IME/gestures. Supported source ranges are validated; Setext/opaque notes/ambiguous structures remain read-only in visual commands.
@@ -70,3 +70,6 @@
 
 ### P0 UI verified / P1 engine
 - CI 48215519056 passed 81 tests after fixing an initial node-picker syntax error (48215446270). Native/desktop/mobile live tests remain pending; user asked to continue all feasible source implementation, so isolate P1 engine and test it independently. Added advanced-node-editor.ts for safe move, relevel, duplicate and staged cut/copy/paste; CI pending.
+
+### P1 integration
+- CI 48215892817 found one exact-source heading promotion roundtrip mismatch (extra newline). Preserve existing gap and append only missing separators. Wired structural controls, internal clipboard and canvas shortcuts. CI pending.

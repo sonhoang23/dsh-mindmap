@@ -3,6 +3,7 @@ import { editableNodeNotes } from './node-editor.ts'
 import type { NodeCommand } from './node-editor.ts'
 import type { NodeRef, NodeSourceMap } from './node-source-map.ts'
 import type { EditorShortcut } from './editor-shortcuts.ts'
+import type { AdvancedAction } from './advanced-node-editor.ts'
 
 export type EditorRequest = { action: EditorShortcut | 'updateNotes' | 'deletePromote'; sequence: number }
 interface Props {
@@ -13,6 +14,10 @@ interface Props {
   onHistory(action:'undo'|'redo'): void
   onSave(): void; onExport(): void; onExit(): void
   onOpenLink?: () => void
+  clipboard?: {mode:'copy'|'cut';label:string;stale:boolean}
+  onCapture(ref:NodeRef,mode:'copy'|'cut'):boolean
+  onAdvanced(ref:NodeRef,action:AdvancedAction):boolean
+  onClearClipboard():void
 }
 type InputMode = 'rename' | 'addChild' | 'addSibling' | 'updateNotes'
 const labels: Record<InputMode,string> = { rename:'Sửa tên node', addChild:'Thêm node con', addSibling:'Thêm node cùng cấp', updateNotes:'Ghi chú Markdown' }
@@ -30,6 +35,11 @@ export function NodeEditorUI(p: Props) {
     if(action==='undo'||action==='redo'){setInput(undefined);setDeleteMode(undefined);p.onHistory(action);return}
     if(action==='save'){if(p.writable)p.onSave();else p.onExport();return}
     if (!node || !editable) return
+    if(action==='copy'||action==='cut'){if(!root)p.onCapture(node.ref,action);return}
+    if(action==='paste'){if(p.clipboard&&!p.clipboard.stale)p.onAdvanced(node.ref,'pasteChild');return}
+    if(action==='moveUp'||action==='moveDown'||action==='promote'||action==='demote'||action==='duplicate'){
+      if(!root)p.onAdvanced(node.ref,action);return
+    }
     if(action==='deleteSubtree'||action==='deletePromote'){
       if(!root){setInput(undefined);setDeleteMode(action)};return
     }
@@ -68,7 +78,17 @@ export function NodeEditorUI(p: Props) {
         btn('+ Cùng cấp',()=>act('addSibling'),!editable||root),btn('Ghi chú',()=>act('updateNotes'),!editable||!notes,'Chỉ sửa đoạn văn thuộc node đã xác minh'),
         btn('Xóa nhánh',()=>act('deleteSubtree'),!editable||root),
         btn('Xóa, giữ con',()=>act('deletePromote'),!editable||root||node.kind!=='listItem'||!node.children.length),
-        p.onOpenLink?btn('Mở liên kết',p.onOpenLink):null)):null,
+        p.onOpenLink?btn('Mở liên kết',p.onOpenLink):null),
+      h('details',{className:'dsh-mm-editor-advanced'},h('summary',null,'Sắp xếp và sao chép nhánh'),
+        h('div',{className:'dsh-mm-editor-actions'},
+          btn('↑ Lên',()=>act('moveUp'),!editable||root||node.path.at(-1)===0),
+          btn('↓ Xuống',()=>act('moveDown'),!editable||root||node.path.at(-1)===(p.map?.byId.get(node.parentId??'')?.children.length??0)-1),
+          btn('Nâng cấp',()=>act('promote'),!editable||root||node.path.length<2),
+          btn('Hạ cấp',()=>act('demote'),!editable||root||node.path.at(-1)===0),
+          btn('Nhân bản',()=>act('duplicate'),!editable||root),btn('Sao chép',()=>act('copy'),!editable||root),btn('Cắt',()=>act('cut'),!editable||root),
+          btn('Dán con',()=>p.onAdvanced(node.ref,'pasteChild'),!editable||!p.clipboard||p.clipboard.stale),
+          btn('Dán cùng cấp',()=>p.onAdvanced(node.ref,'pasteSibling'),!editable||root||!p.clipboard||p.clipboard.stale)))):null,
+    p.clipboard?h('div',{className:'dsh-mm-editor-actions','aria-live':'polite'},h('small',null,(p.clipboard.mode==='cut'?'Đã chọn cắt (chưa xóa): ':'Đã sao chép: ')+p.clipboard.label+(p.clipboard.stale?' — bản nháp đã đổi, hãy cắt lại.':'')),btn('Bỏ clipboard',p.onClearClipboard)):null,
     input?h('form',{onSubmit:(event:{preventDefault():void})=>{event.preventDefault();submit()}},
       h('label',null,labels[input.mode],h('textarea',{ref:textRef,value:input.value,rows:input.mode==='updateNotes'?4:2,spellCheck:false,
         disabled:p.busy,onChange:(e:{target:{value:string}})=>setInput(prev=>prev?{...prev,value:e.target.value}:prev),
