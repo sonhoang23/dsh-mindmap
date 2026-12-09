@@ -60,7 +60,7 @@ export function NodeEditorUI(p: Props) {
     h('label',{className:'dsh-mm-node-picker'},'Node',
       h('select',{'aria-label':'Chọn node','value':node?.ref.id??'',onChange:(e:{target:{value:string}})=>p.onSelect(e.target.value||undefined),disabled:p.busy||!p.map},
         h('option',{value:''},'Chạm node trên sơ đồ hoặc chọn tại đây'),
-        ...(p.map?.nodes.map(n=>h('option',{key:n.ref.id,value:n.ref.id},'　'.repeat(Math.min(10,n.path.length))+(n.rawLabel??n.kind+' (chỉ đọc)'))??[]))),
+        ...(p.map?.nodes.map(n=>h('option',{key:n.ref.id,value:n.ref.id},'　'.repeat(Math.min(10,n.path.length))+(n.rawLabel??n.kind+' (chỉ đọc)')))??[]))),
     node?h('div',null,h('strong',{className:'dsh-mm-selected-name'},node.rawLabel??'Node chỉ đọc'),
       node.reason?h('small',{role:'status'},node.reason):null,
       h('div',{className:'dsh-mm-editor-actions'},
