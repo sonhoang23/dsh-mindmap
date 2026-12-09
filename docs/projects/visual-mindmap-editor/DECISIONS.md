@@ -41,3 +41,5 @@ Add entries with date, task ID, status (proposed/accepted/superseded), alternati
 - D12 (proposed implementation, CI pending): use direct AST paragraphs for node notes, contiguous only, compare parser note count/kind and reject opaque blocks or lazy indentation. Add/replace/clear notes when mapping is provable, normalize editor LF while preserving source EOL/indent. Reparse and verify notes ownership and unrelated nodes. Unified executeNodeCommand exposes P0 mutations. E1.4–E1.5 verified by CI 48213190358.
 
 - D12 test correction: the first duplicate in MIXED has no direct note, the second has opaque notes. Negative coverage must address the second by distinct ref, not search by displayed label. Record initial failure and rerun without changing production logic.
+
+- D10–D12 verified at pure-engine gate: [CI 48213637024](https://github.com/sonhoang23/dsh-mindmap/actions/runs/48213637024), 74/74. Supported grammar and fail-closed limits remain as recorded. Phase 2 must preserve this exact-source contract; no visual integration yet.

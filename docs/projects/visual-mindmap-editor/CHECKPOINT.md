@@ -4,13 +4,14 @@
 - Date: 2026-12-09
 - Branch: main
 - Reviewed implementation baseline: 9cccd8b0555e2126b4a08f3208a8ed1a9f8c5e94
-- Last completed work: E1.4–E1.5 verified; E1.6 notes and E1.7 gate tests authored, CI pending.
-- Implementation task progress: 9/34 (see TASKS for canonical count and states).
-- Current phase: 1, E1.6–E1.7 under verification.
-- Next task: verify final Phase 1 CI; fix any failed notes probes; mark E1.6–E1.7 only after green checks. Then E2.1 bounded history.
+- Latest verified implementation: 11e6a60bbc11d45619b79404e2b4abff9923de34
+- Last completed work: Phase 0 and Phase 1 complete at their automated gates; six pure P0 mutation commands and 21 editor unit tests verified.
+- Implementation task progress: 11/34 (see TASKS for canonical count and states).
+- Current phase: 2, not started.
+- Next task: E2.1 bounded shared edit-history transaction module. Read node-editor.ts, node-source-map.ts, preview.tsx, PLAN section 4 and E2.1–E2.5; define history frames with source, selection/fold context, monotonic revision and bounded bytes, test before integrating the shared draft. Do not bypass phase 2 gate.
 - Existing state feature: source already on main; CI at baseline run 48200426626 passed. This does not establish CRUD or real-device acceptance.
-- Checks: Phase 0 CI 48212312244 passed 53/53; E1.1–E1.3 CI 48212729388 passed 60/60 and bundle audit; E1.4–E1.5 CI 48213190358 passed 69/69; final Phase 1 CI pending. No UI changed.
-- Open risks: parser offset semantics and ownership of notes, public renderer hit/select/focus API, stable mapping through rename/move, host conflict handling, native write restrictions, mobile IME/gestures.
+- Checks: Phase 0 CI 48212312244 passed 53/53; E1.1–E1.3 CI 48212729388 passed 60/60 and bundle audit; E1.4–E1.5 CI 48213190358 passed 69/69; final Phase 1 CI 48213637024 passed 74/74 (21 editor command tests), typecheck/build/bundle audit. No UI changed.
+- Open risks: public renderer declaration/live pointer integration, history/draft transaction lifecycle, remapping folds after content edits, conflict handling, native write restrictions, mobile IME/gestures. Supported source ranges are validated; Setext/opaque notes/ambiguous structures remain read-only in visual commands.
 - Constraints: no bookmark, no P2 drag/drop/multi-select, no extra persisted IDs or JSON; native read-only source with export copy; explicit content save; no automatic release.
 
 ## Resume checklist
@@ -53,3 +54,7 @@
 
 ### 2026-12-09 — Phase 1 fixture correction
 - Final notes CI 48213504084 failed 1/74 tests: the opaque-note negative fixture selected the first of two identical headings, which actually has only list children and no directly owned notes. Corrected selection to the second duplicate and explicitly asserted the first is note-free. No command safety logic relaxed. Re-run CI before closing Phase 1.
+
+### 2026-12-09 — Phase 1 gate closed
+- Implementation: 91f2cc9, ad1dd7c, db8fee3, 11e6a60. Final [CI 48213637024](https://github.com/sonhoang23/dsh-mindmap/actions/runs/48213637024) succeeded: 74/74 total, 21 editor command tests, 9 files; typecheck/build/bundle audit passed. Initial failing fixture is documented and corrected; no safety logic relaxed.
+- Phase 0/1: 11/34 DONE. No UI, history or new host write integration yet. Phase 2 starts with E2.1. Native/live tests remain pending. Generated client in Git not rebuilt; CI built transient artifact only. No release or version change.

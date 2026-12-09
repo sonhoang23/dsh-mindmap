@@ -13,8 +13,8 @@ Status values: TODO | IN_PROGRESS | BLOCKED | DONE | LIVE_PENDING. No implementa
 | E1.3 | Rename mapped heading/list label; preserve inline Markdown/markers | E1.2 | DONE |
 | E1.4 | Add child and sibling using source-specific insertion rules | E1.2 | DONE |
 | E1.5 | Delete subtree; delete-promote only safely representable cases, root guards | E1.2 | DONE |
-| E1.6 | Edit owned multiline notes; reject ambiguous notes/opaque syntax | E1.2 | IN_PROGRESS |
-| E1.7 | Unit and negative fixtures; phase 1 gate | E1.3–6 | IN_PROGRESS |
+| E1.6 | Edit owned multiline notes; reject ambiguous notes/opaque syntax | E1.2 | DONE |
+| E1.7 | Unit and negative fixtures; phase 1 gate | E1.3–6 | DONE |
 | E2.1 | Shared transaction history (Undo/Redo; bounded memory; selection context) | E1.7 | TODO |
 | E2.2 | Integrate raw/visual draft revision, dirty state and stale-ref protection | E2.1 | TODO |
 | E2.3 | Explicit save, export, conflict handling and state autosave serialization | E2.2 | TODO |
@@ -51,3 +51,5 @@ Progress is by verified tasks, not estimates. Add evidence under each session in
 - E1.6–E1.7: direct paragraph notes and unified command dispatcher implemented; verify final Phase 1 CI before advancing.
 
 - E1.6–E1.7 first CI [48213504084](https://github.com/sonhoang23/dsh-mindmap/actions/runs/48213504084): 73 passed, 1 failed due to selecting the wrong duplicate fixture. Corrected fixture, verification pending.
+
+- E1.6–E1.7: corrected fixture [11e6a60](https://github.com/sonhoang23/dsh-mindmap/commit/11e6a60bbc11d45619b79404e2b4abff9923de34), [CI 48213637024](https://github.com/sonhoang23/dsh-mindmap/actions/runs/48213637024), 74/74 tests (9 files), typecheck/build/bundle audit passed. Phase 1 complete at the pure-engine gate; no UI or live host acceptance implied.
