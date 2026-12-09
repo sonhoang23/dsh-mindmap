@@ -34,10 +34,10 @@ Status values: TODO | IN_PROGRESS | BLOCKED | DONE | LIVE_PENDING. No implementa
 | E5.3 | Duplicate subtree with new mapping, preserve notes and syntax | E5.1 | DONE |
 | E5.4 | Internal cut/copy/paste branch; clipboard permission and stale refs | E5.2–3 | DONE |
 | E5.5 | Structural editor controls and test matrix; phase 5 gate | E5.4 | LIVE_PENDING |
-| E6.1 | Performance benchmark, accessibility and all regression tests | E5.5 | IN_PROGRESS |
-| E6.2 | Update README EN/VI, CHANGELOG, user/developer docs and handover | E6.1 | TODO |
-| E6.3 | Full CI, real DSH acceptance, rebuild bundle and review release readiness | E6.2 | TODO |
-| E6.4 | Version/release decision (separate authorization; otherwise explicitly pending) | E6.3 | TODO |
+| E6.1 | Performance benchmark, accessibility and all regression tests | E5.5 | LIVE_PENDING |
+| E6.2 | Update README EN/VI, CHANGELOG, user/developer docs and handover | E6.1 | DONE |
+| E6.3 | Full CI, real DSH acceptance, rebuild bundle and review release readiness | E6.2 | LIVE_PENDING |
+| E6.4 | Version/release decision (separate authorization; otherwise explicitly pending) | E6.3 | BLOCKED |
 
 Progress is by verified tasks, not estimates. Add evidence under each session in CHECKPOINT and links here when a task changes state. The planning documents themselves are not implementation progress.
 
@@ -65,3 +65,8 @@ Progress is by verified tasks, not estimates. Add evidence under each session in
 - E5.1–5.4 initial CI 48215892817: 87/88 passed, promotion roundtrip introduced one extra blank line; fixed separator using existing source gap, and connected P1 UI/internal clipboard. Re-verification pending.
 
 - E5.1–E5.5 CI 48216046416 passed 88/88; engine tasks verified, visual P1 live acceptance pending. E6.1 stabilization: atomic content/state save, form/autosave protection, pointer and focus hardening, large-map benchmark tests authored; final CI pending.
+
+- E6.1: [CI 48216442365](https://github.com/sonhoang23/dsh-mindmap/actions/runs/48216442365) passed 93/93 (14 files), including 101/1001-node engine benchmark; live responsiveness/accessibility not verified.
+- E6.2: README EN/VI, CHANGELOG, development architecture, user guide, tracker/checkpoint and acceptance updated.
+- E6.3: CI builds/audits transient client; final workflow also retains an artifact of generated lib. Actual DSH installation and live acceptance still pending. No committed generated bundle refresh.
+- E6.4: release/version explicitly held until live acceptance and owner release decision. Not a code blocker for testing from source.

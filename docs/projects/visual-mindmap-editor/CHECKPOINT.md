@@ -4,14 +4,14 @@
 - Date: 2026-12-09
 - Branch: main
 - Reviewed implementation baseline: 9cccd8b0555e2126b4a08f3208a8ed1a9f8c5e94
-- Latest verified implementation: 11e6a60bbc11d45619b79404e2b4abff9923de34
-- Last completed work: Phase 0 and Phase 1 complete at their automated gates; six pure P0 mutation commands and 21 editor unit tests verified.
-- Implementation task progress: 12/34 (see TASKS for canonical count and states).
-- Current phase: 6, stabilization under verification. All P0/P1 source features authored; live DSH acceptance still pending.
-- Next task: verify stabilization CI and benchmark logs; update README/CHANGELOG, acceptance, checkpoint and release readiness. No version/release until live gate.
+- Latest verified implementation: 6d3d60565f540897015280e25c7171ac92504ebd (CI 48216442365)
+- Last completed work: P0/P1 source implementation, stabilization and automated checks; user/developer docs updated. Real DSH acceptance has not been run.
+- Task status: 17/34 DONE, 16/34 LIVE_PENDING, 1/34 BLOCKED (release gate). LIVE_PENDING includes live-only tasks, not completed acceptance.
+- Current phase: 6, live acceptance and release review outstanding.
+- Next task: build/install current main in DSH Web, run ACCEPTANCE A01–A22 in Native (Better Sidebar disabled), Studio, then Better Sidebar; desktop and real Android/iOS. Record actual version/profile, device, screenshots or failure reproduction, resolve issues and rerun CI. Only then mark LIVE_PENDING done and obtain release/version approval.
 - Existing state feature: source already on main; CI at baseline run 48200426626 passed. This does not establish CRUD or real-device acceptance.
-- Checks: Phase 0 CI 48212312244 passed 53/53; E1.1–E1.3 CI 48212729388 passed 60/60 and bundle audit; E1.4–E1.5 CI 48213190358 passed 69/69; final Phase 1 CI 48213637024 passed 74/74 (21 editor command tests), typecheck/build/bundle audit. No UI changed.
-- Open risks: public renderer declaration/live pointer integration, history/draft transaction lifecycle, remapping folds after content edits, conflict handling, native write restrictions, mobile IME/gestures. Supported source ranges are validated; Setext/opaque notes/ambiguous structures remain read-only in visual commands.
+- Checks: latest implementation CI 48216442365 passed 93/93 tests (14 files), typecheck, build and browser bundle audit. Final documentation/artifact-workflow CI pending at commit creation. Earlier failures and fixes recorded below.
+- Open risks: unverified real DSH renderer hit/selection, layout/keyboard/accessibility, mobile touch/IME, host lifecycle/conflict and persistent-state regression; source-only benchmark does not measure browser rendering. Native source write remains unsupported; Setext, opaque/disjoint notes and ambiguous structures may be raw-editor only.
 - Constraints: no bookmark, no P2 drag/drop/multi-select, no extra persisted IDs or JSON; native read-only source with export copy; explicit content save; no automatic release.
 
 ## Resume checklist
@@ -76,3 +76,7 @@
 
 ### Phase 6 stabilization
 - P1 integrated CI 48216046416 passed 88 tests. Added explicit content/state save preparation with manual YAML precedence; pause auto state writes while Editing mode to protect unconfirmed form input. Harden tap cancellation, selection visibility, form discard guard and add 100/1000-node engine benchmark. CI pending.
+
+### Phase 6 source stabilization and handoff
+- Latest implementation commit 6d3d605, [CI 48216442365](https://github.com/sonhoang23/dsh-mindmap/actions/runs/48216442365): 93/93 tests, 14 files; typecheck, build, bundle audit success. Benchmark Linux / Node v24.22.3: 101 nodes parse 64.58ms, 5 renames 70.82ms, 5 undo 0.64ms; 1001 nodes parse 108.73ms, 5 renames 397.05ms, 5 undo 0.27ms. One CI observation, not UI performance. Updated user guide, README EN/VI, CHANGELOG, development and acceptance docs. Final check workflow retains generated lib artifact, no publication.
+- P0/P1 implemented in source; 17 DONE / 16 LIVE_PENDING / 1 BLOCKED release. No version bump, no release, no source write API added. Real DSH acceptance is mandatory; do not mark it passed from CI.

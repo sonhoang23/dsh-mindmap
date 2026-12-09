@@ -50,6 +50,7 @@ Mindmap tự hiển thị. Có thể chuyển về Markdown bằng menu viewer c
 | Zoom, Fit, Level, bố cục, xuống dòng | Có | Có |
 | Theme, màu, khoảng cách, level khi mở, preset Fit và cảnh báo | Có | Có |
 | Chỉnh sửa bản nháp và xuất MD/SVG/PNG | Có | Có |
+| CRUD node trực tiếp, Undo/Redo và sắp xếp nhánh (chưa phát hành) | Bản nháp + xuất bản sao | Bản nháp + lưu có kiểm tra xung đột |
 | Liên kết Markdown tương đối | Điều hướng native | Điều hướng Sidebar |
 | Tự nhận diện .md thường có markmap: true | Chưa | Có |
 | Lưu trực tiếp file gốc | Chưa | Có, kiểm tra xung đột |
@@ -72,6 +73,14 @@ dsh-mindmap: {viewport: [1.8, 420, 310], collapsed: []}
 ```
 
 Xem [tài liệu quyết định thiết kế](./docs/persistent-mindmap-state.md) và [kiểm thử nghiệm thu](./docs/development.md#persistent-reading-state-acceptance). Cần build lại source trước khi cập nhật plugin DSH đang chạy.
+
+### Chỉnh sửa node trực tiếp (chưa phát hành)
+
+Bấm **Chỉnh sửa node** trên desktop hoặc **Sửa node** trên panel nhỏ, rồi click/chạm node hoặc chọn bằng danh sách node. Panel thao tác hỗ trợ sửa tên, thêm con/cùng cấp, ghi chú dạng đoạn văn, xóa nhánh và xóa giữ con trong cấu trúc được hỗ trợ. Mở **Sắp xếp và sao chép nhánh** để di chuyển, nâng/hạ cấp, nhân bản, cắt/sao chép/dán nhánh. Cắt chỉ đánh dấu, đến khi dán hợp lệ mới thực sự chuyển nhánh. Undo/Redo dùng chung bản nháp với Markdown Editor. Tự lưu cấu hình tạm dừng trong chế độ sửa; nội dung chỉ ghi khi bấm Lưu. Better Sidebar có quyền ghi dùng **Lưu MD**; Native và Studio dùng **Xuất MD** (bản sao, không ghi file gốc).
+
+Phím tắt khi focus canvas: F2 sửa, Enter thêm cùng cấp, Insert thêm con, Delete xóa nhánh, Alt+mũi tên di chuyển/nâng/hạ cấp, Ctrl/Cmd+Z/Shift+Z hoàn tác/làm lại, Ctrl/Cmd+D nhân bản, Ctrl/Cmd+C/X/V clipboard nội bộ (dán con), Ctrl/Cmd+S lưu/xuất, Esc hủy. Tab vẫn dùng để di chuyển focus. Cấu trúc Markdown phức tạp hoặc node tổng hợp có thể chỉ đọc; chuyển sang Markdown Editor để sửa trực tiếp.
+
+[Hướng dẫn sử dụng](./docs/visual-editor.md) · [Checkpoint dự án](./docs/projects/visual-mindmap-editor/CHECKPOINT.md). Kiểm thử tự động đã qua; chưa nghiệm thu DSH desktop/mobile thực tế và chưa phát hành. Cần build lại từ source trước khi cài.
 
 ### Mindmap Studio
 

@@ -1,5 +1,13 @@
 # Changelog
 
+## Unreleased — Visual Markdown Mindmap Editor (MM-EDITOR)
+
+- Add AST/revision-bound Markdown node mapping and exact-source validated CRUD, owned paragraph notes, subtree delete and guarded delete-promote. No extra node IDs or persisted tree.
+- Add bounded shared Undo/Redo, raw/visual draft synchronization, fold remapping, camera preservation and explicit guarded content save/export. Pause state autosave during Editing mode; merge pending state into explicit saves when enabled, respect manual YAML and retain drafts on conflicts.
+- Add Reading/Editing toggle, public renderer hit-test selection, pointer-transparent highlight, accessible picker, contextual forms, desktop shortcuts and compact mobile action panel. Keep Tab and IME behavior. Native/Studio edit copies only; Better Sidebar optional guarded source save.
+- Add same-container reorder, validated heading/list promote/demote, duplicate and staged internal cut/copy/paste. Reject unsupported Markdown, stale references and cycles instead of rewriting the document.
+- Add regression and engine benchmark tests (93 tests passed at stabilization commit), detailed multi-session decisions, checkpoint and live acceptance instructions. Live DSH desktop/mobile acceptance is pending; no version bump/release. CI rebuilds and audits the client; source installation requires rebuild.
+
 ## Unreleased — Persistent Mindmap State (Markdown-backed)
 
 - Record the accepted design in docs/persistent-mindmap-state.md: direct compact YAML frontmatter, no bookmarks/presets/sidecars or per-file browser storage.
