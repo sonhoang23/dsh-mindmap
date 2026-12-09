@@ -4,12 +4,12 @@
 - Date: 2026-12-09
 - Branch: main
 - Reviewed implementation baseline: 9cccd8b0555e2126b4a08f3208a8ed1a9f8c5e94
-- Last completed work: planning package written; no CRUD code started.
+- Last completed work: Phase 0 static investigation and contract probes authored; waiting for actual CI result.
 - Implementation task progress: 0/34 (see TASKS for canonical count and states).
-- Current phase: 0, not started.
-- Next task: E0.1 then E0.2 and E0.3; record parser/renderer/host contract evidence in DECISIONS.md. Do not start structural editing before E0.4.
+- Current phase: 0, contract verification in progress.
+- Next task: inspect CI of Phase 0 contract commit; resolve any failing probes, record actual results and finalize E0.1–E0.4 before E1.1.
 - Existing state feature: source already on main; CI at baseline run 48200426626 passed. This does not establish CRUD or real-device acceptance.
-- Checks for this planning change: documentation review only; no functional changes. CRUD checks not run.
+- Checks: Phase 0 probes added; CI not yet verified. No app source or UI changed.
 - Open risks: parser offset semantics and ownership of notes, public renderer hit/select/focus API, stable mapping through rename/move, host conflict handling, native write restrictions, mobile IME/gestures.
 - Constraints: no bookmark, no P2 drag/drop/multi-select, no extra persisted IDs or JSON; native read-only source with export copy; explicit content save; no automatic release.
 
@@ -36,3 +36,7 @@
 - Tests executed (commands, result, CI link); live tests separately:
 - Blockers, incomplete work and risks:
 - Next exact task, source files to inspect, reproduction or test steps:
+
+### 2026-12-09 — Phase 0 investigation
+- Reviewed pinned parser/renderer bundle, host adapters and existing state writer; added [contract evidence](PHASE-0.md), fixture and contract probes.
+- Await exact CI result; no phase 1 mutation work yet.

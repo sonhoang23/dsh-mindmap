@@ -22,3 +22,7 @@ The plan records agreed direction plus proposed engineering details; distinguish
 - Conflict UI and host close guard availability; native write remains prohibited unless documented capability changes.
 
 Add entries with date, task ID, status (proposed/accepted/superseded), alternatives, rationale, test implications and references. Never rewrite history silently.
+
+## 2026-12-09 — Phase 0 investigation (pending CI)
+
+- E0.1–E0.4: see [PHASE-0.md](PHASE-0.md) for parser AST capture, runtime renderer methods, host capability matrix, initial supported grammar and fail-closed patch contract. No source mutation until contract tests pass. Public declaration visibility and live pointer behavior remain UI adapter verification gates.

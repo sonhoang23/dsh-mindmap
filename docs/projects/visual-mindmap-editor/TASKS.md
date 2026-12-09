@@ -4,10 +4,10 @@ Status values: TODO | IN_PROGRESS | BLOCKED | DONE | LIVE_PENDING. No implementa
 
 | ID | Task | Depends on | Status |
 | --- | --- | --- | --- |
-| E0.1 | Verify parser source offsets, node kinds, duplicate/synthetic roots, notes ranges | — | TODO |
-| E0.2 | Verify public hitAt/selection/focus/transform/fold APIs and event coordinates against pinned Markmap; no private DOM/store reliance | — | TODO |
-| E0.3 | Inspect native/local and Better Sidebar save/reload lifecycle; document supported capability matrix | — | TODO |
-| E0.4 | Create mixed Markdown fixtures, supported/unsupported syntax rules and API/patch design ADR | E0.1–3 | TODO |
+| E0.1 | Verify parser source offsets, node kinds, duplicate/synthetic roots, notes ranges | — | IN_PROGRESS |
+| E0.2 | Verify public hitAt/selection/focus/transform/fold APIs and event coordinates against pinned Markmap; no private DOM/store reliance | — | IN_PROGRESS |
+| E0.3 | Inspect native/local and Better Sidebar save/reload lifecycle; document supported capability matrix | — | IN_PROGRESS |
+| E0.4 | Create mixed Markdown fixtures, supported/unsupported syntax rules and API/patch design ADR | E0.1–3 | IN_PROGRESS |
 | E1.1 | Build revision-bound source map; validate source ownership and spans | E0.4 | TODO |
 | E1.2 | Pure patch application; nonoverlap/UTF-16/bounds/unchanged-slice validation; reparse semantic guards | E1.1 | TODO |
 | E1.3 | Rename mapped heading/list label; preserve inline Markdown/markers | E1.2 | TODO |
