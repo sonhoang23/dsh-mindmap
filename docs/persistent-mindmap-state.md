@@ -43,3 +43,16 @@ Repository AGENTS.md specifies native workspaceFiles is read-only; native docume
 2. Renderer adapter and restore lifecycle.
 3. Conflict-aware autosave and UI, read-only/export fallback.
 4. Documentation, checks and release review (no automatic version bump/release without successful build and acceptance).
+
+## Implementation record
+
+- `c4c72a0`: accepted ADR committed before implementation.
+- `6a53d38`: YAML codec, state validation, world-center conversion, tests, locked YAML dependency.
+- `7853e1e`: host-independent restore and capture in MindmapPanel, Markmap appearance controls, Better Sidebar guarded writer, read-only export path.
+- Follow-up: maximum write interval, explicit save, manual YAML edit precedence, docs and additional regression coverage.
+
+Actual implementation uses the existing Markmap 1.1.1 stable path/content-based node IDs (root or seven-character base36 IDs), not numeric branch indexes. `collapsed: []` explicitly means all expanded; it is distinct from absent metadata, which preserves the file/default fold behavior. Node IDs may change when a branch label/ancestor changes or identically named siblings are reordered. Removed IDs are ignored by Markmap. Viewport stores scale and world center, not raw screen offsets. Numeric values are rounded for compactness.
+
+Autosave is 1.2 seconds after idle, capped at 5 seconds for ongoing updates; manual save is available for clean writable files. The adapter rereads the latest version and refuses stale mtimes, then relies on the existing expectedMtimeMs guarded write. It does not auto-merge external conflicts. The YAML AST may normalize frontmatter whitespace; unrelated keys, comments, delimiters and exact Markdown body are retained by the codec. A deliberate edit to a managed YAML field overrides pending automatic changes to that field.
+
+**Limits:** Native workspaceFiles has no write API in this host, and Studio's browser file input has no write handle. Use export to retain settings in a copy and manually replace the original. Automatic writes on pagehide/close are best effort; sudden termination may lose uncommitted changes. No published release or live DSH device acceptance is implied by passing CI. The source installation procedure requires pnpm run check and reinstall/restart.

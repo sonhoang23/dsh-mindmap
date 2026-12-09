@@ -88,7 +88,7 @@ function SidebarMindmap({ path, scope, service, content, mtimeMs, onReload }: Si
     const nextMtime = next === latest.content ? expected : await saveMarkdown(service, scope, path, next, expected)
     return { content: next, mtimeMs: nextMtime }
   }, [service, scope.sessionId, scope.cwd, path])
-  return h(MindmapPanel, { path, content, mtimeMs, onReload, onOpenLink: openLink, onSave: save, onPersistState: persist })
+  return h(MindmapPanel, { path, content, mtimeMs, onReload, onOpenLink: openLink, onSave: save, onPersistState: typeof mtimeMs === 'number' ? persist : undefined })
 }
 export function registerBetterSidebar(ctx: Context): void {
   ctx.effect(() => {

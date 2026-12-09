@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest'
-import { applyInitialLevel, defaultPreferences, exportScheme, resolveViewerOptions, visibleWarnings, viewportPresets } from '../src/client/viewer-options.ts'
+import { applyInitialLevel, defaultPreferences, exportScheme, resolveViewerOptions, visibleWarnings, viewportPresets, savedAppearance, preferencePatch } from '../src/client/viewer-options.ts'
 
 const md = '---\nmarkmap:\n  theme: cards\n  colorScheme: dark\n  layout: org-chart\n  color: "#3983b8"\n  levelGap: 110\n  siblingGap: 9\n  wrapWidth: 330\n  foldLevel: 2\n  fitPadding: 40\n---\n# Root\n## Branch\n- Leaf'
 const resolve = (preferences = defaultPreferences, layout = 'document', width = 'auto', text = md) =>
@@ -66,5 +66,16 @@ describe('viewer options', () => {
     expect(map.expandAll).toHaveBeenCalledOnce()
     applyInitialLevel(map, '2')
     expect(map.foldToLevel).toHaveBeenCalledWith(2)
+  })
+})
+
+describe('persistent viewer appearance controls', () => {
+  it('reflects supported file options without replacing arbitrary document values', () => {
+    const saved = savedAppearance({ wrapWidth: 400, layout: 'tree', theme: 'cards', colorScheme: 'dark', colorDepth: 0, ...viewportPresets.large })
+    expect(saved).toMatchObject({ width: '400', layout: 'tree', preferences: { theme: 'cards', scheme: 'dark', colorDepth: '0', viewport: 'large' } })
+    expect(savedAppearance({ wrapWidth: 333, theme: 'custom' }).width).toBe('auto')
+    expect(preferencePatch('scheme', 'dark')).toEqual({ colorScheme: 'dark' })
+    expect(preferencePatch('palette', 'mono')).toEqual({ color: ['#3983b8'] })
+    expect(preferencePatch('viewport', 'document')).toEqual({ fitPadding: null, fitMaxScale: null, minScale: null, maxScale: null })
   })
 })

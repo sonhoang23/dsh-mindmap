@@ -11,7 +11,7 @@ import { applyInitialLevel, defaultPreferences, exportScheme, initialLevels, rea
 import type { InitialLevel, ViewerPreferences, ViewOptions } from './viewer-options.ts'
 
 
-import { captureViewport, mergeStatePatch, patchMarkdownState, readDocumentState, viewportTranslation } from './mindmap-state.ts'
+import { captureViewport, mergeStatePatch, patchMarkdownState, readDocumentState, reconcileStatePatch, viewportTranslation } from './mindmap-state.ts'
 import type { StatePatch, ViewportState } from './mindmap-state.ts'
 
 interface ZoomTransform {
@@ -159,13 +159,14 @@ export function MindmapPanel(props: MindmapPanelProps) {
   const mapRef = useRef<MapElement | null>(null)
   const initializedMap = useRef<MapElement | null>(null)
   const dirty = draft !== saved
-  const [autoPersist, setAutoPersist] = useState(true)
+  const [autoPersist, setAutoPersist] = useState(Boolean(props.onPersistState))
   const [rememberPosition, setRememberPosition] = useState(true)
   const [rememberBranches, setRememberBranches] = useState(true)
   const [stateStatus, setStateStatus] = useState<'idle' | 'pending' | 'saving' | 'saved' | 'error'>('idle')
   const pending = useRef<StatePatch>({})
   const appearanceEdits = useRef<Record<string, unknown>>({})
   const pendingTimer = useRef<number | undefined>(undefined)
+  const firstPendingAt = useRef<number | undefined>(undefined)
   const writing = useRef(false)
   const blocked = useRef(false)
   const mounted = useRef(true)
@@ -177,11 +178,14 @@ export function MindmapPanel(props: MindmapPanelProps) {
   const latest = useRef({ draft, saved, baseline, dirty, autoPersist, rememberPosition, rememberBranches, persist: props.onPersistState })
   latest.current = { draft, saved, baseline, dirty, autoPersist, rememberPosition, rememberBranches, persist: props.onPersistState }
   const hasPending = () => !!(Object.keys(pending.current.markmap ?? {}).length || Object.keys(pending.current.reading ?? {}).length)
-  const flushRef = useRef<() => Promise<void>>(async () => {})
+  const flushRef = useRef<(force?: boolean) => Promise<void>>(async () => {})
   const schedule = () => {
     window.clearTimeout(pendingTimer.current)
-    if (!latest.current.autoPersist || !latest.current.persist || blocked.current || !hasPending()) return
-    pendingTimer.current = window.setTimeout(() => { void flushRef.current() }, 1200)
+    if (!latest.current.autoPersist || !latest.current.persist || latest.current.dirty ||
+        latest.current.baseline === undefined || writing.current || blocked.current || !hasPending()) return
+    firstPendingAt.current ??= Date.now()
+    const delay = Math.max(0, Math.min(1200, 5000 - (Date.now() - firstPendingAt.current)))
+    pendingTimer.current = window.setTimeout(() => { void flushRef.current() }, delay)
   }
   const queueState = (patch: StatePatch) => {
     pending.current = mergeStatePatch(pending.current, patch)
@@ -198,13 +202,14 @@ export function MindmapPanel(props: MindmapPanelProps) {
     if (mounted.current && latest.current.persist && !blocked.current) setStateStatus('pending')
     schedule()
   }
-  flushRef.current = async () => {
+  flushRef.current = async (force = false) => {
     window.clearTimeout(pendingTimer.current)
     const current = latest.current
-    if (!current.persist || !current.autoPersist || current.dirty || current.baseline === undefined ||
+    if (!current.persist || (!current.autoPersist && !force) || current.dirty || current.baseline === undefined ||
         writing.current || blocked.current || !hasPending()) return
     const patch = pending.current
     pending.current = {}
+    firstPendingAt.current = undefined
     writing.current = true
     if (mounted.current) { setSaving(true); setStateStatus('saving') }
     try {
@@ -213,6 +218,7 @@ export function MindmapPanel(props: MindmapPanelProps) {
       // the equality guard also protects against a host content update.
       latest.current = { ...latest.current, baseline: next.mtimeMs, saved: next.content,
         draft: latest.current.draft === current.draft ? next.content : latest.current.draft }
+      appearanceEdits.current = { ...pending.current.markmap }
       if (mounted.current) {
         renderedDraft.current = next.content
         setSaved(next.content)
@@ -577,7 +583,27 @@ export function MindmapPanel(props: MindmapPanelProps) {
       const nextMtime = await onSave(draft, baseline)
       setSaved(draft)
       setBaseline(nextMtime)
+      // A deliberate YAML edit takes precedence over queued view-state changes.
+      pending.current = reconcileStatePatch(saved, draft, pending.current)
+      appearanceEdits.current = { ...pending.current.markmap }
+      blocked.current = false
+      let effective = draft
+      try { effective = patchMarkdownState(draft, pending.current) }
+      catch { /* Keep the explicit Markdown save; autosave will report invalid YAML. */ }
+      const nextState = readDocumentState(effective)
+      const appearance = savedAppearance(nextState.markmap)
+      setLayout(appearance.layout)
+      setNodeWidth(appearance.width)
+      setPreferences(appearance.preferences)
+      if (JSON.stringify(readDocumentState(saved).reading) !== JSON.stringify(readDocumentState(draft).reading)) {
+        reading.current = nextState.reading
+        camera.current = nextState.reading.viewport
+        setInitialLevel(nextState.reading.level ?? readInitialLevel())
+        setMobilePreferences(previous => ({ ...previous, mode: nextState.reading.mode ?? readMobilePreferences().mode }))
+        setMapEpoch(epoch => epoch + 1)
+      }
       latest.current = { ...latest.current, saved: draft, baseline: nextMtime, dirty: false }
+      setStateStatus(hasPending() ? 'pending' : 'saved')
       setFeedback('Đã lưu Markdown.')
     } catch (error) {
       setFeedback('Không thể lưu: ' + (error instanceof Error ? error.message : String(error)) + '. Hãy kiểm tra xung đột phiên bản.')
@@ -674,7 +700,7 @@ export function MindmapPanel(props: MindmapPanelProps) {
     value: layout,
     onChange: (e: { target: { value: string } }) => changeLayout(e.target.value),
   },
-    h('option', { value: 'document' }, 'Theo file'),
+    h('option', { value: 'document' }, 'Theo file / mặc định'),
     h('option', { value: 'tree' }, 'Tree'),
     h('option', { value: 'two-sided' }, 'Two-sided'),
     h('option', { value: 'org-chart' }, 'Org chart'),
@@ -705,7 +731,7 @@ export function MindmapPanel(props: MindmapPanelProps) {
           setPreferences(previous => ({ ...previous, [key]: value }))
           queueState({ markmap: preferencePatch(key, value) })
         },
-      }, h('option', { value: 'document' }, 'Theo file'),
+      }, h('option', { value: 'document' }, 'Theo file / mặc định'),
       ...options.map(([value, text]) => h('option', { key: value, value }, text))),
     )
   const setOpeningLevel = (value: InitialLevel) => {
@@ -714,7 +740,7 @@ export function MindmapPanel(props: MindmapPanelProps) {
     queueState({ reading: { level: value === 'document' ? null : value } })
   }
   const appearanceControls = () => h('div', { style: { display: 'grid', gap: 7 } },
-    h('p', { className: 'dsh-mindmap-settings-note' }, 'Tùy chỉnh được lưu ở frontmatter của Markdown nếu file có quyền ghi; nội dung bên dưới không thay đổi.'),
+    h('p', { className: 'dsh-mindmap-settings-note' }, 'Tùy chỉnh được lưu ở frontmatter nếu file có quyền ghi. Chọn Mặc định để bỏ trường tương ứng. Nội dung bên dưới không thay đổi.'),
     selectPreference('theme', 'Theme', [['classic', 'Classic'], ['cards', 'Cards'], ['minimal', 'Minimal']]),
     selectPreference('scheme', 'Chế độ màu', [['light', 'Light'], ['dark', 'Dark'], ['auto', 'Auto (hệ thống)']]),
     selectPreference('palette', 'Màu nhánh (Classic/Cards)', [['ocean', 'Ocean'], ['contrast', 'Contrast'], ['mono', 'Một màu']]),
@@ -741,11 +767,23 @@ export function MindmapPanel(props: MindmapPanelProps) {
       onChange: (e: { target: { checked: boolean } }) => {
         setRememberPosition(e.target.checked)
         if (!e.target.checked) queueState({ reading: { viewport: null } })
+        else {
+          const mm = mapRef.current?.mm
+          if (mm) {
+            const size = mm.element.getBoundingClientRect()
+            const state = captureViewport(mm.transform, size.width, size.height)
+            if (state) queueState({ reading: { viewport: state } })
+          }
+        }
       } }), ' Ghi nhớ zoom và vị trí đọc'),
     h('label', null, h('input', { type: 'checkbox', checked: rememberBranches,
       onChange: (e: { target: { checked: boolean } }) => {
         setRememberBranches(e.target.checked)
         if (!e.target.checked) queueState({ reading: { collapsed: null } })
+        else {
+          const mm = mapRef.current?.mm
+          if (mm && mm.foldedIds.size <= 4096) queueState({ reading: { collapsed: [...mm.foldedIds].sort() } })
+        }
       } }), ' Ghi nhớ nhánh đóng/mở'),
     h('p', { role: 'status', className: 'dsh-mindmap-settings-note' },
       !props.onPersistState ? 'Chỉ đọc file gốc — xuất MD để lưu cấu hình.' :
@@ -755,6 +793,8 @@ export function MindmapPanel(props: MindmapPanelProps) {
       stateStatus === 'saving' ? 'Đang lưu cấu hình…' :
       stateStatus === 'pending' ? 'Chờ lưu cấu hình…' :
       stateStatus === 'saved' ? 'Đã lưu cấu hình vào MD.' : 'Tự động lưu cấu hình đang bật.'),
+    props.onPersistState ? button('Lưu cấu hình ngay', () => { void flushRef.current(true) }, undefined,
+      saving || dirty || !hasPending() || blocked.current) : null,
     button('Xóa cấu hình hiển thị đã lưu', () => {
       if (!window.confirm('Xóa các tùy chọn Markmap được quản lý và trạng thái đọc của file này?')) return
       setPreferences(defaultPreferences)
@@ -784,6 +824,7 @@ export function MindmapPanel(props: MindmapPanelProps) {
     if (hasPending() && !window.confirm('Còn cấu hình chưa ghi vào file. Bỏ cấu hình chưa lưu và nạp lại?')) return
     window.clearTimeout(pendingTimer.current)
     pending.current = {}
+    firstPendingAt.current = undefined
     appearanceEdits.current = {}
     blocked.current = false
     setStateStatus('idle')
@@ -892,7 +933,7 @@ export function MindmapPanel(props: MindmapPanelProps) {
       onReload ? button('Nạp lại', reload, undefined, !onReload) : null,
       props.onOpenLocal ? button('Mở Markdown', () => localAction(props.onOpenLocal)) : null,
       props.onNewLocal ? button('Tạo mới', () => localAction(props.onNewLocal)) : null,
-      button('Xuất Markdown', () => { exportMarkdown(); setMobileMenuOpen(false) }),
+      button('Xuất Markdown', () => { exportMarkdown(); setMobileMenuOpen(false) }, undefined, saving),
       button('Xuất SVG', () => { void exportImage('svg'); setMobileMenuOpen(false) }, undefined, view !== 'mindmap' || busyExport),
       button('Xuất PNG', () => { void exportImage('png'); setMobileMenuOpen(false) }, undefined, view !== 'mindmap' || busyExport),
     ) : null,
@@ -914,7 +955,7 @@ export function MindmapPanel(props: MindmapPanelProps) {
       props.onOpenLocal ? button('Mở Markdown', () => localAction(props.onOpenLocal)) : null,
       props.onNewLocal ? button('Tạo mới', () => localAction(props.onNewLocal)) : null,
       onReload ? button('Nạp lại', reload, undefined, !onReload) : null,
-      button('MD ↓', exportMarkdown),
+      button('MD ↓', exportMarkdown, undefined, saving),
       button('SVG ↓', () => { void exportImage('svg') }, undefined, view !== 'mindmap' || busyExport),
       button('PNG ↓', () => { void exportImage('png') }, undefined, view !== 'mindmap' || busyExport),
     ),

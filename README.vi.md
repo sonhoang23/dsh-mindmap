@@ -58,7 +58,20 @@ Native đọc nội dung qua trình xem tài liệu đã xác thực của DSH, 
 
 ### Tùy chỉnh hiển thị
 
-Mở **Tùy chỉnh** trên máy tính hoặc **⋯** trên panel nhỏ để đổi theme, chế độ màu, bảng màu nhánh, khoảng cách và preset Fit/Zoom. **Theo file** dùng frontmatter hoặc mặc định Markmap; các tùy chỉnh không sửa Markdown. Level khi mở được ghi nhớ trên trình duyệt, áp dụng lần mở/nạp tiếp theo (gốc depth 0); nút Level vẫn gập ngay. SVG và PNG dùng cùng chế độ sáng/tối tại thời điểm xuất. PNG lớn tự giảm độ phân giải để phù hợp với canvas và thử lại khi gặp lỗi canvas đã biết; dùng SVG để phóng to không mất nét. Xem [kiểm thử nghiệm thu](./docs/development.md#viewer-options-acceptance).
+Mở **Tùy chỉnh** trên máy tính hoặc **⋯** trên panel nhỏ để đổi width, layout, theme, chế độ màu, bảng màu nhánh, khoảng cách và Fit/Zoom. Các lựa chọn được khôi phục từ frontmatter; chọn mặc định sẽ bỏ trường được quản lý tương ứng. Level khi mở áp dụng lần mở/nạp tiếp theo (gốc depth 0), trừ khi có trạng thái đóng/mở nhánh đã lưu; nút Level vẫn gập ngay. SVG và PNG dùng cùng chế độ sáng/tối tại thời điểm xuất. PNG lớn tự giảm độ phân giải để phù hợp với canvas và thử lại khi gặp lỗi canvas đã biết; dùng SVG để phóng to không mất nét. Xem [kiểm thử nghiệm thu](./docs/development.md#viewer-options-acceptance).
+
+### Ghi nhớ trạng thái đọc (chưa phát hành)
+
+Với file Better Sidebar có quyền ghi, Mindmap tự lưu cấu hình hiển thị, zoom/vị trí đọc và các nhánh đóng/mở trực tiếp vào YAML frontmatter. Khi mở lại, khôi phục trạng thái **đã ghi thành công gần nhất**. Native Document và Studio local hiện chỉ đọc file gốc; dùng **MD ↓ / Xuất Markdown** để tải bản có cấu hình rồi thay thế file nếu muốn. Tạm dừng tự lưu khi có bản nháp chưa lưu, từ chối ghi nếu phiên bản file đã thay đổi. Không tạo file phụ hay lưu trạng thái riêng từng file trên trình duyệt.
+
+```yaml
+---
+markmap: {wrapWidth: 400, layout: tree}
+dsh-mindmap: {viewport: [1.8, 420, 310], collapsed: []}
+---
+```
+
+Xem [tài liệu quyết định thiết kế](./docs/persistent-mindmap-state.md) và [kiểm thử nghiệm thu](./docs/development.md#persistent-reading-state-acceptance). Cần build lại source trước khi cập nhật plugin DSH đang chạy.
 
 ### Mindmap Studio
 

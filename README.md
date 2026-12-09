@@ -58,7 +58,20 @@ The map opens automatically. Use DSH's document viewer menu to switch back to Ma
 
 ### Viewer customization
 
-Open **Tùy chỉnh** on desktop or **⋯** on compact panels to preview themes, color schemes, branch palettes, spacing and Fit/Zoom presets. **Theo file** uses document frontmatter or Markmap defaults; viewer overrides do not change Markdown. Opening Level is a browser preference applied on the next open/reload (root depth 0); the regular Level action folds immediately. Both image exports use the effective light/dark appearance at download time. Large PNGs are automatically scaled to fit a bounded canvas and retried at lower resolution on known canvas failures; use SVG for lossless zoom. See [acceptance checks](./docs/development.md#viewer-options-acceptance).
+Open **Tùy chỉnh** on desktop or **⋯** on compact panels to choose width, layout, themes, palettes, spacing and Fit/Zoom settings. Supported choices are restored from the Markdown frontmatter; selecting a default removes that managed setting. Opening Level applies on the next open/reload (root depth 0), unless an exact saved fold snapshot takes precedence. The regular Level action folds immediately. Both image exports use the effective light/dark appearance at download time. Large PNGs are automatically scaled to fit a bounded canvas and retried at lower resolution on known canvas failures; use SVG for lossless zoom. See [acceptance checks](./docs/development.md#viewer-options-acceptance).
+
+### Persistent reading state (unreleased)
+
+With a writable Better Sidebar file, changes to appearance, viewport and folded branches are saved directly to Markdown frontmatter (debounced; no sidecar or per-file browser storage). The viewer reopens at the last **successfully saved** position. Native document previews and local Studio are read-only for the original file; **MD ↓ / Export Markdown** includes current settings so you can manually replace the source copy. Automatic writes pause during unsaved Markdown editing and reject stale file versions.
+
+```yaml
+---
+markmap: {wrapWidth: 400, layout: tree}
+dsh-mindmap: {viewport: [1.8, 420, 310], collapsed: []}
+---
+```
+
+See the [accepted design and implementation limitations](./docs/persistent-mindmap-state.md) and [live acceptance checklist](./docs/development.md#persistent-reading-state-acceptance). Build from source before updating an installed DSH plugin.
 
 ### Mindmap Studio
 

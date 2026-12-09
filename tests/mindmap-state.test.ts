@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { captureViewport, patchMarkdownState, readDocumentState, viewportTranslation, mergeStatePatch } from '../src/client/mindmap-state.ts'
+import { captureViewport, patchMarkdownState, readDocumentState, viewportTranslation, mergeStatePatch, reconcileStatePatch } from '../src/client/mindmap-state.ts'
 
 describe('Markdown-backed mindmap state', () => {
   it('creates compact frontmatter and preserves the Markdown body exactly', () => {
@@ -42,5 +42,17 @@ describe('Markdown-backed mindmap state', () => {
   it('coalesces changes without losing earlier independent keys', () => {
     expect(mergeStatePatch({ markmap: { wrapWidth: 400 }, reading: { level: '3' } }, { reading: { collapsed: [] } }))
       .toEqual({ markmap: { wrapWidth: 400 }, reading: { level: '3', collapsed: [] } })
+  })
+})
+
+describe('manual editor precedence', () => {
+  it('retains pending view state after body-only edits, but not explicit YAML edits', () => {
+    const source = '---\nmarkmap: {wrapWidth: 280, layout: tree}\ndsh-mindmap: {level: "2"}\n---\n# Body'
+    const pending = { markmap: { wrapWidth: 400, layout: 'two-sided' }, reading: { level: '3', viewport: [1.8, 420, 310] } }
+    expect(reconcileStatePatch(source, source + '\n- more', pending)).toEqual(pending)
+    const edited = source.replace('280', '180').replace('"2"', '"4"')
+    expect(reconcileStatePatch(source, edited, pending)).toEqual({
+      markmap: { layout: 'two-sided' }, reading: { viewport: [1.8, 420, 310] },
+    })
   })
 })

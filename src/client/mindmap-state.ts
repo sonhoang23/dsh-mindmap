@@ -116,3 +116,17 @@ export function captureViewport(transform: { k: number; x: number; y: number }, 
 export function viewportTranslation([k, cx, cy]: ViewportState, width: number, height: number) {
   return { k, x: width / 2 - cx * k, y: height / 2 - cy * k }
 }
+
+// An explicit edit of YAML wins over queued automatic state for that field.
+// Body-only edits keep the queued state; do not silently overwrite authored
+// frontmatter after the user's manual save.
+export function reconcileStatePatch(base: string, draft: string, pending: StatePatch): StatePatch {
+  const before = readDocumentState(base)
+  const after = readDocumentState(draft)
+  const unchanged = (a: Record<string, unknown>, b: Record<string, unknown>, changes: Record<string, unknown> | undefined) =>
+    Object.fromEntries(Object.entries(changes ?? {}).filter(([key]) => JSON.stringify(a[key]) === JSON.stringify(b[key])))
+  return {
+    markmap: unchanged(before.markmap, after.markmap, pending.markmap),
+    reading: unchanged(before.reading, after.reading, pending.reading),
+  }
+}
