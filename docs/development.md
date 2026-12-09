@@ -15,10 +15,11 @@
 | src/client/mindmap-state.ts | Compact YAML state codec, validation, merge and world-space viewport math |
 | src/client/node-source-map.ts | Revision-bound parser AST and source spans |
 | src/client/node-editor.ts | Pure exact-source CRUD and paragraph notes |
-| src/client/advanced-node-editor.ts | Validated subtree ordering, relevel, duplicate and internal clipboard |
+| src/client/advanced-node-editor.ts | Validated subtree ordering, relevel, duplicate, internal clipboard and atomic destination drop |
 | src/client/edit-history.ts | Bounded shared source/selection/fold history and correspondence |
 | src/client/editor-persistence.ts | Explicit save/export preparation and automatic-state-write guard |
-| src/client/node-editor-ui.tsx | Responsive contextual editor and node picker |
+| src/client/node-editor-ui.tsx | Inline editor, floating toolbar/menu, compact history/save, node picker and drag handle |
+| src/client/editor-geometry.ts | Pure overlay placement, directional navigation and drop zones |
 | src/client/editor-shortcuts.ts | Scoped keyboard and gesture policy |
 | src/client/viewer-options.ts | Markmap options, saved control selection and managed option patches |
 | src/client/better-sidebar.tsx | Optional Better Sidebar routes, guarded writes and viewer registrations |
@@ -78,3 +79,5 @@ Record DSH version, profile, browser/device, commit and any failure. No bookmark
 ## Visual editor acceptance
 
 See [user guide](visual-editor.md) and [MM-EDITOR acceptance matrix](projects/visual-mindmap-editor/ACCEPTANCE.md). Run automated checks, then install the built client and record exact DSH version/profile, browser/device and case results. Source-engine benchmarks are not browser render latency. Native Files without Better Sidebar must be tested first; test Standalone and optional Better Sidebar with concurrent edits, then desktop/mobile interaction. No automatic release until live acceptance and owner decision.
+
+Direct Interaction supersedes the original permanent panel. See [redesign plan](projects/visual-mindmap-editor/DIRECT-INTERACTION.md); automated tests cover source engine/geometry/keys but live DSH must verify node hit, overlay positioning, focus, mobile keyboard and pointer capture. Keep selection and drag state outside private renderer DOM.

@@ -4,15 +4,15 @@
 - Date: 2026-12-09
 - Branch: main
 - Reviewed implementation baseline: 9cccd8b0555e2126b4a08f3208a8ed1a9f8c5e94
-- Latest verified implementation: 6d3d60565f540897015280e25c7171ac92504ebd (CI 48216442365)
-- Last completed work: P0/P1 source implementation, stabilization and automated checks; user/developer docs updated. Real DSH acceptance has not been run.
+- Latest verified implementation: 6ae4ff6823b0ad7b2b5fb0887c4c831f911b8222 (CI 48270071739)
+- Last completed work: owner tested original CRUD and approved Direct Interaction redesign. Inline editing, floating controls, keyboard navigation, guarded drag/drop and mobile overlay implemented; automated checks passed.
 - Task status: 17/34 DONE, 16/34 LIVE_PENDING, 1/34 BLOCKED (release gate). LIVE_PENDING includes live-only tasks, not completed acceptance.
-- Current phase: MM-DIRECT DI4 drag/drop under verification; DI1–DI3 automated checks passed.
-- Next task: verify DI4 CI, polish interaction edge cases, update README/user guide/acceptance and record live gaps.
+- Current phase: MM-DIRECT DI1–DI5 source complete / LIVE_PENDING; existing MM-EDITOR live acceptance and release review still outstanding.
+- Next task: install fresh built main, run DI-A01–DI-A08 and existing A01–A22 (Native without Better Sidebar first, Studio, then Better Sidebar), record real DSH/browser/device version and evidence; fix observed UX regressions. See DIRECT-INTERACTION.md. Do not mark live acceptance complete without evidence.
 - Existing state feature: source already on main; CI at baseline run 48200426626 passed. This does not establish CRUD or real-device acceptance.
-- Checks: latest implementation CI 48216442365 passed 93/93 tests (14 files), typecheck, build and browser bundle audit. Final documentation/artifact-workflow CI pending at commit creation. Earlier failures and fixes recorded below.
-- Open risks: unverified real DSH renderer hit/selection, layout/keyboard/accessibility, mobile touch/IME, host lifecycle/conflict and persistent-state regression; source-only benchmark does not measure browser rendering. Native source write remains unsupported; Setext, opaque/disjoint notes and ambiguous structures may be raw-editor only.
-- Constraints: no bookmark, no P2 drag/drop/multi-select, no extra persisted IDs or JSON; native read-only source with export copy; explicit content save; no automatic release.
+- Checks: CI 48270071739 passed 99/99 tests (15 files), typecheck/build/browser audit. Docs-only final workflow pending at commit creation; artifact retained by CI.
+- Open risks: real renderer hit/overlay alignment under zoom and scroll, pointer capture on desktop/touch, IME/visual viewport, focus after apply/blur, concurrent save and reading-state regression. Drag candidate validation runs once per target zone and may be slower on large maps; live latency unmeasured. Native source write unsupported; unsupported Markdown falls back to raw editor.
+- Constraints: no bookmark or multi-select, no extra persisted IDs/JSON, drag only via dedicated handle and supported source moves, Native source read-only/export, explicit content save, no automatic release.
 
 ## Resume checklist
 1. Fetch main, inspect git log and status. If head differs from baseline, inspect changes and reconcile rather than reverting user work.
@@ -87,3 +87,6 @@
 - DI1–DI3 CI 48269359970 passed 96/96. Added dedicated drag handle and target marker with atomic validated move, before/child/after zones, cancellation and stale guard. Await DI4 CI.
 
 - DI4 first CI 48269819409 failed typecheck (optional hit node ID); corrected guard. Refined viewport clipping, sibling position and floating toolbar behavior. Recheck pending.
+
+### Direct Interaction handoff
+- 9621e57: inline/floating/keyboard; CI 48269359970, 96/96. 80f4e64: drag implementation; first CI 48269819409 failed optional hit node ID type. 6ae4ff6: guard and overlay refinement; CI 48270071739 passed 99/99 (15 files), full build/audit. Update README EN/VI, CHANGELOG, user guide, development and DI acceptance. DI1–DI5 LIVE_PENDING, not DONE. No generated lib committed or release; CI artifact and source rebuild available.

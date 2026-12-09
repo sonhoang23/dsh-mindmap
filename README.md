@@ -74,13 +74,15 @@ dsh-mindmap: {viewport: [1.8, 420, 310], collapsed: []}
 
 See the [accepted design and implementation limitations](./docs/persistent-mindmap-state.md) and [live acceptance checklist](./docs/development.md#persistent-reading-state-acceptance). Build from source before updating an installed DSH plugin.
 
-### Visual Markdown Mindmap Editor (unreleased)
+### Visual Markdown Mindmap Editor — Direct Interaction (unreleased)
 
-Select **Chỉnh sửa node** on desktop or **Sửa node** in the compact reader, then click/tap a node or choose it in the accessible node picker. Use the contextual panel for rename, child/sibling creation, paragraph notes, delete subtree or supported delete-and-promote. Expand **Sắp xếp và sao chép nhánh** for move up/down, promote/demote, duplicate and internal branch copy/cut/paste. Cut is staged; the original moves only when a validated paste succeeds. Undo/Redo shares the raw Markdown draft. Content changes are explicit saves; appearance/fold state autosave pauses in Editing mode. A writable Better Sidebar file uses **Lưu MD**; Native and local Studio use **Xuất MD** (copy, not source write).
+Select **Chỉnh sửa node** (desktop) or **Sửa node** (compact reader). Double-click a node to edit its Markdown label in place; Enter or valid blur applies, Esc cancels. Select a node to reveal its floating toolbar: add child **+**, add sibling, rename, delete, more **⋯**, and drag handle. New labels are provisional until applied, so cancelling creates no empty node. Leaf deletion is immediate and undoable; subtree deletion confirms. The small canvas history/save strip replaces the permanent bottom panel; its picker remains available for accessibility.
 
-Canvas shortcuts: F2 rename, Enter sibling, Insert child, Delete subtree, Alt+arrows move/promote/demote, Ctrl/Cmd+Z/Shift+Z undo/redo, Ctrl/Cmd+D duplicate, Ctrl/Cmd+C/X/V internal clipboard (paste child), Ctrl/Cmd+S save/export, Esc cancel. Tab retains accessible focus traversal. Complex/ambiguous source and synthetic roots are restricted; raw Markdown is always the fallback.
+Drag the dedicated handle onto the top, middle or bottom of another node to place before, as child or after. Only a fully validated drop changes Markdown, in one undo step. Esc cancels; incompatible targets, cycles and stale source revisions are rejected. More menu retains notes, reorder, promote/demote, duplicate, internal cut/copy/paste and supported delete-promote. Cut is staged until a validated paste succeeds.
 
-[Editor user guide](./docs/visual-editor.md) · [Project checkpoint](./docs/projects/visual-mindmap-editor/CHECKPOINT.md). Automated source checks pass; real DSH desktop/mobile acceptance and release are pending. Rebuild from source before installing.
+Canvas shortcuts: F2 rename, Enter sibling (root: child), Tab or Insert child, Shift+Tab promote, arrows navigate spatially, Delete, Alt+arrows move/promote/demote, Ctrl/Cmd+Z/Shift+Z undo/redo, Ctrl/Cmd+D duplicate, Ctrl/Cmd+C/X/V internal clipboard, Ctrl/Cmd+S save/export, Esc cancel/deselect. Tab edits only while the canvas has a selected node; Esc deselects so ordinary focus traversal works. Text fields retain native IME and Tab behavior. Notes use explicit apply.
+
+All commands share the Markdown draft; explicit source save remains guarded by Better Sidebar, while Native and Studio export a copy. State autosave pauses in Editing mode. Complex/ambiguous source and synthetic roots remain restricted. [User guide](./docs/visual-editor.md) · [Direct Interaction plan](./docs/projects/visual-mindmap-editor/DIRECT-INTERACTION.md). Automated checks pass; real DSH interaction acceptance and release are pending. Rebuild from source before installing.
 
 ### Mindmap Studio
 

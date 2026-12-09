@@ -74,13 +74,15 @@ dsh-mindmap: {viewport: [1.8, 420, 310], collapsed: []}
 
 Xem [tài liệu quyết định thiết kế](./docs/persistent-mindmap-state.md) và [kiểm thử nghiệm thu](./docs/development.md#persistent-reading-state-acceptance). Cần build lại source trước khi cập nhật plugin DSH đang chạy.
 
-### Chỉnh sửa node trực tiếp (chưa phát hành)
+### Chỉnh sửa node trực tiếp — Direct Interaction (chưa phát hành)
 
-Bấm **Chỉnh sửa node** trên desktop hoặc **Sửa node** trên panel nhỏ, rồi click/chạm node hoặc chọn bằng danh sách node. Panel thao tác hỗ trợ sửa tên, thêm con/cùng cấp, ghi chú dạng đoạn văn, xóa nhánh và xóa giữ con trong cấu trúc được hỗ trợ. Mở **Sắp xếp và sao chép nhánh** để di chuyển, nâng/hạ cấp, nhân bản, cắt/sao chép/dán nhánh. Cắt chỉ đánh dấu, đến khi dán hợp lệ mới thực sự chuyển nhánh. Undo/Redo dùng chung bản nháp với Markdown Editor. Tự lưu cấu hình tạm dừng trong chế độ sửa; nội dung chỉ ghi khi bấm Lưu. Better Sidebar có quyền ghi dùng **Lưu MD**; Native và Studio dùng **Xuất MD** (bản sao, không ghi file gốc).
+Bấm **Chỉnh sửa node** (desktop) hoặc **Sửa node** (mobile). Double click node để sửa ngay tại vị trí node; Enter hoặc click ra ngoài với nội dung hợp lệ để áp dụng, Esc để hủy. Chọn node để hiện thanh công cụ nổi: **+** thêm con, thêm cùng cấp, sửa, xóa, **⋯** và tay nắm kéo. Node mới chỉ tồn tại tạm đến khi nhập hợp lệ; hủy không tạo node rỗng. Xóa node lá ngay và có thể Undo; xóa cả nhánh vẫn xác nhận. Thanh Undo/Redo/Lưu nhỏ trên canvas thay cho panel lớn; danh sách node vẫn có để chọn bằng bàn phím.
 
-Phím tắt khi focus canvas: F2 sửa, Enter thêm cùng cấp, Insert thêm con, Delete xóa nhánh, Alt+mũi tên di chuyển/nâng/hạ cấp, Ctrl/Cmd+Z/Shift+Z hoàn tác/làm lại, Ctrl/Cmd+D nhân bản, Ctrl/Cmd+C/X/V clipboard nội bộ (dán con), Ctrl/Cmd+S lưu/xuất, Esc hủy. Tab vẫn dùng để di chuyển focus. Cấu trúc Markdown phức tạp hoặc node tổng hợp có thể chỉ đọc; chuyển sang Markdown Editor để sửa trực tiếp.
+Kéo tay nắm đến mép trên, giữa hoặc mép dưới node đích để đặt trước, làm con hoặc đặt sau. Chỉ đích hợp lệ mới được ghi vào bản nháp, trong một bước Undo. Esc hủy kéo. Từ chối cấu trúc không tương thích, vòng lặp và phiên bản bản nháp cũ. Menu ⋯ giữ ghi chú, di chuyển, nâng/hạ cấp, nhân bản, clipboard nội bộ và xóa giữ con. Cắt chỉ đánh dấu cho đến khi dán hợp lệ.
 
-[Hướng dẫn sử dụng](./docs/visual-editor.md) · [Checkpoint dự án](./docs/projects/visual-mindmap-editor/CHECKPOINT.md). Kiểm thử tự động đã qua; chưa nghiệm thu DSH desktop/mobile thực tế và chưa phát hành. Cần build lại từ source trước khi cài.
+Phím tắt khi focus canvas: F2 sửa, Enter thêm cùng cấp (root: thêm con), Tab/Insert thêm con, Shift+Tab nâng cấp, mũi tên điều hướng trực quan, Delete xóa, Alt+mũi tên di chuyển/nâng/hạ cấp, Ctrl/Cmd+Z/Shift+Z hoàn tác/làm lại, Ctrl/Cmd+D nhân bản, Ctrl/Cmd+C/X/V clipboard nội bộ, Ctrl/Cmd+S lưu/xuất, Esc hủy/bỏ chọn. Tab chỉ thao tác node khi canvas có node đang chọn; Esc bỏ chọn để Tab di chuyển focus bình thường. Ô nhập giữ IME và Tab native. Ghi chú xác nhận riêng.
+
+Mọi thao tác dùng chung bản nháp Markdown; Better Sidebar có quyền ghi dùng **Lưu**, Native và Studio dùng **Xuất MD** (bản sao). Tự lưu cấu hình dừng trong Editing mode. Cấu trúc phức tạp không ánh xạ được an toàn cần chỉnh bằng Markdown Editor. [Hướng dẫn](./docs/visual-editor.md) · [Kế hoạch redesign](./docs/projects/visual-mindmap-editor/DIRECT-INTERACTION.md). CI đã qua; chưa nghiệm thu tương tác DSH thực tế và chưa phát hành. Build lại source trước khi cài.
 
 ### Mindmap Studio
 
