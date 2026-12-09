@@ -25,6 +25,7 @@ import { editorShortcut, isTap } from './editor-shortcuts.ts'
 import type { Markmap } from '@markmap/view'
 import { advancedNodeCommand, captureBranch } from './advanced-node-editor.ts'
 import type { AdvancedAction, BranchClipboard } from './advanced-node-editor.ts'
+import { canAutosaveState, hasStatePatch, prepareEditorSave } from './editor-persistence.ts'
 
 interface ZoomTransform {
   k: number; x: number; y: number
@@ -188,18 +189,34 @@ export function MindmapPanel(props: MindmapPanelProps) {
   const [selectedLink, setSelectedLink] = useState<string | undefined>()
   const [branchClipboard,setBranchClipboard] = useState<BranchClipboard|undefined>()
   const highlightRef = useRef<HTMLDivElement | null>(null)
+  const formActive = useRef(false)
   const editorMap = useMemo(() => {
     if (!editing) return
     try { return buildNodeSourceMap(draft, revision) } catch { return undefined }
   }, [editing, draft, revision])
   const restoreFrame = useRef<EditFrame | undefined>(undefined)
+  const focusIfOutside = (mm:MapEngine,id:string) => {
+    const rect=mm.screenRect(id), bounds=mm.element.getBoundingClientRect()
+    if(bounds.width<=0||bounds.height<=0)return
+    if(!rect||rect.x<bounds.left||rect.y<bounds.top||rect.x+rect.width>bounds.right||rect.y+rect.height>bounds.bottom)
+      mm.focusNode(id,{animate:false})
+  }
+  const allowLeaveForm = () => !formActive.current || window.confirm('Bỏ nội dung node đang nhập nhưng chưa xác nhận?')
   const selectEditorNode = (id?: string, focus = false) => {
+    if(id!==history.current.selected&&!allowLeaveForm())return false
+    if(id!==history.current.selected)formActive.current=false
     setSelectedLink(undefined)
     setSelectedId(id)
     history.context({ selected: id, folded: [...(mapRef.current?.mm?.foldedIds ?? history.current.folded)] })
-    if (id && focus && !mapRef.current?.mm?.screenRect(id)) mapRef.current?.mm?.focusNode(id, { animate: false })
+    const mm=mapRef.current?.mm
+    if(id&&focus&&mm)focusIfOutside(mm,id)
+    return true
   }
-  const toggleEditor = () => { history.breakGroup(); setEditing(value => !value); setSelectedLink(undefined); setEditorRequest(undefined) }
+  const toggleEditor = () => {
+    if(!allowLeaveForm())return
+    formActive.current=false
+    history.breakGroup();setEditing(value=>!value);setSelectedLink(undefined);setEditorRequest(undefined)
+  }
   const [autoPersist, setAutoPersist] = useState(Boolean(props.onPersistState))
   const [rememberPosition, setRememberPosition] = useState(true)
   const [rememberBranches, setRememberBranches] = useState(true)
@@ -216,8 +233,8 @@ export function MindmapPanel(props: MindmapPanelProps) {
   const reading = useRef(opening.reading)
   const interacted = useRef(false)
   const restoring = useRef(false)
-  const latest = useRef({ draft, saved, baseline, dirty, autoPersist, rememberPosition, rememberBranches, persist: props.onPersistState })
-  latest.current = { draft, saved, baseline, dirty, autoPersist, rememberPosition, rememberBranches, persist: props.onPersistState }
+  const latest = useRef({ draft, saved, baseline, dirty, editing, autoPersist, rememberPosition, rememberBranches, persist: props.onPersistState })
+  latest.current = { draft, saved, baseline, dirty, editing, autoPersist, rememberPosition, rememberBranches, persist: props.onPersistState }
   const syncHistory = (source: string, patch?: StatePatch) => {
     const before = history.current.source
     if (before === source) return
@@ -230,12 +247,12 @@ export function MindmapPanel(props: MindmapPanelProps) {
     setRevision(history.revision)
     setSelectedId(history.current.selected)
   }
-  const hasPending = () => !!(Object.keys(pending.current.markmap ?? {}).length || Object.keys(pending.current.reading ?? {}).length)
+  const hasPending = () => hasStatePatch(pending.current)
+  const canWriteState = (force=false) => canAutosaveState({...latest.current,writable:Boolean(latest.current.persist&&latest.current.baseline!==undefined),writing:writing.current,blocked:blocked.current,pending:hasPending()},force)
   const flushRef = useRef<(force?: boolean) => Promise<void>>(async () => {})
   const schedule = () => {
     window.clearTimeout(pendingTimer.current)
-    if (!latest.current.autoPersist || !latest.current.persist || latest.current.dirty ||
-        latest.current.baseline === undefined || writing.current || blocked.current || !hasPending()) return
+    if (!canWriteState()) return
     firstPendingAt.current ??= Date.now()
     const delay = Math.max(0, Math.min(1200, 5000 - (Date.now() - firstPendingAt.current)))
     pendingTimer.current = window.setTimeout(() => { void flushRef.current() }, delay)
@@ -258,8 +275,7 @@ export function MindmapPanel(props: MindmapPanelProps) {
   flushRef.current = async (force = false) => {
     window.clearTimeout(pendingTimer.current)
     const current = latest.current
-    if (!current.persist || (!current.autoPersist && !force) || current.dirty || current.baseline === undefined ||
-        writing.current || blocked.current || !hasPending()) return
+    if (!current.persist || current.baseline === undefined || !canWriteState(force)) return
     const patch = pending.current
     pending.current = {}
     firstPendingAt.current = undefined
@@ -308,7 +324,7 @@ export function MindmapPanel(props: MindmapPanelProps) {
       flush()
     }
   }, [])
-  useEffect(() => { if (!dirty && !saving && autoPersist) schedule() }, [dirty, saving, autoPersist])
+  useEffect(() => { schedule() }, [dirty, saving, autoPersist, editing])
   useEffect(() => { props.onDirtyChange?.(dirty) }, [dirty, props.onDirtyChange])
 
   // Successful actions should not leave persistent notices over the map.
@@ -482,6 +498,14 @@ export function MindmapPanel(props: MindmapPanelProps) {
       try { mm.setFoldedIds(frame.folded, { animate: false }) }
       finally { restoring.current = false }
       if (camera.current) restoreCamera(mm, camera.current)
+      // Only bring the selected node into view when outside the viewport.
+      if (editing && frame.selected) {
+        restoring.current=true
+        try { focusIfOutside(mm,frame.selected) } finally { restoring.current=false }
+        const bounds=mm.element.getBoundingClientRect()
+        const state=captureViewport(mm.transform,bounds.width,bounds.height)
+        if(state)camera.current=state
+      }
       restoreFrame.current = undefined
       if (initial) initializedMap.current = element
     } else if (initial) {
@@ -565,16 +589,16 @@ export function MindmapPanel(props: MindmapPanelProps) {
       if (pointers.size > 1) tap = false
     }
     const move = (e:PointerEvent) => { if(start && !isTap(start,{x:e.clientX,y:e.clientY},!tap)) tap = false }
-    const up = (e:PointerEvent) => { move(e); pointers.delete(e.pointerId) }
-    const cancel = (e:PointerEvent) => { pointers.delete(e.pointerId); tap = false }
+    const up = (e:PointerEvent) => { if(pointers.has(e.pointerId)){move(e);pointers.delete(e.pointerId)} }
+    const cancel = (e:PointerEvent) => { if(pointers.delete(e.pointerId))tap=false }
     const hit = (e:MouseEvent) => mm.hitAt(...mm.layoutPoint(e.clientX,e.clientY))
     const select = (e:MouseEvent, context = false) => {
-      if (!context && e.detail !== 0 && !tap) { if(hit(e)?.kind==='link'){e.preventDefault();e.stopPropagation()} return }
+      if (!context && !tap) { e.preventDefault();e.stopPropagation();return }
       const item = hit(e)
       if (item?.kind === 'toggle' || item?.kind === 'action') return
       if (item?.kind === 'node' || item?.kind === 'link') {
         e.preventDefault(); e.stopPropagation()
-        selectEditorNode(item.nodeId)
+        if(!selectEditorNode(item.nodeId))return
         if (item.kind === 'link') setSelectedLink(item.href)
         if (!compact) el.focus({preventScroll:true})
       } else if (!context) selectEditorNode(undefined)
@@ -584,7 +608,7 @@ export function MindmapPanel(props: MindmapPanelProps) {
     const double = (e:MouseEvent) => {
       const item=hit(e)
       if(!tap||item?.kind!=='node')return
-      e.preventDefault();e.stopPropagation(); selectEditorNode(item.nodeId)
+      e.preventDefault();e.stopPropagation(); if(!selectEditorNode(item.nodeId))return
       setEditorRequest(prev=>({action:'rename',sequence:(prev?.sequence??0)+1}))
     }
     const key = (e:KeyboardEvent) => {
@@ -594,9 +618,9 @@ export function MindmapPanel(props: MindmapPanelProps) {
       e.preventDefault();e.stopPropagation()
       setEditorRequest(prev=>({action,sequence:(prev?.sequence??0)+1}))
     }
-    el.addEventListener('pointerdown',down,true);el.addEventListener('pointermove',move,true);el.addEventListener('pointerup',up,true);el.addEventListener('pointercancel',cancel,true)
+    el.addEventListener('pointerdown',down,true);el.addEventListener('pointermove',move,true);window.addEventListener('pointerup',up,true);window.addEventListener('pointercancel',cancel,true)
     el.addEventListener('click',click,true);el.addEventListener('contextmenu',menu,true);el.addEventListener('dblclick',double,true);el.addEventListener('keydown',key,true)
-    return()=>{el.removeEventListener('pointerdown',down,true);el.removeEventListener('pointermove',move,true);el.removeEventListener('pointerup',up,true);el.removeEventListener('pointercancel',cancel,true);el.removeEventListener('click',click,true);el.removeEventListener('contextmenu',menu,true);el.removeEventListener('dblclick',double,true);el.removeEventListener('keydown',key,true)}
+    return()=>{el.removeEventListener('pointerdown',down,true);el.removeEventListener('pointermove',move,true);window.removeEventListener('pointerup',up,true);window.removeEventListener('pointercancel',cancel,true);el.removeEventListener('click',click,true);el.removeEventListener('contextmenu',menu,true);el.removeEventListener('dblclick',double,true);el.removeEventListener('keydown',key,true)}
   },[editing,view,path,mapEpoch,compact])
   useEffect(()=>{
     const el=mapRef.current, mm=el?.mm, overlay=highlightRef.current
@@ -702,7 +726,7 @@ export function MindmapPanel(props: MindmapPanelProps) {
 
   const editContext = () => ({
     selected: selectedId,
-    folded: [...(mapRef.current?.mm?.foldedIds ?? history.current.folded)].sort(),
+    folded: [...(restoreFrame.current?.folded ?? mapRef.current?.mm?.foldedIds ?? history.current.folded)].sort(),
   })
   const captureEditCamera = () => {
     const mm = mapRef.current?.mm
@@ -788,19 +812,28 @@ export function MindmapPanel(props: MindmapPanelProps) {
       setFeedback('Không có phiên bản gốc an toàn để ghi. Hãy tải lại file.')
       return
     }
+    const captured = pending.current
+    const prepared = prepareEditorSave(saved,draft,captured,autoPersist)
+    pending.current = {}
     writing.current = true
     setSaving(true)
     setFeedback('')
     try {
-      const nextMtime = await onSave(draft, baseline)
-      setSaved(draft)
+      const nextMtime = await onSave(prepared.source, baseline)
+      pending.current = mergeStatePatch(prepared.remaining,reconcileStatePatch(saved,draft,pending.current))
+      if(prepared.applied) {
+        syncHistory(prepared.source,prepared.applied)
+        if(renderedDraft.current===draft)renderedDraft.current=prepared.source
+        if(restoreFrame.current?.source===draft)restoreFrame.current={...restoreFrame.current,source:prepared.source}
+        setDraft(prepared.source)
+      }
+      setSaved(prepared.source)
       setBaseline(nextMtime)
-      // A deliberate YAML edit takes precedence over queued view-state changes.
-      pending.current = reconcileStatePatch(saved, draft, pending.current)
+      // Explicit YAML edits win over captured and newly queued state.
       appearanceEdits.current = { ...pending.current.markmap }
       blocked.current = false
-      let effective = draft
-      try { effective = patchMarkdownState(draft, pending.current) }
+      let effective = prepared.source
+      try { effective = patchMarkdownState(prepared.source, pending.current) }
       catch { /* Keep the explicit Markdown save; autosave will report invalid YAML. */ }
       const nextState = readDocumentState(effective)
       const appearance = savedAppearance(nextState.markmap)
@@ -812,12 +845,14 @@ export function MindmapPanel(props: MindmapPanelProps) {
         camera.current = nextState.reading.viewport
         setInitialLevel(nextState.reading.level ?? readInitialLevel())
         setMobilePreferences(previous => ({ ...previous, mode: nextState.reading.mode ?? readMobilePreferences().mode }))
+        restoreFrame.current=undefined
         setMapEpoch(epoch => epoch + 1)
       }
-      latest.current = { ...latest.current, saved: draft, baseline: nextMtime, dirty: false }
+      latest.current = { ...latest.current, draft: prepared.source, saved: prepared.source, baseline: nextMtime, dirty: false }
       setStateStatus(hasPending() ? 'pending' : 'saved')
-      setFeedback('Đã lưu Markdown.')
+      setFeedback(prepared.warning?'Đã lưu Markdown gốc; chưa gộp cấu hình: '+prepared.warning:'Đã lưu Markdown.')
     } catch (error) {
+      pending.current=mergeStatePatch(captured,pending.current)
       setFeedback('Không thể lưu: ' + (error instanceof Error ? error.message : String(error)) + '. Bản nháp vẫn còn; dùng MD ↓ để xuất bản sao trước khi nạp lại.')
     } finally {
       writing.current = false
@@ -883,6 +918,8 @@ export function MindmapPanel(props: MindmapPanelProps) {
     window.requestAnimationFrame(() => focusButtonRef.current?.focus())
   }
   const switchView = (next: 'mindmap' | 'markdown') => {
+    if(!allowLeaveForm())return
+    formActive.current=false
     history.breakGroup()
     setMobileMenuOpen(false)
     if (next === 'markdown' && focusMode) {
@@ -1002,13 +1039,14 @@ export function MindmapPanel(props: MindmapPanelProps) {
     h('p', { role: 'status', className: 'dsh-mindmap-settings-note' },
       !props.onPersistState ? 'Chỉ đọc file gốc — xuất MD để lưu cấu hình.' :
       dirty ? 'Tạm dừng lưu cấu hình khi có bản nháp Markdown.' :
+      editing ? 'Tạm dừng tự lưu cấu hình trong chế độ sửa node.' :
       !autoPersist ? 'Tự động lưu đã tắt.' :
       stateStatus === 'error' ? 'Lỗi lưu cấu hình — kiểm tra phiên bản file.' :
       stateStatus === 'saving' ? 'Đang lưu cấu hình…' :
       stateStatus === 'pending' ? 'Chờ lưu cấu hình…' :
       stateStatus === 'saved' ? 'Đã lưu cấu hình vào MD.' : 'Tự động lưu cấu hình đang bật.'),
     props.onPersistState ? button('Lưu cấu hình ngay', () => { void flushRef.current(true) }, undefined,
-      saving || dirty || !hasPending() || blocked.current) : null,
+      saving || dirty || editing || !hasPending() || blocked.current) : null,
     button('Xóa cấu hình hiển thị đã lưu', () => {
       if (!window.confirm('Xóa các tùy chọn Markmap được quản lý và trạng thái đọc của file này?')) return
       setPreferences(defaultPreferences)
@@ -1032,7 +1070,7 @@ export function MindmapPanel(props: MindmapPanelProps) {
   }, compact ? '⋯' : 'Tùy chỉnh')
 
   const reload = async () => {
-    if (writing.current) return
+    if (writing.current || !allowLeaveForm()) return
     if (dirty && !window.confirm('Bỏ các thay đổi chưa lưu và nạp lại?')) return
     if (!dirty && !blocked.current) await flushRef.current()
     if (hasPending() && !window.confirm('Còn cấu hình chưa ghi vào file. Bỏ cấu hình chưa lưu và nạp lại?')) return
@@ -1054,6 +1092,7 @@ export function MindmapPanel(props: MindmapPanelProps) {
     setNodeWidth(appearance.width)
     setInitialLevel(next.reading.level ?? readInitialLevel())
     setMobilePreferences(previous => ({ ...previous, mode: next.reading.mode ?? readMobilePreferences().mode }))
+    formActive.current=false
     setBranchClipboard(undefined)
     history.reset({ source, folded: next.reading.collapsed ?? [] })
     setRevision(history.revision)
@@ -1065,15 +1104,17 @@ export function MindmapPanel(props: MindmapPanelProps) {
   }
   const exportMarkdown = () => {
     try {
-      const source = patchMarkdownState(draft, pending.current)
-      download(new Blob([source], { type: 'text/markdown;charset=utf-8' }), fileStem(path) + '.md')
-      if (!onSave) setFeedback('Đã yêu cầu tải Markdown kèm cấu hình; file gốc không bị ghi đè.')
+      const prepared=prepareEditorSave(saved,draft,pending.current,true)
+      download(new Blob([prepared.source], { type: 'text/markdown;charset=utf-8' }), fileStem(path) + '.md')
+      if(prepared.warning)setFeedback('Đã tải bản nháp gốc, chưa gộp cấu hình: '+prepared.warning)
+      else if (!onSave) setFeedback('Đã yêu cầu tải Markdown kèm cấu hình; file gốc không bị ghi đè.')
     } catch (error) {
       download(new Blob([draft], { type: 'text/markdown;charset=utf-8' }), fileStem(path) + '.md')
       setFeedback('Đã tải bản nháp Markdown gốc, chưa gộp cấu hình: ' + (error instanceof Error ? error.message : String(error)))
     }
   }
   const localAction = (action?: () => void) => {
+    if(!allowLeaveForm())return
     if (dirty && !window.confirm('Bản nháp đã thay đổi. Tiếp tục và bỏ bản nháp?')) return
     action?.()
   }
@@ -1238,7 +1279,7 @@ export function MindmapPanel(props: MindmapPanelProps) {
     editing && view==='mindmap' ? h(NodeEditorUI, { map:editorMap, selected:selectedId, busy:saving, dirty, writable:Boolean(onSave && baseline!==undefined), canUndo:history.canUndo,canRedo:history.canRedo,request:editorRequest,
       onSelect:(id?:string)=>selectEditorNode(id,true),onCommand:runNodeCommand,onHistory:historyAction,onSave:()=>{void save()},onExport:exportMarkdown,onExit:toggleEditor,
       clipboard:branchClipboard?{mode:branchClipboard.mode,label:branchClipboard.branch.tree.node.rawLabel??'Nhánh',stale:branchClipboard.mode==='cut'&&(branchClipboard.cutRevision!==revision||branchClipboard.cutSource!==draft)}:undefined,
-      onCapture:captureEditorBranch,onAdvanced:runAdvancedCommand,onClearClipboard:()=>setBranchClipboard(undefined),
+      onCapture:captureEditorBranch,onAdvanced:runAdvancedCommand,onClearClipboard:()=>setBranchClipboard(undefined),onFormActive:(active:boolean)=>{formActive.current=active},
       onOpenLink:selectedLink?()=>{const target=resolveMarkdownLink(path,selectedLink);if(target&&onOpenLink){void Promise.resolve().then(()=>onOpenLink(target)).catch(()=>setFeedback('Không thể mở liên kết.'))}else if(/^https?:\/\//i.test(selectedLink)){window.open(selectedLink,'_blank','noopener,noreferrer')}else setFeedback('Không thể mở liên kết này.')}:undefined }) : null,
   )
 }

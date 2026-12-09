@@ -18,6 +18,7 @@ interface Props {
   onCapture(ref:NodeRef,mode:'copy'|'cut'):boolean
   onAdvanced(ref:NodeRef,action:AdvancedAction):boolean
   onClearClipboard():void
+  onFormActive(active:boolean):void
 }
 type InputMode = 'rename' | 'addChild' | 'addSibling' | 'updateNotes'
 const labels: Record<InputMode,string> = { rename:'Sửa tên node', addChild:'Thêm node con', addSibling:'Thêm node cùng cấp', updateNotes:'Ghi chú Markdown' }
@@ -32,6 +33,8 @@ export function NodeEditorUI(p: Props) {
   const act = (action: InputMode | 'deleteSubtree' | 'deletePromote' | EditorShortcut) => {
     if (action === 'escape') { if(input || deleteMode){setInput(undefined);setDeleteMode(undefined)}else p.onSelect(undefined);return }
     if (p.busy) return
+    if(input&&!window.confirm('Bỏ nội dung node đang nhập nhưng chưa xác nhận?'))return
+    if(input)setInput(undefined)
     if(action==='undo'||action==='redo'){setInput(undefined);setDeleteMode(undefined);p.onHistory(action);return}
     if(action==='save'){if(p.writable)p.onSave();else p.onExport();return}
     if (!node || !editable) return
@@ -51,7 +54,8 @@ export function NodeEditorUI(p: Props) {
   }
   useEffect(()=>{setInput(undefined);setDeleteMode(undefined)},[p.selected,p.map?.revision])
   useEffect(()=>{if(p.request)act(p.request.action)},[p.request?.sequence])
-  useEffect(()=>{if(input){textRef.current?.focus();if(input.mode==='rename')textRef.current?.select()}},[input?.mode,input?.ref.id])
+  useEffect(()=>{p.onFormActive(Boolean(input));return()=>p.onFormActive(false)},[Boolean(input)])
+  useEffect(()=>{if(input){textRef.current?.focus();if(input.mode==='rename')textRef.current?.select();textRef.current?.scrollIntoView({block:'nearest'})}},[input?.mode,input?.ref.id])
   const submit=()=>{
     if(!input||p.busy)return
     const command:NodeCommand=input.mode==='updateNotes'?{kind:'updateNotes',notes:input.value}:{kind:input.mode,label:input.value.trim()}
@@ -60,7 +64,7 @@ export function NodeEditorUI(p: Props) {
   const btn=(label:string,onClick:()=>void,disabled=false,title?:string)=>h('button',{type:'button',onClick,disabled,title},label)
   const descendants=node&&p.map?p.map.nodes.filter(n=>n.path.length>node.path.length&&node.path.every((v,i)=>n.path[i]===v)).length:0
   return h('section',{className:'dsh-mm-node-editor','aria-label':'Chỉnh sửa node Mindmap'},
-    h('div',{className:'dsh-mm-editor-head'},h('strong',null,'Chỉnh sửa Mindmap'),h('span',{'aria-live':'polite'},p.dirty?'● Chưa lưu':'Đã lưu / không đổi'),
+    h('div',{className:'dsh-mm-editor-head'},h('strong',null,'Chỉnh sửa Mindmap'),h('span',{'aria-live':'polite'},p.dirty?'● Chưa lưu':p.writable?'Đã lưu / không đổi':'Bản sao chưa chỉnh sửa'),
       btn('Thoát',p.onExit)),
     h('div',{className:'dsh-mm-editor-actions'},
       btn('Hoàn tác',()=>act('undo'),p.busy||!p.canUndo),btn('Làm lại',()=>act('redo'),p.busy||!p.canRedo),

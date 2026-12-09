@@ -29,12 +29,12 @@ Status values: TODO | IN_PROGRESS | BLOCKED | DONE | LIVE_PENDING. No implementa
 | E4.2 | Native and Studio draft/export copy, truthful write availability | E3.5 | LIVE_PENDING |
 | E4.3 | Better Sidebar guarded save and conflict UX; regression of state autosave | E3.5 | LIVE_PENDING |
 | E4.4 | Real desktop/mobile/native/integrated P0 acceptance and P0 candidate review | E4.1–3 | LIVE_PENDING |
-| E5.1 | Move sibling up/down within valid source container | E4.4 | IN_PROGRESS |
-| E5.2 | Promote/demote, safe reindent/heading depth and cycle prevention | E5.1 | IN_PROGRESS |
-| E5.3 | Duplicate subtree with new mapping, preserve notes and syntax | E5.1 | IN_PROGRESS |
-| E5.4 | Internal cut/copy/paste branch; clipboard permission and stale refs | E5.2–3 | IN_PROGRESS |
-| E5.5 | Structural editor controls and test matrix; phase 5 gate | E5.4 | IN_PROGRESS |
-| E6.1 | Performance benchmark, accessibility and all regression tests | E5.5 | TODO |
+| E5.1 | Move sibling up/down within valid source container | E4.4 | DONE |
+| E5.2 | Promote/demote, safe reindent/heading depth and cycle prevention | E5.1 | DONE |
+| E5.3 | Duplicate subtree with new mapping, preserve notes and syntax | E5.1 | DONE |
+| E5.4 | Internal cut/copy/paste branch; clipboard permission and stale refs | E5.2–3 | DONE |
+| E5.5 | Structural editor controls and test matrix; phase 5 gate | E5.4 | LIVE_PENDING |
+| E6.1 | Performance benchmark, accessibility and all regression tests | E5.5 | IN_PROGRESS |
 | E6.2 | Update README EN/VI, CHANGELOG, user/developer docs and handover | E6.1 | TODO |
 | E6.3 | Full CI, real DSH acceptance, rebuild bundle and review release readiness | E6.2 | TODO |
 | E6.4 | Version/release decision (separate authorization; otherwise explicitly pending) | E6.3 | TODO |
@@ -63,3 +63,5 @@ Progress is by verified tasks, not estimates. Add evidence under each session in
 - P0 visual UI CI 48215519056 passed 81 tests; initial syntax failure 48215446270 corrected. Live DSH acceptance not available. Owner requested entire implementation in this session: P1 pure commands authored with independent verification; release gate remains closed.
 
 - E5.1–5.4 initial CI 48215892817: 87/88 passed, promotion roundtrip introduced one extra blank line; fixed separator using existing source gap, and connected P1 UI/internal clipboard. Re-verification pending.
+
+- E5.1–E5.5 CI 48216046416 passed 88/88; engine tasks verified, visual P1 live acceptance pending. E6.1 stabilization: atomic content/state save, form/autosave protection, pointer and focus hardening, large-map benchmark tests authored; final CI pending.

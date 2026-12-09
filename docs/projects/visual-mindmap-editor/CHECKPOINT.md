@@ -7,8 +7,8 @@
 - Latest verified implementation: 11e6a60bbc11d45619b79404e2b4abff9923de34
 - Last completed work: Phase 0 and Phase 1 complete at their automated gates; six pure P0 mutation commands and 21 editor unit tests verified.
 - Implementation task progress: 12/34 (see TASKS for canonical count and states).
-- Current phase: 5, P1 pure structural commands under verification; Phase 3/4 live acceptance pending.
-- Next task: verify corrected P1 engine and controls CI; then run benchmark, document user workflow and final acceptance gaps.
+- Current phase: 6, stabilization under verification. All P0/P1 source features authored; live DSH acceptance still pending.
+- Next task: verify stabilization CI and benchmark logs; update README/CHANGELOG, acceptance, checkpoint and release readiness. No version/release until live gate.
 - Existing state feature: source already on main; CI at baseline run 48200426626 passed. This does not establish CRUD or real-device acceptance.
 - Checks: Phase 0 CI 48212312244 passed 53/53; E1.1–E1.3 CI 48212729388 passed 60/60 and bundle audit; E1.4–E1.5 CI 48213190358 passed 69/69; final Phase 1 CI 48213637024 passed 74/74 (21 editor command tests), typecheck/build/bundle audit. No UI changed.
 - Open risks: public renderer declaration/live pointer integration, history/draft transaction lifecycle, remapping folds after content edits, conflict handling, native write restrictions, mobile IME/gestures. Supported source ranges are validated; Setext/opaque notes/ambiguous structures remain read-only in visual commands.
@@ -73,3 +73,6 @@
 
 ### P1 integration
 - CI 48215892817 found one exact-source heading promotion roundtrip mismatch (extra newline). Preserve existing gap and append only missing separators. Wired structural controls, internal clipboard and canvas shortcuts. CI pending.
+
+### Phase 6 stabilization
+- P1 integrated CI 48216046416 passed 88 tests. Added explicit content/state save preparation with manual YAML precedence; pause auto state writes while Editing mode to protect unconfirmed form input. Harden tap cancellation, selection visibility, form discard guard and add 100/1000-node engine benchmark. CI pending.
