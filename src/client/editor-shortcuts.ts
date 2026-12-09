@@ -1,6 +1,6 @@
-export type EditorShortcut = 'rename' | 'addSibling' | 'addChild' | 'deleteSubtree' | 'undo' | 'redo' | 'save' | 'escape' | 'promote' | 'demote' | 'moveUp' | 'moveDown' | 'duplicate' | 'copy' | 'cut' | 'paste'
+export type EditorShortcut = 'rename' | 'addSibling' | 'addChild' | 'deleteSubtree' | 'undo' | 'redo' | 'save' | 'escape' | 'promote' | 'demote' | 'moveUp' | 'moveDown' | 'duplicate' | 'copy' | 'cut' | 'paste' | 'navigateLeft' | 'navigateRight' | 'navigateUp' | 'navigateDown'
 export interface KeyInput { key: string; ctrlKey?: boolean; metaKey?: boolean; altKey?: boolean; shiftKey?: boolean; isComposing?: boolean; defaultPrevented?: boolean }
-export function editorShortcut(e: KeyInput): EditorShortcut | undefined {
+export function editorShortcut(e: KeyInput, selected = false): EditorShortcut | undefined {
   if (e.isComposing || e.defaultPrevented || e.key === 'Process') return
   const mod = e.ctrlKey || e.metaKey
   const key = e.key.toLowerCase()
@@ -26,8 +26,14 @@ export function editorShortcut(e: KeyInput): EditorShortcut | undefined {
   if (key === 'f2') return 'rename'
   if (!e.shiftKey && key === 'enter') return 'addSibling'
   if (!e.shiftKey && key === 'delete') return 'deleteSubtree'
-  // Keep Tab/Shift+Tab for accessible focus traversal. Insert adds a child.
+  // Tab edits only on a selected canvas node. Escape deselects; ordinary
+  // Tab traversal is then available again. Inputs keep native Tab and IME.
+  if (selected && key === 'tab') return e.shiftKey ? 'promote' : 'addChild'
   if (!e.shiftKey && key === 'insert') return 'addChild'
+  if (!e.shiftKey && key === 'arrowleft') return 'navigateLeft'
+  if (!e.shiftKey && key === 'arrowright') return 'navigateRight'
+  if (!e.shiftKey && key === 'arrowup') return 'navigateUp'
+  if (!e.shiftKey && key === 'arrowdown') return 'navigateDown'
 }
 export function isTap(start: {x:number;y:number}, end:{x:number;y:number}, multiple: boolean, threshold = 8) {
   return !multiple && Math.hypot(end.x-start.x,end.y-start.y) <= threshold

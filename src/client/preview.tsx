@@ -22,6 +22,8 @@ import type { NodeCommand } from './node-editor.ts'
 import { NodeEditorUI } from './node-editor-ui.tsx'
 import type { EditorRequest } from './node-editor-ui.tsx'
 import { editorShortcut, isTap } from './editor-shortcuts.ts'
+import { directionalNode } from './editor-geometry.ts'
+import type { Direction, EditorGeometry } from './editor-geometry.ts'
 import type { Markmap } from '@markmap/view'
 import { advancedNodeCommand, captureBranch } from './advanced-node-editor.ts'
 import type { AdvancedAction, BranchClipboard } from './advanced-node-editor.ts'
@@ -114,12 +116,25 @@ const CSS = [
   '.dsh-mindmap-compact .dsh-mindmap-feedback {top:60px;}',
   '.dsh-mindmap-compact .dsh-mindmap-warnings {max-height:56px;}',
   '.dsh-mm-node-highlight {position:absolute;pointer-events:none;z-index:4;box-sizing:border-box;border:2px solid #2683eb;border-radius:5px;box-shadow:0 0 0 2px #2683eb44;}',
-  '.dsh-mm-node-editor {flex:none;display:grid;gap:6px;padding:8px;max-height:min(44dvh,330px);overflow:auto;border-top:1px solid var(--dsw-alias-border-subtle,#8887);background:var(--dsw-alias-bg-layer-1,var(--dsw-alias-bg-base,#fff));font-size:12px;box-sizing:border-box;}',
-  '.dsh-mm-editor-head,.dsh-mm-editor-actions {display:flex;gap:5px;flex-wrap:wrap;align-items:center;}',
-  '.dsh-mm-editor-head strong {flex:1;} .dsh-mm-selected-name {overflow-wrap:anywhere;}',
-  '.dsh-mm-node-editor small {display:block;font-size:11px;overflow-wrap:anywhere;}',
-  '.dsh-mm-node-editor label {display:grid;gap:4px;} .dsh-mm-node-editor select,.dsh-mm-node-editor textarea {width:100%;box-sizing:border-box;color:inherit;background:var(--dsw-alias-bg-base,transparent);border:1px solid #8887;border-radius:5px;padding:6px;font:inherit;}',
-  '.dsh-mindmap-compact .dsh-mm-node-editor {max-height:min(48dvh,360px);padding-bottom:max(8px,env(safe-area-inset-bottom,0px));} .dsh-mindmap-compact .dsh-mm-node-editor button {min-height:44px;} .dsh-mindmap-compact .dsh-mm-node-editor select,.dsh-mindmap-compact .dsh-mm-node-editor textarea {font-size:16px;}',
+  '.dsh-mm-direct-layer {position:absolute;inset:0;z-index:8;pointer-events:none;font-size:12px;}',
+  '.dsh-mm-direct-layer button,.dsh-mm-direct-layer select,.dsh-mm-direct-layer textarea {pointer-events:auto;}',
+  '.dsh-mm-global-editor,.dsh-mm-direct-toolbar,.dsh-mm-direct-menu,.dsh-mm-inline {pointer-events:auto;position:absolute;box-sizing:border-box;background:var(--dsw-alias-bg-layer-1,var(--dsw-alias-bg-base,#fff));border:1px solid var(--dsw-alias-border-subtle,#8888);border-radius:8px;box-shadow:0 3px 14px #0003;color:inherit;}',
+  '.dsh-mm-global-editor {top:6px;left:8px;display:flex;align-items:center;gap:3px;padding:3px;max-width:calc(100% - 16px);}',
+  '.dsh-mm-global-editor small {padding:0 5px;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;}',
+  '.dsh-mm-direct-toolbar {display:flex;align-items:center;justify-content:space-evenly;gap:2px;padding:2px;overflow:hidden;}',
+  '.dsh-mm-direct-toolbar button {flex:1 1 0;min-width:0;font-size:16px;padding:2px;border:0;}',
+  '.dsh-mm-direct-toolbar .dsh-mm-add {background:#2678d9;color:#fff;font-size:22px;font-weight:600;}',
+  '.dsh-mm-direct-menu {z-index:3;display:grid;grid-template-columns:1fr 1fr;gap:4px;padding:7px;overflow:auto;}',
+  '.dsh-mm-direct-menu strong,.dsh-mm-direct-menu small,.dsh-mm-direct-menu label {grid-column:1/-1;overflow-wrap:anywhere;}',
+  '.dsh-mm-direct-menu button {text-align:left;} .dsh-mm-picker {top:48px;left:8px;max-width:calc(100% - 16px);max-height:60%;}',
+  '.dsh-mm-direct-menu select {width:100%;min-height:36px;color:inherit;background:var(--dsw-alias-bg-base,#fff);border:1px solid #8887;border-radius:5px;}',
+  '.dsh-mm-inline {z-index:4;display:flex;flex-wrap:wrap;align-items:stretch;gap:2px;padding:2px;border:2px solid #2683eb;overflow:visible;max-height:none!important;}',
+  '.dsh-mm-inline textarea {flex:1 1 50px;min-width:0;min-height:28px;resize:vertical;border:0;outline:0;background:transparent;color:inherit;padding:4px;font:14px/1.4 inherit;font-family:inherit;font-size:14px;box-sizing:border-box;}',
+  '.dsh-mm-inline button {flex:none;min-width:26px;padding:2px;border:0;} .dsh-mm-inline button[type=submit] {color:#2678d9;}',
+  '.dsh-mm-inline small {flex:1 0 100%;color:var(--dsw-alias-state-error-primary,#c33);background:var(--dsw-alias-bg-layer-1,#fff);padding:3px;}',
+  '.dsh-mm-new {border-style:dashed;} .dsh-mm-notes textarea {flex-basis:100%;min-height:90px;}',
+  '.dsh-mindmap-compact .dsh-mm-global-editor {top:58px;} .dsh-mindmap-compact .dsh-mm-picker {top:108px;}',
+  '.dsh-mindmap-compact .dsh-mm-direct-layer button {min-height:44px;} .dsh-mindmap-compact .dsh-mm-inline textarea,.dsh-mindmap-compact .dsh-mm-direct-menu select {font-size:16px;}',
 ].join('')
 
 function fileStem(path: string): string {
@@ -190,10 +205,14 @@ export function MindmapPanel(props: MindmapPanelProps) {
   const [branchClipboard,setBranchClipboard] = useState<BranchClipboard|undefined>()
   const highlightRef = useRef<HTMLDivElement | null>(null)
   const formActive = useRef(false)
+  const finishForm = useRef<(()=>boolean)|undefined>()
+  const [geometry,setGeometry] = useState<EditorGeometry>({viewport:{x:0,y:0,width:0,height:0}})
+  const editorMapRef = useRef<ReturnType<typeof buildNodeSourceMap>|undefined>()
   const editorMap = useMemo(() => {
     if (!editing) return
     try { return buildNodeSourceMap(draft, revision) } catch { return undefined }
   }, [editing, draft, revision])
+  editorMapRef.current=editorMap
   const restoreFrame = useRef<EditFrame | undefined>(undefined)
   const focusIfOutside = (mm:MapEngine,id:string) => {
     const rect=mm.screenRect(id), bounds=mm.element.getBoundingClientRect()
@@ -201,9 +220,13 @@ export function MindmapPanel(props: MindmapPanelProps) {
     if(!rect||rect.x<bounds.left||rect.y<bounds.top||rect.x+rect.width>bounds.right||rect.y+rect.height>bounds.bottom)
       mm.focusNode(id,{animate:false})
   }
-  const allowLeaveForm = () => !formActive.current || window.confirm('Bỏ nội dung node đang nhập nhưng chưa xác nhận?')
+  const allowLeaveForm = () => !formActive.current || (finishForm.current?.() ?? false)
   const selectEditorNode = (id?: string, focus = false) => {
+    const before=history.revision
     if(id!==history.current.selected&&!allowLeaveForm())return false
+    // A click outside may commit an inline edit. Its old hit ID cannot be
+    // used against a newly parsed tree; keep the command's selected node.
+    if(history.revision!==before)return false
     if(id!==history.current.selected)formActive.current=false
     setSelectedLink(undefined)
     setSelectedId(id)
@@ -560,7 +583,7 @@ export function MindmapPanel(props: MindmapPanelProps) {
         node instanceof Element && node.localName === 'a')
       const href = anchor?.getAttribute('href') ?? anchor?.getAttribute('xlink:href')
       if (!href) return
-      if (editing) { event.preventDefault(); event.stopPropagation(); return }
+      if (editing) { event.preventDefault(); return }
       const target = resolveMarkdownLink(path, href)
       if (!target) return
       event.preventDefault()
@@ -604,7 +627,7 @@ export function MindmapPanel(props: MindmapPanelProps) {
       } else if (!context) selectEditorNode(undefined)
     }
     const click = (e:MouseEvent) => select(e)
-    const menu = (e:MouseEvent) => { e.preventDefault(); select(e,true) }
+    const menu = (e:MouseEvent) => { e.preventDefault(); select(e,true); if(history.current.selected)setEditorRequest(prev=>({action:'more',sequence:(prev?.sequence??0)+1})) }
     const double = (e:MouseEvent) => {
       const item=hit(e)
       if(!tap||item?.kind!=='node')return
@@ -613,9 +636,20 @@ export function MindmapPanel(props: MindmapPanelProps) {
     }
     const key = (e:KeyboardEvent) => {
       if(e.target!==el && e.composedPath().some(n=>n instanceof HTMLElement && /^(INPUT|TEXTAREA|SELECT|BUTTON)$/.test(n.tagName)))return
-      const action=editorShortcut(e)
+      const action=editorShortcut(e,Boolean(history.current.selected))
       if(!action)return
       e.preventDefault();e.stopPropagation()
+      if(action.startsWith('navigate')){
+        const map=editorMapRef.current, id=history.current.selected
+        if(!map)return
+        if(!id){selectEditorNode(map.rootId,true);return}
+        const rect=mm.screenRect(id)
+        if(!rect){selectEditorNode(id,true);return}
+        const candidates=map.nodes.flatMap(n=>{const box=n.ref.id!==id?mm.screenRect(n.ref.id):undefined;return box?[{id:n.ref.id,rect:box}]:[]})
+        const next=directionalNode(rect,candidates,action.slice(8).toLowerCase() as Direction)
+        if(next)selectEditorNode(next,true)
+        return
+      }
       setEditorRequest(prev=>({action,sequence:(prev?.sequence??0)+1}))
     }
     el.addEventListener('pointerdown',down,true);el.addEventListener('pointermove',move,true);window.addEventListener('pointerup',up,true);window.addEventListener('pointercancel',cancel,true)
@@ -623,20 +657,27 @@ export function MindmapPanel(props: MindmapPanelProps) {
     return()=>{el.removeEventListener('pointerdown',down,true);el.removeEventListener('pointermove',move,true);window.removeEventListener('pointerup',up,true);window.removeEventListener('pointercancel',cancel,true);el.removeEventListener('click',click,true);el.removeEventListener('contextmenu',menu,true);el.removeEventListener('dblclick',double,true);el.removeEventListener('keydown',key,true)}
   },[editing,view,path,mapEpoch,compact])
   useEffect(()=>{
-    const el=mapRef.current, mm=el?.mm, overlay=highlightRef.current
-    if(!editing||view!=='mindmap'||!el||!mm||!overlay||!selectedId)return
+    const el=mapRef.current, mm=el?.mm
+    if(!editing||view!=='mindmap'||!el||!mm)return
     let raf=0
     const draw=()=>{
-      const rect=mm.screenRect(selectedId), base=el.getBoundingClientRect()
-      overlay.hidden=!rect
-      if(rect)Object.assign(overlay.style,{left:(rect.x-base.x)+'px',top:(rect.y-base.y)+'px',width:rect.width+'px',height:rect.height+'px'})
+      const rect=selectedId?mm.screenRect(selectedId):undefined, base=el.getBoundingClientRect()
+      const vv=window.visualViewport
+      const left=Math.max(0,(vv?.offsetLeft??0)-base.left),top=Math.max(compact?104:46,(vv?.offsetTop??0)-base.top)
+      const right=Math.min(base.width,(vv?(vv.offsetLeft+vv.width):window.innerWidth)-base.left)
+      const bottom=Math.min(base.height,(vv?(vv.offsetTop+vv.height):window.innerHeight)-base.top)
+      const anchor=rect?{x:rect.x-base.x,y:rect.y-base.y,width:rect.width,height:rect.height}:undefined
+      const next={anchor,viewport:{x:left,y:top,width:Math.max(0,right-left),height:Math.max(0,bottom-top)}}
+      const overlay=highlightRef.current
+      if(overlay){overlay.hidden=!anchor;if(anchor)Object.assign(overlay.style,{left:anchor.x+'px',top:anchor.y+'px',width:anchor.width+'px',height:anchor.height+'px'})}
+      setGeometry(prev=>JSON.stringify(prev)===JSON.stringify(next)?prev:next)
     }
     const schedule=()=>{cancelAnimationFrame(raf);raf=requestAnimationFrame(draw)}
     const offZoom=mm.on('zoom',schedule),offFold=mm.on('fold',schedule)
     el.addEventListener('render',schedule);const resize=typeof ResizeObserver!=='undefined'?new ResizeObserver(schedule):undefined
-    resize?.observe(el);schedule()
-    return()=>{offZoom();offFold();el.removeEventListener('render',schedule);resize?.disconnect();cancelAnimationFrame(raf)}
-  },[editing,view,selectedId,revision,path,mapEpoch])
+    resize?.observe(el);window.visualViewport?.addEventListener('resize',schedule);window.visualViewport?.addEventListener('scroll',schedule);schedule()
+    return()=>{offZoom();offFold();el.removeEventListener('render',schedule);resize?.disconnect();window.visualViewport?.removeEventListener('resize',schedule);window.visualViewport?.removeEventListener('scroll',schedule);cancelAnimationFrame(raf)}
+  },[editing,view,selectedId,revision,path,mapEpoch,compact])
 
   // Markmap renders asynchronously. Read available fold levels from the actual
   // rendered tree, just like its native toolbar, rather than guessing from MD.
@@ -807,6 +848,8 @@ export function MindmapPanel(props: MindmapPanelProps) {
   }
 
   const save = async () => {
+    if(formActive.current&&!allowLeaveForm())return
+    const {draft,saved,baseline,dirty,autoPersist}=latest.current
     if (!onSave || !dirty || saving || writing.current) return
     if (baseline === undefined) {
       setFeedback('Không có phiên bản gốc an toàn để ghi. Hãy tải lại file.')
@@ -1071,8 +1114,8 @@ export function MindmapPanel(props: MindmapPanelProps) {
 
   const reload = async () => {
     if (writing.current || !allowLeaveForm()) return
-    if (dirty && !window.confirm('Bỏ các thay đổi chưa lưu và nạp lại?')) return
-    if (!dirty && !blocked.current) await flushRef.current()
+    if (latest.current.dirty && !window.confirm('Bỏ các thay đổi chưa lưu và nạp lại?')) return
+    if (!latest.current.dirty && !blocked.current) await flushRef.current()
     if (hasPending() && !window.confirm('Còn cấu hình chưa ghi vào file. Bỏ cấu hình chưa lưu và nạp lại?')) return
     window.clearTimeout(pendingTimer.current)
     pending.current = {}
@@ -1103,6 +1146,8 @@ export function MindmapPanel(props: MindmapPanelProps) {
     onReload?.()
   }
   const exportMarkdown = () => {
+    if(formActive.current&&!allowLeaveForm())return
+    const {draft,saved}=latest.current
     try {
       const prepared=prepareEditorSave(saved,draft,pending.current,true)
       download(new Blob([prepared.source], { type: 'text/markdown;charset=utf-8' }), fileStem(path) + '.md')
@@ -1115,7 +1160,7 @@ export function MindmapPanel(props: MindmapPanelProps) {
   }
   const localAction = (action?: () => void) => {
     if(!allowLeaveForm())return
-    if (dirty && !window.confirm('Bản nháp đã thay đổi. Tiếp tục và bỏ bản nháp?')) return
+    if (latest.current.dirty && !window.confirm('Bản nháp đã thay đổi. Tiếp tục và bỏ bản nháp?')) return
     action?.()
   }
   const mapAction = (action: 'fit' | 'zoomIn' | 'zoomOut' | 'expandAll') => {
@@ -1275,12 +1320,12 @@ export function MindmapPanel(props: MindmapPanelProps) {
             mapControl('⤢', 'Vừa màn hình', 'fit'),
           )
         : null,
-    ),
-    editing && view==='mindmap' ? h(NodeEditorUI, { map:editorMap, selected:selectedId, busy:saving, dirty, writable:Boolean(onSave && baseline!==undefined), canUndo:history.canUndo,canRedo:history.canRedo,request:editorRequest,
+      editing && view==='mindmap' ? h(NodeEditorUI, { map:editorMap, selected:selectedId, busy:saving, dirty, compact, geometry, writable:Boolean(onSave && baseline!==undefined), canUndo:history.canUndo,canRedo:history.canRedo,request:editorRequest,
       onSelect:(id?:string)=>selectEditorNode(id,true),onCommand:runNodeCommand,onHistory:historyAction,onSave:()=>{void save()},onExport:exportMarkdown,onExit:toggleEditor,
       clipboard:branchClipboard?{mode:branchClipboard.mode,label:branchClipboard.branch.tree.node.rawLabel??'Nhánh',stale:branchClipboard.mode==='cut'&&(branchClipboard.cutRevision!==revision||branchClipboard.cutSource!==draft)}:undefined,
-      onCapture:captureEditorBranch,onAdvanced:runAdvancedCommand,onClearClipboard:()=>setBranchClipboard(undefined),onFormActive:(active:boolean)=>{formActive.current=active},
+      onCapture:captureEditorBranch,onAdvanced:runAdvancedCommand,onClearClipboard:()=>setBranchClipboard(undefined),onFormActive:(active:boolean,finish?:()=>boolean)=>{formActive.current=active;finishForm.current=finish},onFocusCanvas:()=>mapRef.current?.focus({preventScroll:true}),
       onOpenLink:selectedLink?()=>{const target=resolveMarkdownLink(path,selectedLink);if(target&&onOpenLink){void Promise.resolve().then(()=>onOpenLink(target)).catch(()=>setFeedback('Không thể mở liên kết.'))}else if(/^https?:\/\//i.test(selectedLink)){window.open(selectedLink,'_blank','noopener,noreferrer')}else setFeedback('Không thể mở liên kết này.')}:undefined }) : null,
+    ),
   )
 }
 

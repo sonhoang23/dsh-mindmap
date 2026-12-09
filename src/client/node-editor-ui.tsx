@@ -1,108 +1,182 @@
-import { createElement as h, useEffect, useRef, useState } from 'react'
+import { createElement as h, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { editableNodeNotes } from './node-editor.ts'
 import type { NodeCommand } from './node-editor.ts'
 import type { NodeRef, NodeSourceMap } from './node-source-map.ts'
 import type { EditorShortcut } from './editor-shortcuts.ts'
 import type { AdvancedAction } from './advanced-node-editor.ts'
+import { intersects, placeOverlay } from './editor-geometry.ts'
+import type { EditorGeometry, Rect } from './editor-geometry.ts'
 
-export type EditorRequest = { action: EditorShortcut | 'updateNotes' | 'deletePromote'; sequence: number }
+export type EditorRequest = { action: EditorShortcut | 'updateNotes' | 'deletePromote' | 'more'; sequence:number }
 interface Props {
-  map?: NodeSourceMap; selected?: string; busy: boolean; dirty: boolean; writable: boolean
-  canUndo: boolean; canRedo: boolean; request?: EditorRequest
-  onSelect(id?: string): void
-  onCommand(ref: NodeRef, command: NodeCommand): boolean
-  onHistory(action:'undo'|'redo'): void
-  onSave(): void; onExport(): void; onExit(): void
-  onOpenLink?: () => void
-  clipboard?: {mode:'copy'|'cut';label:string;stale:boolean}
+  map?:NodeSourceMap; selected?:string; busy:boolean; dirty:boolean; writable:boolean; compact:boolean
+  geometry:EditorGeometry; canUndo:boolean; canRedo:boolean; request?:EditorRequest
+  onSelect(id?:string):void
+  onCommand(ref:NodeRef,command:NodeCommand):boolean
+  onHistory(action:'undo'|'redo'):void
+  onSave():void; onExport():void; onExit():void; onFocusCanvas():void
+  onOpenLink?:()=>void
+  clipboard?:{mode:'copy'|'cut';label:string;stale:boolean}
   onCapture(ref:NodeRef,mode:'copy'|'cut'):boolean
   onAdvanced(ref:NodeRef,action:AdvancedAction):boolean
   onClearClipboard():void
-  onFormActive(active:boolean):void
+  onFormActive(active:boolean,finish?:()=>boolean):void
 }
-type InputMode = 'rename' | 'addChild' | 'addSibling' | 'updateNotes'
-const labels: Record<InputMode,string> = { rename:'Sửa tên node', addChild:'Thêm node con', addSibling:'Thêm node cùng cấp', updateNotes:'Ghi chú Markdown' }
-export function NodeEditorUI(p: Props) {
-  const node = p.selected ? p.map?.byId.get(p.selected) : undefined
-  const [input, setInput] = useState<{mode:InputMode;ref:NodeRef;value:string} | undefined>(undefined)
-  const [deleteMode,setDeleteMode] = useState<'deleteSubtree'|'deletePromote'|undefined>(undefined)
-  const textRef = useRef<HTMLTextAreaElement|null>(null)
-  const notes = node && p.map ? editableNodeNotes(p.map,node.ref) : undefined
-  const editable = Boolean(node?.label) && !p.busy
-  const root = node?.parentId === undefined
-  const act = (action: InputMode | 'deleteSubtree' | 'deletePromote' | EditorShortcut) => {
-    if (action === 'escape') { if(input || deleteMode){setInput(undefined);setDeleteMode(undefined)}else p.onSelect(undefined);return }
-    if (p.busy) return
-    if(input&&!window.confirm('Bỏ nội dung node đang nhập nhưng chưa xác nhận?'))return
-    if(input)setInput(undefined)
-    if(action==='undo'||action==='redo'){setInput(undefined);setDeleteMode(undefined);p.onHistory(action);return}
+type InputMode='rename'|'addChild'|'addSibling'|'updateNotes'
+type InputState={mode:InputMode;ref:NodeRef;value:string;original:string}
+const labels:Record<InputMode,string>={rename:'Sửa tên node',addChild:'Node con mới',addSibling:'Node cùng cấp mới',updateNotes:'Ghi chú Markdown'}
+const boxStyle=(r:Rect)=>({left:r.x,top:r.y,width:r.width,maxHeight:r.height})
+export function NodeEditorUI(p:Props) {
+  const node=p.selected?p.map?.byId.get(p.selected):undefined
+  const [input,setInput]=useState<InputState|undefined>()
+  const inputRef=useRef<InputState|undefined>()
+  const [more,setMore]=useState(false)
+  const [picker,setPicker]=useState(false)
+  const [error,setError]=useState('')
+  const textRef=useRef<HTMLTextAreaElement|null>(null)
+  const formRef=useRef<HTMLFormElement|null>(null)
+  const menuRef=useRef<HTMLDivElement|null>(null)
+  const composing=useRef(false)
+  const notes=more||input?.mode==='updateNotes' ? node&&p.map?editableNodeNotes(p.map,node.ref):undefined : undefined
+  const editable=Boolean(node?.label)&&!p.busy
+  const root=node?.parentId===undefined
+  const updateInput=(next?:InputState)=>{
+    inputRef.current=next;setInput(next);setError('')
+    if(!next){composing.current=false;p.onFormActive(false)}
+  }
+  const close=(focus=false)=>{updateInput();if(focus)p.onFocusCanvas()}
+  const submit=(focus=false,allowEmptyNew=false)=>{
+    const current=inputRef.current
+    if(!current)return true
+    if(p.busy||composing.current)return false
+    const value=current.mode==='updateNotes'?current.value:current.value.trim()
+    if(current.mode!=='updateNotes'&&!value){
+      if(allowEmptyNew&&current.mode!=='rename'){close(focus);return true}
+      setError('Nhập nội dung hoặc Esc để hủy.');return false
+    }
+    const command:NodeCommand=current.mode==='updateNotes'?{kind:'updateNotes',notes:value}:{kind:current.mode,label:value}
+    if(!p.onCommand(current.ref,command)){setError('Không thể áp dụng. Kiểm tra nội dung hoặc dùng Markdown.');return false}
+    close(focus);return true
+  }
+  const finish=()=>{
+    if(composing.current)return false
+    const current=inputRef.current
+    if(!current)return true
+    if(current.mode==='updateNotes'&&current.value!==current.original){
+      if(!window.confirm('Bỏ ghi chú chưa áp dụng?'))return false
+      close();return true
+    }
+    return submit(false,true)
+  }
+  useLayoutEffect(()=>{p.onFormActive(Boolean(input),input?finish:undefined);return()=>p.onFormActive(false)},[input,p.busy,p.map?.revision])
+  useLayoutEffect(()=>{
+    if(input){textRef.current?.focus({preventScroll:true});if(input.mode==='rename')textRef.current?.select()}
+  },[input?.mode,input?.ref.id])
+  useEffect(()=>{
+    const current=inputRef.current
+    if(current&&(current.ref.id!==p.selected||current.ref.revision!==p.map?.revision))close()
+    setMore(false)
+  },[p.selected,p.map?.revision])
+  const act=(action:EditorRequest['action'])=>{
+    if(action==='escape'){if(inputRef.current){close(true);return}if(more){setMore(false);p.onFocusCanvas();return}p.onSelect(undefined);return}
+    if(p.busy)return
+    if(inputRef.current&&!finish())return
+    if(action==='more'){setMore(v=>!v);return}
+    setMore(false)
+    if(action==='undo'||action==='redo'){p.onHistory(action);p.onFocusCanvas();return}
     if(action==='save'){if(p.writable)p.onSave();else p.onExport();return}
-    if (!node || !editable) return
-    if(action==='copy'||action==='cut'){if(!root)p.onCapture(node.ref,action);return}
-    if(action==='paste'){if(p.clipboard&&!p.clipboard.stale)p.onAdvanced(node.ref,'pasteChild');return}
+    if(!node||!editable)return
+    if(action==='copy'||action==='cut'){if(!root)p.onCapture(node.ref,action);p.onFocusCanvas();return}
+    if(action==='paste'){if(p.clipboard&&!p.clipboard.stale)p.onAdvanced(node.ref,'pasteChild');p.onFocusCanvas();return}
     if(action==='moveUp'||action==='moveDown'||action==='promote'||action==='demote'||action==='duplicate'){
-      if(!root)p.onAdvanced(node.ref,action);return
+      if(!root)p.onAdvanced(node.ref,action);p.onFocusCanvas();return
     }
     if(action==='deleteSubtree'||action==='deletePromote'){
-      if(!root){setInput(undefined);setDeleteMode(action)};return
+      if(root)return
+      const count=p.map?.nodes.filter(n=>n.path.length>node.path.length&&node.path.every((v,i)=>n.path[i]===v)).length??0
+      if((count>0||action==='deletePromote')&&!window.confirm(action==='deleteSubtree'?'Xóa cả nhánh gồm '+(count+1)+' node?':'Xóa node cha, giữ lại node con?'))return
+      p.onCommand(node.ref,{kind:action});p.onFocusCanvas();return
     }
     if(action==='rename'||action==='addChild'||action==='addSibling'||action==='updateNotes'){
-      if(action==='addSibling'&&root || action==='updateNotes'&&!notes) return
-      setDeleteMode(undefined)
-      setInput({ mode:action, ref:node.ref, value:action==='rename'?node.rawLabel!:action==='updateNotes'?notes!.text:'' })
+      if(action==='addSibling'&&root)action='addChild'
+      const mappedNotes=action==='updateNotes'&&p.map?editableNodeNotes(p.map,node.ref):undefined
+      if(action==='updateNotes'&&!mappedNotes)return
+      const value=action==='rename'?node.rawLabel!:action==='updateNotes'?mappedNotes!.text:''
+      updateInput({mode:action,ref:node.ref,value,original:value})
+      p.onFormActive(true,finish)
     }
   }
-  useEffect(()=>{setInput(undefined);setDeleteMode(undefined)},[p.selected,p.map?.revision])
   useEffect(()=>{if(p.request)act(p.request.action)},[p.request?.sequence])
-  useEffect(()=>{p.onFormActive(Boolean(input));return()=>p.onFormActive(false)},[Boolean(input)])
-  useEffect(()=>{if(input){textRef.current?.focus();if(input.mode==='rename')textRef.current?.select();textRef.current?.scrollIntoView({block:'nearest'})}},[input?.mode,input?.ref.id])
-  const submit=()=>{
-    if(!input||p.busy)return
-    const command:NodeCommand=input.mode==='updateNotes'?{kind:'updateNotes',notes:input.value}:{kind:input.mode,label:input.value.trim()}
-    if(p.onCommand(input.ref,command))setInput(undefined)
-  }
-  const btn=(label:string,onClick:()=>void,disabled=false,title?:string)=>h('button',{type:'button',onClick,disabled,title},label)
-  const descendants=node&&p.map?p.map.nodes.filter(n=>n.path.length>node.path.length&&node.path.every((v,i)=>n.path[i]===v)).length:0
-  return h('section',{className:'dsh-mm-node-editor','aria-label':'Chỉnh sửa node Mindmap'},
-    h('div',{className:'dsh-mm-editor-head'},h('strong',null,'Chỉnh sửa Mindmap'),h('span',{'aria-live':'polite'},p.dirty?'● Chưa lưu':p.writable?'Đã lưu / không đổi':'Bản sao chưa chỉnh sửa'),
-      btn('Thoát',p.onExit)),
-    h('div',{className:'dsh-mm-editor-actions'},
-      btn('Hoàn tác',()=>act('undo'),p.busy||!p.canUndo),btn('Làm lại',()=>act('redo'),p.busy||!p.canRedo),
-      btn(p.writable?'Lưu MD':'Xuất MD',()=>act('save'),p.busy||p.writable&&!p.dirty),
-      p.writable?btn('Xuất bản sao',p.onExport,p.busy):null),
-    !p.writable?h('small',null,'File gốc chỉ đọc; chỉnh sửa bản nháp rồi xuất Markdown.'):null,
-    h('label',{className:'dsh-mm-node-picker'},'Node',
-      h('select',{'aria-label':'Chọn node','value':node?.ref.id??'',onChange:(e:{target:{value:string}})=>p.onSelect(e.target.value||undefined),disabled:p.busy||!p.map},
-        h('option',{value:''},'Chạm node trên sơ đồ hoặc chọn tại đây'),
+  useEffect(()=>{
+    if(!more&&!picker)return
+    const outside=(e:PointerEvent)=>{if(menuRef.current&&!menuRef.current.contains(e.target as Node)){setMore(false);setPicker(false)}}
+    const esc=(e:KeyboardEvent)=>{if(e.key==='Escape'){setMore(false);setPicker(false);p.onFocusCanvas()}}
+    document.addEventListener('pointerdown',outside);document.addEventListener('keydown',esc)
+    return()=>{document.removeEventListener('pointerdown',outside);document.removeEventListener('keydown',esc)}
+  },[more,picker])
+  const btn=(text:string,label:string,action:()=>void,disabled=false,extra:Record<string,unknown>={})=>h('button',{type:'button',title:label,'aria-label':label,onClick:action,disabled,...extra},text)
+  const view=p.geometry.viewport,anchor=p.geometry.anchor
+  const visible=Boolean(anchor&&intersects(anchor,view))
+  const toolbar=placeOverlay(view,anchor,p.compact?240:212,p.compact?46:36,'toolbar')
+  const menu=placeOverlay(view,anchor,p.compact?270:248,285,'menu')
+  const inputBox=input?placeOverlay(view,anchor,input.mode==='updateNotes'?300:Math.max(160,anchor?.width??180),
+    input.mode==='updateNotes'?210:Math.max(p.compact?46:36,Math.min(110,(anchor?.height??36)+8)),
+    input.mode==='rename'?'inline':input.mode==='updateNotes'?'notes':'new'):undefined
+  return h('div',{className:'dsh-mm-direct-layer','aria-label':'Công cụ chỉnh sửa trực tiếp'},
+    h('div',{className:'dsh-mm-global-editor',role:'group','aria-label':'Lịch sử và lưu'},
+      btn('↶','Hoàn tác',()=>act('undo'),p.busy||!p.canUndo),
+      btn('↷','Làm lại',()=>act('redo'),p.busy||!p.canRedo),
+      btn((p.writable?'Lưu':'Xuất MD')+(p.dirty?' •':''),p.writable?'Lưu Markdown':'Xuất bản sao Markdown',()=>act('save'),p.busy||p.writable&&!p.dirty&&!input),
+      btn('☷','Chọn node bằng danh sách',()=>{setMore(false);setPicker(v=>!v)},p.busy),
+      !p.compact&&!node?h('small',null,'Double click để sửa · Tab thêm con'):null),
+    picker?h('div',{ref:menuRef,className:'dsh-mm-direct-menu dsh-mm-picker',role:'group','aria-label':'Danh sách node'},
+      h('label',null,'Chọn node',h('select',{value:node?.ref.id??'',onChange:(e:{target:{value:string}})=>{p.onSelect(e.target.value||undefined);setPicker(false);p.onFocusCanvas()},disabled:p.busy||!p.map},
+        h('option',{value:''},'Chọn node'),
         ...(p.map?.nodes.map(n=>h('option',{key:n.ref.id,value:n.ref.id},'　'.repeat(Math.min(10,n.path.length))+(n.rawLabel??n.kind+' (chỉ đọc)')))??[]))),
-    node?h('div',null,h('strong',{className:'dsh-mm-selected-name'},node.rawLabel??'Node chỉ đọc'),
+      btn('Đóng','Đóng danh sách',()=>setPicker(false))):null,
+    node&&!input&&visible?h('div',{className:'dsh-mm-direct-toolbar',style:boxStyle(toolbar),role:'group','aria-label':'Thao tác node đang chọn'},
+      btn('✎','Sửa tên (F2)',()=>act('rename'),!editable),
+      btn('+','Thêm node con (Tab)',()=>act('addChild'),!editable,{className:'dsh-mm-add'}),
+      btn('≡+','Thêm cùng cấp (Enter)',()=>act('addSibling'),!editable||root),
+      btn('−','Xóa node (Delete)',()=>act('deleteSubtree'),!editable||root),
+      btn('⋯','Thao tác nâng cao',()=>act('more'),p.busy,{'aria-expanded':more}),
+    ):null,
+    node&&!input&&more?h('div',{ref:menuRef,className:'dsh-mm-direct-menu',style:boxStyle(menu),role:'group','aria-label':'Thao tác nâng cao'},
+      h('strong',null,node.rawLabel??'Node chỉ đọc'),
       node.reason?h('small',{role:'status'},node.reason):null,
-      h('div',{className:'dsh-mm-editor-actions'},
-        btn('Sửa',()=>act('rename'),!editable),btn('+ Con',()=>act('addChild'),!editable),
-        btn('+ Cùng cấp',()=>act('addSibling'),!editable||root),btn('Ghi chú',()=>act('updateNotes'),!editable||!notes,'Chỉ sửa đoạn văn thuộc node đã xác minh'),
-        btn('Xóa nhánh',()=>act('deleteSubtree'),!editable||root),
-        btn('Xóa, giữ con',()=>act('deletePromote'),!editable||root||node.kind!=='listItem'||!node.children.length),
-        p.onOpenLink?btn('Mở liên kết',p.onOpenLink):null),
-      h('details',{className:'dsh-mm-editor-advanced'},h('summary',null,'Sắp xếp và sao chép nhánh'),
-        h('div',{className:'dsh-mm-editor-actions'},
-          btn('↑ Lên',()=>act('moveUp'),!editable||root||node.path.at(-1)===0),
-          btn('↓ Xuống',()=>act('moveDown'),!editable||root||node.path.at(-1)===(p.map?.byId.get(node.parentId??'')?.children.length??0)-1),
-          btn('Nâng cấp',()=>act('promote'),!editable||root||node.path.length<2),
-          btn('Hạ cấp',()=>act('demote'),!editable||root||node.path.at(-1)===0),
-          btn('Nhân bản',()=>act('duplicate'),!editable||root),btn('Sao chép',()=>act('copy'),!editable||root),btn('Cắt',()=>act('cut'),!editable||root),
-          btn('Dán con',()=>p.onAdvanced(node.ref,'pasteChild'),!editable||!p.clipboard||p.clipboard.stale),
-          btn('Dán cùng cấp',()=>p.onAdvanced(node.ref,'pasteSibling'),!editable||root||!p.clipboard||p.clipboard.stale)))):null,
-    p.clipboard?h('div',{className:'dsh-mm-editor-actions','aria-live':'polite'},h('small',null,(p.clipboard.mode==='cut'?'Đã chọn cắt (chưa xóa): ':'Đã sao chép: ')+p.clipboard.label+(p.clipboard.stale?' — bản nháp đã đổi, hãy cắt lại.':'')),btn('Bỏ clipboard',p.onClearClipboard)):null,
-    input?h('form',{onSubmit:(event:{preventDefault():void})=>{event.preventDefault();submit()}},
-      h('label',null,labels[input.mode],h('textarea',{ref:textRef,value:input.value,rows:input.mode==='updateNotes'?4:2,spellCheck:false,
-        disabled:p.busy,onChange:(e:{target:{value:string}})=>setInput(prev=>prev?{...prev,value:e.target.value}:prev),
+      btn('Ghi chú Markdown','Sửa ghi chú Markdown',()=>act('updateNotes'),!editable||!notes),
+      btn('Nhân bản','Nhân bản nhánh',()=>act('duplicate'),!editable||root),
+      btn('↑ Lên','Di chuyển lên',()=>act('moveUp'),!editable||root||node.path.at(-1)===0),
+      btn('↓ Xuống','Di chuyển xuống',()=>act('moveDown'),!editable||root||node.path.at(-1)===(p.map?.byId.get(node.parentId??'')?.children.length??0)-1),
+      btn('Nâng cấp','Nâng cấp node',()=>act('promote'),!editable||root||node.path.length<2),
+      btn('Hạ cấp','Hạ cấp node',()=>act('demote'),!editable||root||node.path.at(-1)===0),
+      btn('Sao chép','Sao chép nhánh',()=>act('copy'),!editable||root),
+      btn('Cắt','Cắt nhánh (đến khi dán mới di chuyển)',()=>act('cut'),!editable||root),
+      btn('Dán con','Dán thành node con',()=>{p.onAdvanced(node.ref,'pasteChild');setMore(false);p.onFocusCanvas()},!editable||!p.clipboard||p.clipboard.stale),
+      btn('Dán cùng cấp','Dán cùng cấp',()=>{p.onAdvanced(node.ref,'pasteSibling');setMore(false);p.onFocusCanvas()},!editable||root||!p.clipboard||p.clipboard.stale),
+      btn('Xóa, giữ con','Xóa node cha và giữ con',()=>act('deletePromote'),!editable||root||node.kind!=='listItem'||!node.children.length),
+      p.onOpenLink?btn('Mở liên kết','Mở liên kết',p.onOpenLink):null,
+      p.clipboard?h('small',null,(p.clipboard.mode==='cut'?'Đã chọn cắt: ':'Đã sao chép: ')+p.clipboard.label+(p.clipboard.stale?' (đã cũ)':'')):null,
+      p.clipboard?btn('Bỏ clipboard','Bỏ clipboard',p.onClearClipboard):null,
+    ):null,
+    input&&inputBox?h('form',{ref:formRef,className:'dsh-mm-inline'+(input.mode==='updateNotes'?' dsh-mm-notes':input.mode==='rename'?'':' dsh-mm-new'),style:boxStyle(inputBox),
+      'aria-label':labels[input.mode],onSubmit:(e:{preventDefault():void})=>{e.preventDefault();submit(true)}},
+      h('textarea',{ref:textRef,rows:input.mode==='updateNotes'?4:1,value:input.value,spellCheck:false,disabled:p.busy,
+        'aria-label':labels[input.mode],placeholder:labels[input.mode],
+        onChange:(e:{target:{value:string}})=>updateInput({...inputRef.current!,value:input.mode==='updateNotes'?e.target.value:e.target.value.replace(/[\r\n]+/g,' ')}),
+        onCompositionStart:()=>{composing.current=true},onCompositionEnd:()=>{composing.current=false},
+        onBlur:(e:React.FocusEvent<HTMLTextAreaElement>)=>{
+          if(input.mode==='updateNotes'||composing.current||formRef.current?.contains(e.relatedTarget as Node))return
+          submit(false,true)
+        },
         onKeyDown:(e:React.KeyboardEvent<HTMLTextAreaElement>)=>{
-          if(e.nativeEvent.isComposing||e.key==='Process')return
-          if(e.key==='Escape'){e.stopPropagation();setInput(undefined)}
-          if(e.key==='Enter'&&(input.mode!=='updateNotes'||e.ctrlKey||e.metaKey)){e.preventDefault();submit()}
-        }})),
-      h('div',{className:'dsh-mm-editor-actions'},h('button',{type:'submit',disabled:p.busy||input.mode!=='updateNotes'&&!input.value.trim()},'Xác nhận'),btn('Hủy',()=>setInput(undefined)))):null,
-    deleteMode&&node?h('div',{role:'group','aria-label':'Xác nhận xóa'},
-      h('p',null,deleteMode==='deleteSubtree'?'Xóa node và '+descendants+' node con?':'Xóa node cha và giữ '+node.children.length+' nhánh con?'),
-      h('div',{className:'dsh-mm-editor-actions'},btn('Xác nhận xóa',()=>{if(p.onCommand(node.ref,{kind:deleteMode}))setDeleteMode(undefined)},p.busy),btn('Hủy',()=>setDeleteMode(undefined)))):null)
+          if(e.nativeEvent.isComposing||composing.current||e.key==='Process'||e.keyCode===229)return
+          if(e.key==='Escape'){e.preventDefault();e.stopPropagation();close(true)}
+          else if(e.key==='Enter'&&(input.mode!=='updateNotes'||e.ctrlKey||e.metaKey)){e.preventDefault();e.stopPropagation();submit(true)}
+        }}),
+      h('button',{type:'submit',title:'Áp dụng (Enter)','aria-label':'Áp dụng',disabled:p.busy},'✓'),
+      btn('×','Hủy (Esc)',()=>close(true),p.busy),
+      error?h('small',{role:'alert'},error):null,
+    ):null,
+  )
 }

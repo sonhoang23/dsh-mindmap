@@ -7,8 +7,8 @@
 - Latest verified implementation: 6d3d60565f540897015280e25c7171ac92504ebd (CI 48216442365)
 - Last completed work: P0/P1 source implementation, stabilization and automated checks; user/developer docs updated. Real DSH acceptance has not been run.
 - Task status: 17/34 DONE, 16/34 LIVE_PENDING, 1/34 BLOCKED (release gate). LIVE_PENDING includes live-only tasks, not completed acceptance.
-- Current phase: 6, live acceptance and release review outstanding.
-- Next task: build/install current main in DSH Web, run ACCEPTANCE A01–A22 in Native (Better Sidebar disabled), Studio, then Better Sidebar; desktop and real Android/iOS. Record actual version/profile, device, screenshots or failure reproduction, resolve issues and rerun CI. Only then mark LIVE_PENDING done and obtain release/version approval.
+- Current phase: MM-DIRECT redesign (DI1–DI3 under verification); live acceptance still pending.
+- Next task: verify DI1–DI3 CI, fix failures, implement DI4 drag/drop, DI5 mobile polish/docs and record live acceptance gaps. See DIRECT-INTERACTION.md.
 - Existing state feature: source already on main; CI at baseline run 48200426626 passed. This does not establish CRUD or real-device acceptance.
 - Checks: latest implementation CI 48216442365 passed 93/93 tests (14 files), typecheck, build and browser bundle audit. Final documentation/artifact-workflow CI pending at commit creation. Earlier failures and fixes recorded below.
 - Open risks: unverified real DSH renderer hit/selection, layout/keyboard/accessibility, mobile touch/IME, host lifecycle/conflict and persistent-state regression; source-only benchmark does not measure browser rendering. Native source write remains unsupported; Setext, opaque/disjoint notes and ambiguous structures may be raw-editor only.
@@ -80,3 +80,6 @@
 ### Phase 6 source stabilization and handoff
 - Latest implementation commit 6d3d605, [CI 48216442365](https://github.com/sonhoang23/dsh-mindmap/actions/runs/48216442365): 93/93 tests, 14 files; typecheck, build, bundle audit success. Benchmark Linux / Node v24.22.3: 101 nodes parse 64.58ms, 5 renames 70.82ms, 5 undo 0.64ms; 1001 nodes parse 108.73ms, 5 renames 397.05ms, 5 undo 0.27ms. One CI observation, not UI performance. Updated user guide, README EN/VI, CHANGELOG, development and acceptance docs. Final check workflow retains generated lib artifact, no publication.
 - P0/P1 implemented in source; 17 DONE / 16 LIVE_PENDING / 1 BLOCKED release. No version bump, no release, no source write API added. Real DSH acceptance is mandatory; do not mark it passed from CI.
+
+### Direct Interaction redesign
+- Owner tried P0/P1 and requested fewer steps and direct canvas editing. Added anchored inline form, provisional creation, selected-node toolbar, compact global controls, scoped Tab/arrow navigation and visual viewport geometry. Await CI; dedicated drag/drop follows.
