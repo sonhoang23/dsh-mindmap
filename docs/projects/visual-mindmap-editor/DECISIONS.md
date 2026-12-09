@@ -1,0 +1,24 @@
+# MM-EDITOR — Decision log
+
+The plan records agreed direction plus proposed engineering details; distinguish owner decisions from implementation assumptions.
+
+| ID | Status | Decision / rationale |
+| --- | --- | --- |
+| D01 | Accepted direction | Direct node CRUD on the visual Mindmap, with read/edit mode; reduce raw Markdown switching. |
+| D02 | Accepted direction | Markdown-first, no second persistent tree, no extra IDs/sidecar; preserve compact reading-state frontmatter. |
+| D03 | Proposed implementation | AST/source-span patches rather than serializing the whole tree; fail closed on unsupported syntax. Validate in E0.1–4. |
+| D04 | Proposed implementation | Explicit save for content, shared draft/history and pause existing state autosave; keep native/local export-copy when write unavailable. |
+| D05 | Proposed implementation | Phase P0 CRUD/history/desktop/mobile before P1 structural commands; drag/drop and multi-select deferred. Bookmark remains deferred from prior ADR. |
+| D06 | Proposed implementation | Use public renderer API; investigate hitAt and focus APIs of pinned 1.1.1, not private DOM internals. If unavailable, choose safe accessible fallback and document limits. |
+| D07 | Accepted workflow | Multi-session repository plan/checkpoint, detailed commits and actual verification. |
+| D08 | Proposed implementation | No version bump/release until acceptance and separate release review. |
+
+## Open decisions for Phase 0
+
+- Exact UTF-16 offset semantics (BOM/CRLF, parser trimming, note ownership) and supported grammar.
+- Public node selection/highlighting capability and event coordinate transform; whether fallback panel is needed.
+- Representation policy for mixed heading/list insertion, ordered markers, Setext, deepest heading and delete-promote.
+- Undo memory bound and raw keystroke coalescing; select/fold remap strategy.
+- Conflict UI and host close guard availability; native write remains prohibited unless documented capability changes.
+
+Add entries with date, task ID, status (proposed/accepted/superseded), alternatives, rationale, test implications and references. Never rewrite history silently.
