@@ -7,8 +7,8 @@
 - Latest verified implementation: 11e6a60bbc11d45619b79404e2b4abff9923de34
 - Last completed work: Phase 0 and Phase 1 complete at their automated gates; six pure P0 mutation commands and 21 editor unit tests verified.
 - Implementation task progress: 12/34 (see TASKS for canonical count and states).
-- Current phase: 2, E2.2–E2.5 integration under verification.
-- Next task: verify shared draft integration CI, then wire direct visual selection/commands and desktop/mobile UI. Verify live behavior separately.
+- Current phase: 3/4, visual UI and host integration under verification.
+- Next task: verify visual UI CI; repair declaration/UI failures if any, then record P0 live pending and continue isolated P1 commands only behind verified automated contracts.
 - Existing state feature: source already on main; CI at baseline run 48200426626 passed. This does not establish CRUD or real-device acceptance.
 - Checks: Phase 0 CI 48212312244 passed 53/53; E1.1–E1.3 CI 48212729388 passed 60/60 and bundle audit; E1.4–E1.5 CI 48213190358 passed 69/69; final Phase 1 CI 48213637024 passed 74/74 (21 editor command tests), typecheck/build/bundle audit. No UI changed.
 - Open risks: public renderer declaration/live pointer integration, history/draft transaction lifecycle, remapping folds after content edits, conflict handling, native write restrictions, mobile IME/gestures. Supported source ranges are validated; Setext/opaque notes/ambiguous structures remain read-only in visual commands.
@@ -64,3 +64,6 @@
 
 ### Phase 2 shared draft integration
 - E2.1 CI 48215031197 passed. MindmapPanel shares history, revision, source and selection/fold snapshots; metadata rebase, synchronous dirty guard, explicit save and recovery export, raw edit history, camera/fold restore. Visual UI not wired yet. CI pending.
+
+### Phase 3/4 direct editing UI
+- Shared draft integration CI 48215185235 passed; real lifecycle not run. Added editor mode, public renderer hit tests, selection outline, accessible node picker, contextual bottom panel, text/notes forms and delete confirmation, scoped shortcut mapping, explicit save/export. Mobile 44px controls and safe-area panel. CI pending.

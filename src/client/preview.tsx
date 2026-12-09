@@ -1,4 +1,4 @@
-import { createElement as h, useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { createElement as h, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import '@markmap/element'
 import { resolveMarkdownLink } from './links.ts'
 import { deepestParentLevel, shouldRefitView, readMobilePreferences, writeMobilePreferences, readingFoldLevel } from './mobile.ts'
@@ -19,13 +19,17 @@ import { buildNodeSourceMap } from './node-source-map.ts'
 import type { NodeRef } from './node-source-map.ts'
 import { executeNodeCommand } from './node-editor.ts'
 import type { NodeCommand } from './node-editor.ts'
+import { NodeEditorUI } from './node-editor-ui.tsx'
+import type { EditorRequest } from './node-editor-ui.tsx'
+import { editorShortcut, isTap } from './editor-shortcuts.ts'
+import type { Markmap } from '@markmap/view'
 
 interface ZoomTransform {
   k: number; x: number; y: number
   translate(x: number, y: number): ZoomTransform
   scale(k: number): ZoomTransform
 }
-interface MapEngine {
+interface MapEngine extends Pick<Markmap, 'hitAt' | 'layoutPoint' | 'screenRect' | 'focusNode'> {
   readonly transform: ZoomTransform
   readonly element: HTMLElement | SVGElement
   readonly foldedIds: ReadonlySet<string>
@@ -106,6 +110,13 @@ const CSS = [
   '.dsh-mindmap-compact .dsh-mindmap-mobile-controls[data-hidden="true"] {display:none;}',
   '.dsh-mindmap-compact .dsh-mindmap-feedback {top:60px;}',
   '.dsh-mindmap-compact .dsh-mindmap-warnings {max-height:56px;}',
+  '.dsh-mm-node-highlight {position:absolute;pointer-events:none;z-index:4;box-sizing:border-box;border:2px solid #2683eb;border-radius:5px;box-shadow:0 0 0 2px #2683eb44;}',
+  '.dsh-mm-node-editor {flex:none;display:grid;gap:6px;padding:8px;max-height:min(44dvh,330px);overflow:auto;border-top:1px solid var(--dsw-alias-border-subtle,#8887);background:var(--dsw-alias-bg-layer-1,var(--dsw-alias-bg-base,#fff));font-size:12px;box-sizing:border-box;}',
+  '.dsh-mm-editor-head,.dsh-mm-editor-actions {display:flex;gap:5px;flex-wrap:wrap;align-items:center;}',
+  '.dsh-mm-editor-head strong {flex:1;} .dsh-mm-selected-name {overflow-wrap:anywhere;}',
+  '.dsh-mm-node-editor small {display:block;font-size:11px;overflow-wrap:anywhere;}',
+  '.dsh-mm-node-editor label {display:grid;gap:4px;} .dsh-mm-node-editor select,.dsh-mm-node-editor textarea {width:100%;box-sizing:border-box;color:inherit;background:var(--dsw-alias-bg-base,transparent);border:1px solid #8887;border-radius:5px;padding:6px;font:inherit;}',
+  '.dsh-mindmap-compact .dsh-mm-node-editor {max-height:min(48dvh,360px);padding-bottom:max(8px,env(safe-area-inset-bottom,0px));} .dsh-mindmap-compact .dsh-mm-node-editor button {min-height:44px;} .dsh-mindmap-compact .dsh-mm-node-editor select,.dsh-mindmap-compact .dsh-mm-node-editor textarea {font-size:16px;}',
 ].join('')
 
 function fileStem(path: string): string {
@@ -170,7 +181,22 @@ export function MindmapPanel(props: MindmapPanelProps) {
   const history = historyRef.current
   const [selectedId, setSelectedId] = useState<string | undefined>(undefined)
   const [revision, setRevision] = useState(history.revision)
+  const [editing, setEditing] = useState(false)
+  const [editorRequest, setEditorRequest] = useState<EditorRequest | undefined>()
+  const [selectedLink, setSelectedLink] = useState<string | undefined>()
+  const highlightRef = useRef<HTMLDivElement | null>(null)
+  const editorMap = useMemo(() => {
+    if (!editing) return
+    try { return buildNodeSourceMap(draft, revision) } catch { return undefined }
+  }, [editing, draft, revision])
   const restoreFrame = useRef<EditFrame | undefined>(undefined)
+  const selectEditorNode = (id?: string, focus = false) => {
+    setSelectedLink(undefined)
+    setSelectedId(id)
+    history.context({ selected: id, folded: [...(mapRef.current?.mm?.foldedIds ?? history.current.folded)] })
+    if (id && focus && !mapRef.current?.mm?.screenRect(id)) mapRef.current?.mm?.focusNode(id, { animate: false })
+  }
+  const toggleEditor = () => { history.breakGroup(); setEditing(value => !value); setSelectedLink(undefined); setEditorRequest(undefined) }
   const [autoPersist, setAutoPersist] = useState(Boolean(props.onPersistState))
   const [rememberPosition, setRememberPosition] = useState(true)
   const [rememberBranches, setRememberBranches] = useState(true)
@@ -507,6 +533,7 @@ export function MindmapPanel(props: MindmapPanelProps) {
         node instanceof Element && node.localName === 'a')
       const href = anchor?.getAttribute('href') ?? anchor?.getAttribute('xlink:href')
       if (!href) return
+      if (editing) { event.preventDefault(); event.stopPropagation(); return }
       const target = resolveMarkdownLink(path, href)
       if (!target) return
       event.preventDefault()
@@ -518,7 +545,71 @@ export function MindmapPanel(props: MindmapPanelProps) {
     }
     element.addEventListener('click', onLink, true)
     return () => element.removeEventListener('click', onLink, true)
-  }, [view, path, onOpenLink, mapEpoch])
+  }, [view, path, onOpenLink, mapEpoch, editing])
+
+  // Public Markmap hit test works for canvas and SVG. Selection is an external
+  // pointer-transparent overlay; no private shadow DOM mutation.
+  useEffect(() => {
+    if (!editing || view !== 'mindmap') return
+    const el = mapRef.current, mm = el?.mm
+    if (!el || !mm) return
+    let start: {x:number;y:number} | undefined
+    let tap = true
+    const pointers = new Set<number>()
+    const down = (e:PointerEvent) => {
+      if (pointers.size === 0) { start = {x:e.clientX,y:e.clientY}; tap = true }
+      pointers.add(e.pointerId)
+      if (pointers.size > 1) tap = false
+    }
+    const move = (e:PointerEvent) => { if(start && !isTap(start,{x:e.clientX,y:e.clientY},!tap)) tap = false }
+    const up = (e:PointerEvent) => { move(e); pointers.delete(e.pointerId) }
+    const cancel = (e:PointerEvent) => { pointers.delete(e.pointerId); tap = false }
+    const hit = (e:MouseEvent) => mm.hitAt(...mm.layoutPoint(e.clientX,e.clientY))
+    const select = (e:MouseEvent, context = false) => {
+      if (!context && e.detail !== 0 && !tap) { if(hit(e)?.kind==='link'){e.preventDefault();e.stopPropagation()} return }
+      const item = hit(e)
+      if (item?.kind === 'toggle' || item?.kind === 'action') return
+      if (item?.kind === 'node' || item?.kind === 'link') {
+        e.preventDefault(); e.stopPropagation()
+        selectEditorNode(item.nodeId)
+        if (item.kind === 'link') setSelectedLink(item.href)
+        if (!compact) el.focus({preventScroll:true})
+      } else if (!context) selectEditorNode(undefined)
+    }
+    const click = (e:MouseEvent) => select(e)
+    const menu = (e:MouseEvent) => { e.preventDefault(); select(e,true) }
+    const double = (e:MouseEvent) => {
+      const item=hit(e)
+      if(!tap||item?.kind!=='node')return
+      e.preventDefault();e.stopPropagation(); selectEditorNode(item.nodeId)
+      setEditorRequest(prev=>({action:'rename',sequence:(prev?.sequence??0)+1}))
+    }
+    const key = (e:KeyboardEvent) => {
+      if(e.target!==el && e.composedPath().some(n=>n instanceof HTMLElement && /^(INPUT|TEXTAREA|SELECT|BUTTON)$/.test(n.tagName)))return
+      const action=editorShortcut(e)
+      if(!action||['promote','demote','moveUp','moveDown','duplicate','copy','cut','paste'].includes(action))return
+      e.preventDefault();e.stopPropagation()
+      setEditorRequest(prev=>({action,sequence:(prev?.sequence??0)+1}))
+    }
+    el.addEventListener('pointerdown',down,true);el.addEventListener('pointermove',move,true);el.addEventListener('pointerup',up,true);el.addEventListener('pointercancel',cancel,true)
+    el.addEventListener('click',click,true);el.addEventListener('contextmenu',menu,true);el.addEventListener('dblclick',double,true);el.addEventListener('keydown',key,true)
+    return()=>{el.removeEventListener('pointerdown',down,true);el.removeEventListener('pointermove',move,true);el.removeEventListener('pointerup',up,true);el.removeEventListener('pointercancel',cancel,true);el.removeEventListener('click',click,true);el.removeEventListener('contextmenu',menu,true);el.removeEventListener('dblclick',double,true);el.removeEventListener('keydown',key,true)}
+  },[editing,view,path,mapEpoch,compact])
+  useEffect(()=>{
+    const el=mapRef.current, mm=el?.mm, overlay=highlightRef.current
+    if(!editing||view!=='mindmap'||!el||!mm||!overlay||!selectedId)return
+    let raf=0
+    const draw=()=>{
+      const rect=mm.screenRect(selectedId), base=el.getBoundingClientRect()
+      overlay.hidden=!rect
+      if(rect)Object.assign(overlay.style,{left:(rect.x-base.x)+'px',top:(rect.y-base.y)+'px',width:rect.width+'px',height:rect.height+'px'})
+    }
+    const schedule=()=>{cancelAnimationFrame(raf);raf=requestAnimationFrame(draw)}
+    const offZoom=mm.on('zoom',schedule),offFold=mm.on('fold',schedule)
+    el.addEventListener('render',schedule);const resize=typeof ResizeObserver!=='undefined'?new ResizeObserver(schedule):undefined
+    resize?.observe(el);schedule()
+    return()=>{offZoom();offFold();el.removeEventListener('render',schedule);resize?.disconnect();cancelAnimationFrame(raf)}
+  },[editing,view,selectedId,revision,path,mapEpoch])
 
   // Markmap renders asynchronously. Read available fold levels from the actual
   // rendered tree, just like its native toolbar, rather than guessing from MD.
@@ -772,6 +863,7 @@ export function MindmapPanel(props: MindmapPanelProps) {
       focusTransitionUntil.current = Date.now() + 900
       setFocusMode(false)
     }
+    if(next==='markdown') setEditing(false)
     setView(next)
   }
   const selectReadingMode = (mode: MobileView) => {
@@ -1045,6 +1137,7 @@ export function MindmapPanel(props: MindmapPanelProps) {
     h('div', { className: 'dsh-mindmap-toolbar dsh-mindmap-toolbar-desktop' },
       button('Mindmap', () => switchView('mindmap'), view === 'mindmap'),
       button('Markdown', () => switchView('markdown'), view === 'markdown'),
+      view === 'mindmap' ? button(editing ? 'Đọc' : 'Chỉnh sửa node', toggleEditor, editing, saving) : null,
       layoutSelect(),
       nodeWidthSelect(),
       !compact ? h('div', { className: 'dsh-mindmap-mobile-menu', ref: mobileMenuRef },
@@ -1087,9 +1180,11 @@ export function MindmapPanel(props: MindmapPanelProps) {
             // wins over that shadow default and fills the flex viewport.
             style: { position: 'absolute', inset: 0, width: '100%', height: '100%', minHeight: 0, touchAction: 'none', visibility: view === 'mindmap' ? 'visible' : 'hidden' },
             toolbar: '',
+            tabIndex: editing && view==='mindmap' ? 0 : -1,
             'aria-hidden': view !== 'mindmap',
             'aria-label': 'Sơ đồ tư duy của ' + fileStem(path),
           }),
+      editing && view==='mindmap' && selectedId ? h('div',{ref:highlightRef,className:'dsh-mm-node-highlight','aria-hidden':true}) : null,
       view === 'markdown' ? h('textarea', {
             className: 'dsh-mindmap-editor',
             value: draft,
@@ -1103,15 +1198,19 @@ export function MindmapPanel(props: MindmapPanelProps) {
           ref: focusButtonRef, 'aria-label': focusMode ? 'Thoát Focus Mode' : 'Mở Focus Mode',
           title: focusMode ? 'Thoát Focus Mode' : 'Mở Focus Mode',
         }),
+        button(editing ? 'Đọc' : 'Sửa node', toggleEditor, editing, saving),
         mobileMenu(),
       ) : null,
       compact && view === 'mindmap'
-        ? h('div', { className: 'dsh-mindmap-mobile-controls', role: 'group', 'aria-label': 'Điều khiển sơ đồ', 'data-hidden': !controlsVisible && !mobileMenuOpen },
+        ? h('div', { className: 'dsh-mindmap-mobile-controls', role: 'group', 'aria-label': 'Điều khiển sơ đồ', 'data-hidden': editing || !controlsVisible && !mobileMenuOpen },
             foldLevelSelect(),
             mapControl('⤢', 'Vừa màn hình', 'fit'),
           )
         : null,
     ),
+    editing && view==='mindmap' ? h(NodeEditorUI, { map:editorMap, selected:selectedId, busy:saving, dirty, writable:Boolean(onSave && baseline!==undefined), canUndo:history.canUndo,canRedo:history.canRedo,request:editorRequest,
+      onSelect:(id?:string)=>selectEditorNode(id,true),onCommand:runNodeCommand,onHistory:historyAction,onSave:()=>{void save()},onExport:exportMarkdown,onExit:toggleEditor,
+      onOpenLink:selectedLink?()=>{const target=resolveMarkdownLink(path,selectedLink);if(target&&onOpenLink){void Promise.resolve().then(()=>onOpenLink(target)).catch(()=>setFeedback('Không thể mở liên kết.'))}else if(/^https?:\/\//i.test(selectedLink)){window.open(selectedLink,'_blank','noopener,noreferrer')}else setFeedback('Không thể mở liên kết này.')}:undefined }) : null,
   )
 }
 
