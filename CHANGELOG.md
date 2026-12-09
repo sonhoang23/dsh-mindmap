@@ -2,6 +2,8 @@
 
 ## Unreleased — Direct Interaction redesign (MM-DIRECT)
 
+- Enlarge inline text fields independently of node zoom: preferred 360px+ desktop width, near-full compact width, minimum three visible label rows, content-responsive height, 16px text and separate Apply/Cancel footer. Clamp to visual viewport; scroll long text without adding Markdown line breaks.
+
 - Replace permanent bottom panel with node-anchored inline editor, provisional child/sibling input, floating toolbar, advanced menu and compact history/save controls. Enter/valid blur applies, Esc cancels; leaf deletion is undoable without confirmation, subtree deletion still confirms.
 - Add canvas-only Tab/Shift+Tab, spatial arrow navigation, focus restoration, accessible node picker, IME-safe text input and visual-viewport clamping for mobile keyboards.
 - Add dedicated pointer-capture drag handle with validated before/child/after drop, target marker, ghost, cancellation, one undo transaction and no source mutation during preview. Reject stale refs, incompatible structures, cycles and root move.

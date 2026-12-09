@@ -48,3 +48,21 @@ export function dropPosition(rect:Rect,y:number):DropPosition {
   const ratio=(y-rect.y)/Math.max(1,rect.height)
   return ratio<0.25?'before':ratio>0.75?'after':'child'
 }
+
+
+export type InlineEditMode = 'rename'|'addChild'|'addSibling'|'updateNotes'
+/** Readable editing dimensions in screen pixels, independent of map zoom.
+ * Soft-wrap estimates size the field, but the textarea itself owns scrolling.
+ * The viewport cap always wins over minimum preferred dimensions. */
+export function inlineEditorRect(geometry:EditorGeometry,mode:InlineEditMode,value:string,compact:boolean,hasError=false):Rect {
+  const {viewport:view,anchor}=geometry
+  const notes=mode==='updateNotes'
+  const preferred=compact?Math.max(340,view.width-12):Math.max(notes?480:360,Math.min(600,anchor?.width??0))
+  const width=Math.max(0,Math.min(preferred,view.width-12))
+  // Conservative estimate for mixed CJK / Latin / Markdown. No text truncation.
+  const capacity=Math.max(8,Math.floor((width-40)/9))
+  const wrapped=value.split(/\r?\n/).reduce((n,line)=>n+Math.max(1,Math.ceil(Array.from(line).length/capacity)),0)
+  const rows=Math.max(notes?5:3,Math.min(notes?10:7,wrapped+1))
+  const height=rows*24+(compact?78:68)+(hasError?36:0)
+  return placeOverlay(view,anchor,width,height,mode==='rename'?'inline':notes?'notes':mode==='addSibling'?'sibling':'new')
+}

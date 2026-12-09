@@ -56,3 +56,5 @@ All cases are TODO until evidence is recorded. Automated CI and live acceptance 
 | DI-A08 | Apply/blur then save/export, external edit, reopen | Latest shared draft written only via existing permitted callback or exported copy; manual YAML and reading state preserved; conflict retains draft |
 
 Automated evidence: CI 48269359970 passed 96 tests; first drag CI 48269819409 failed optional hit node ID type and was corrected in 6ae4ff6; [CI 48270071739](https://github.com/sonhoang23/dsh-mindmap/actions/runs/48270071739) passed 99/99, 15 test files, typecheck/build/bundle audit. Pure tests cover spatial geometry, viewport bounds, shortcut policy, exact-source before/after/child drag, descendant remap, stale/cycle/root/no-op. No browser/DSH interaction tests run; all DI live cases remain pending.
+
+- DI-A09 (live pending): rename at low zoom, create child/sibling, edit long Vietnamese/CJK/Markdown label and notes, resize viewport with mobile keyboard; readable wrapping, footer reachable, text not truncated, source single-line contract and Enter/Esc unchanged. Geometry unit tests added; desktop/mobile interaction not yet verified.
