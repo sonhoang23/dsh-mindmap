@@ -4,7 +4,7 @@ import type { NodeCommand } from './node-editor.ts'
 import type { NodeRef, NodeSourceMap } from './node-source-map.ts'
 import type { EditorShortcut } from './editor-shortcuts.ts'
 import type { AdvancedAction } from './advanced-node-editor.ts'
-import { intersects, placeOverlay } from './editor-geometry.ts'
+import { inlineEditorRect, intersects, placeOverlay } from './editor-geometry.ts'
 import type { DropPreview, EditorGeometry, Rect } from './editor-geometry.ts'
 
 export type EditorRequest = { action: EditorShortcut | 'updateNotes' | 'deletePromote' | 'more'; sequence:number }
@@ -137,9 +137,7 @@ export function NodeEditorUI(p:Props) {
   const visible=Boolean(anchor&&intersects(anchor,view))
   const toolbar=placeOverlay(view,anchor,p.compact?288:254,p.compact?52:38,'toolbar')
   const menu=placeOverlay(view,anchor,p.compact?270:248,285,'menu')
-  const inputBox=input?placeOverlay(view,anchor,input.mode==='updateNotes'?300:Math.max(160,anchor?.width??180),
-    input.mode==='updateNotes'?210:Math.max(p.compact?58:48,Math.min(110,(anchor?.height??36)+16)),
-    input.mode==='rename'?'inline':input.mode==='updateNotes'?'notes':input.mode==='addSibling'?'sibling':'new'):undefined
+  const inputBox=input?inlineEditorRect(p.geometry,input.mode,input.value,p.compact,Boolean(error)):undefined
   return h('div',{className:'dsh-mm-direct-layer','aria-label':'Công cụ chỉnh sửa trực tiếp'},
     h('div',{className:'dsh-mm-global-editor',role:'group','aria-label':'Lịch sử và lưu'},
       btn('↶','Hoàn tác',()=>act('undo'),p.busy||!p.canUndo),
@@ -202,9 +200,9 @@ export function NodeEditorUI(p:Props) {
       style:{left:p.dragPreview.rect.x,top:p.dragPreview.position==='after'?p.dragPreview.rect.y+p.dragPreview.rect.height:p.dragPreview.rect.y,width:p.dragPreview.rect.width,height:p.dragPreview.position==='child'?p.dragPreview.rect.height:3},'aria-hidden':true}):null,
     p.dragPreview?h('div',{className:'dsh-mm-drag-ghost',role:'status',style:boxStyle(placeOverlay(view,{x:p.dragPreview.point.x+12,y:p.dragPreview.point.y+12,width:0,height:0},190,54,'inline'))},
       h('strong',null,node?.rawLabel??'Nhánh'),h('small',null,p.dragPreview.message)):null,
-    input&&inputBox?h('form',{ref:formRef,className:'dsh-mm-inline'+(input.mode==='updateNotes'?' dsh-mm-notes':input.mode==='rename'?'':' dsh-mm-new'),style:boxStyle(inputBox),
+    input&&inputBox?h('form',{ref:formRef,className:'dsh-mm-inline'+(input.mode==='updateNotes'?' dsh-mm-notes':input.mode==='rename'?'':' dsh-mm-new'),style:{...boxStyle(inputBox),height:inputBox.height},
       'aria-label':labels[input.mode],onSubmit:(e:{preventDefault():void})=>{e.preventDefault();submit(true)}},
-      h('textarea',{ref:textRef,rows:input.mode==='updateNotes'?4:1,value:input.value,spellCheck:false,disabled:p.busy,
+      h('textarea',{ref:textRef,rows:input.mode==='updateNotes'?5:3,wrap:'soft',value:input.value,spellCheck:false,disabled:p.busy,
         'aria-label':labels[input.mode],placeholder:labels[input.mode],
         onChange:(e:{target:{value:string}})=>updateInput({...inputRef.current!,value:input.mode==='updateNotes'?e.target.value:e.target.value.replace(/[\r\n]+/g,' ')}),
         onCompositionStart:()=>{composing.current=true},onCompositionEnd:()=>{composing.current=false},
@@ -217,9 +215,11 @@ export function NodeEditorUI(p:Props) {
           if(e.key==='Escape'){e.preventDefault();e.stopPropagation();close(true)}
           else if(e.key==='Enter'&&(input.mode!=='updateNotes'||e.ctrlKey||e.metaKey)){e.preventDefault();e.stopPropagation();submit(true)}
         }}),
-      h('button',{type:'submit',title:'Áp dụng (Enter)','aria-label':'Áp dụng',disabled:p.busy},'✓'),
-      btn('×','Hủy (Esc)',()=>close(true),p.busy),
-      error?h('small',{role:'alert'},error):null,
+      h('div',{className:'dsh-mm-inline-actions'},
+        h('small',null,input.mode==='updateNotes'?'Ctrl+Enter để áp dụng':'Enter để áp dụng · Esc để hủy'),
+        btn('Hủy','Hủy (Esc)',()=>close(true),p.busy),
+        h('button',{type:'submit',title:'Áp dụng','aria-label':'Áp dụng',disabled:p.busy},'✓ Áp dụng')),
+      error?h('small',{className:'dsh-mm-inline-error',role:'alert'},error):null,
     ):null,
   )
 }

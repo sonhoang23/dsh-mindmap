@@ -20,3 +20,7 @@ Baseline: addf100b; prior CI 93/93, artifact workflow success. Prior user feedba
 - DI4 first CI [48269819409](https://github.com/sonhoang23/dsh-mindmap/actions/runs/48269819409) found optional renderer hit node ID. Guard it before lookup. Added exception-safe drop preview and improved sibling input positioning, compact viewport/keyboard clipping, menu toggle and offscreen selection fallback. Recheck pending.
 
 - DI4/DI5 corrected CI [48270071739](https://github.com/sonhoang23/dsh-mindmap/actions/runs/48270071739), 6ae4ff6: 99/99 tests, 15 files, typecheck/build/bundle audit passed. Documentation updated. All five tasks implemented in source; real desktop/mobile interaction remains unverified. No release, no version bump, no new writable Native API.
+
+## DI6 — Inline editor sizing refinement
+
+Owner has seen the redesigned editor on desktop and reports text field too small; mobile not tried. Enlarge preferred width and height independent of zoom, wrap display only, 16px font, separate action footer and viewport cap. DI6 source implementation verified by [CI 48274293036](https://github.com/sonhoang23/dsh-mindmap/actions/runs/48274293036): 102/102 tests, typecheck/build/bundle audit and artifact upload. Status LIVE_PENDING; all live acceptance remains pending.

@@ -62,3 +62,7 @@ Chỉ chỉnh node với source span được chứng minh: ATX heading và list
 Ghi kết quả vào [ACCEPTANCE](projects/visual-mindmap-editor/ACCEPTANCE.md) và [CHECKPOINT](projects/visual-mindmap-editor/CHECKPOINT.md) với version DSH, browser/device/profile, commit, case và evidence. Không phát hành trước khi nghiệm thu.
 
 Kiểm thử riêng bản redesign: double click/F2, Enter/blur/Esc, tạo node liên tục bằng Tab/Enter, xóa lá/Undo, toolbar bám khi zoom/pan, menu ⋯, drag trước/con/sau, drag hủy/cycle, kiểm tra bố cục khi bàn phím mobile mở và bảo toàn bản nháp khi lưu sau blur. Xem DI-A01–DI-A08 trong ACCEPTANCE.
+
+### Tinh chỉnh ô nhập (DI6)
+
+Ô nhập tên/thêm node có chiều rộng ưu tiên từ 360px trên desktop, gần toàn bộ chiều rộng khả dụng trên mobile, chữ 16px và khoảng ba dòng hiển thị trở lên khi đủ không gian. Nội dung dài tự xuống dòng hiển thị, tăng chiều cao có giới hạn và cuộn bên trong; không tạo dòng mới trong nhãn Markdown. Nút Áp dụng/Hủy đặt ở chân ô nhập, không chiếm chiều ngang vùng chữ. Kích thước bị giới hạn theo visual viewport, đặc biệt khi bàn phím mở.
