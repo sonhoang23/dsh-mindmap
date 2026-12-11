@@ -127,3 +127,33 @@ Versioned experimental tarballs are published on [GitHub Releases](https://githu
 
 ### Connected Mindmap (unreleased)
 In node editing mode, choose a source node and open **⛓ Liên kết node**. Select a target from the map or the dropdown, choose line style, arrow, color and label, then create. Select a line or choose it from the list to update/delete. Many sources may connect to one target; cycles are permitted. Toggle visibility in appearance settings; image exports follow visibility and omit folded endpoints. Relations are explicit Markdown edits with Undo/Redo. Raw structural changes suspend stale links; undo or explicitly reset/recreate. Choose **Connected graph (experimental)** for ranked columns based on one-way relations. Feedback cycles do not constrain positioning, and large/deep maps fall back to Tree. Existing layouts and the structural Markdown tree remain unchanged. Native Files exports a copy; Better Sidebar may save with conflict protection.
+
+#### Human & AI-friendly syntax (P07)
+For new hand-written/AI-generated maps use the top-level `relations` list and unique terminal `{#id}` markers (ATX headings or single-line list labels). The marker is hidden in the mindmap. `from` accepts an ID or a list; `to` is one ID. Optional defaults: `style: dashed`, `arrow: one`, `color: "#d58a37"`, empty label. IDs are case-sensitive ASCII letters followed by letters/digits/underscore/hyphen, up to 64 characters. Example:
+```markdown
+---
+markmap: true
+dsh-mindmap:
+  graphLayout: true
+relations:
+  - from: [knowledge, skill, tools]
+    to: product
+    style: solid
+  - from: product
+    to: knowledge
+    style: dashed
+    label: Phản hồi
+---
+
+# Modern Freedom
+
+## Kiến thức {#knowledge}
+
+## Kỹ năng {#skill}
+
+## Công cụ {#tools}
+
+## Sản phẩm số {#product}
+```
+
+Use [the complete sample](./examples/connected-mindmap.mindmap.md). Existing `dshRelations` maps remain supported; never mix both formats. Compact visual edits stay compact, rename/move retains IDs, copy strips cloned IDs, and deleting nodes removes incident links. Unresolved/duplicate IDs suspend links rather than guess. `relations: []` retains opt-in syntax after clearing links.

@@ -18,3 +18,5 @@ Next: install verified build, test native Files with Better Sidebar disabled, th
 Known limits: one structural Markdown parent; relation-local anchors with guarded raw tree snapshots; stale raw edits hide links until explicit recovery. Experimental graph ranking is bounded, ignores cycle constraints, and is not optimal edge routing. Fit uses Markmap tree bounds; SVG/PNG export includes relation bounds. Existing MM-EDITOR live acceptance remains pending.
 
 P07 owner approved. Compact model, public parser plugin and renderer integration implemented; visual structural safeguards, tests and CI pending. Existing live gates unchanged.
+
+P07 structural safeguards, compact visual commands, fixture and automated regressions added. Final CI pending; native/mobile acceptance remains open.

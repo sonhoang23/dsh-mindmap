@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased — Human & AI-friendly relations (P07)
+
+- Support compact YAML `relations` with explicit terminal node aliases, scalar/grouped sources and optional appearance fields; hide markers through Markmap public parser plugins. Maintain legacy format, compact visual editing and safe rename/move/delete/copy semantics. Add sample and regressions; live host acceptance pending.
+
 ## Unreleased — Connected Mindmap
 
 - Add Markdown-backed cross-links with guarded relation anchors, dashed/solid/dotted lines, arrows, color, label, convergence and feedback cycles.
