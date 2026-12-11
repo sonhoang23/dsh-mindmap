@@ -1,5 +1,6 @@
 import { parse } from '@markmap/parse'
 import { resolveViewOptions } from '@markmap/view'
+import type { StatePatch } from './mindmap-state.ts'
 
 export type ViewOptions = ReturnType<typeof resolveViewOptions>['options']
 export type ViewerPreferences = {
@@ -136,4 +137,10 @@ export function preferencePatch(key: keyof ViewerPreferences, value: string): Re
   if (key === 'palette') return { [field]: palettes[value] ?? null }
   if (key === 'colorDepth' || key === 'levelGap' || key === 'siblingGap') return { [field]: Number(value) }
   return { [field]: value }
+}
+
+// Layout switches invalidate world coordinates, not folded node IDs or other appearance.
+export function layoutSelectionPatch(value: string): StatePatch | undefined {
+  if (!oneOf(value, ['document', 'tree', 'two-sided', 'org-chart'])) return undefined
+  return { markmap: { layout: value === 'document' ? null : value }, reading: { viewport: null } }
 }

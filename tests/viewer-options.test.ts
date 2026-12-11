@@ -1,5 +1,8 @@
 import { describe, expect, it, vi } from 'vitest'
-import { applyInitialLevel, defaultPreferences, exportScheme, resolveViewerOptions, visibleWarnings, viewportPresets, savedAppearance, preferencePatch } from '../src/client/viewer-options.ts'
+import { applyInitialLevel, defaultPreferences, exportScheme, resolveViewerOptions, visibleWarnings, viewportPresets, savedAppearance, preferencePatch, layoutSelectionPatch } from '../src/client/viewer-options.ts'
+
+import { parse } from '@markmap/parse'
+import { patchMarkdownState, readDocumentState } from '../src/client/mindmap-state.ts'
 
 const md = '---\nmarkmap:\n  theme: cards\n  colorScheme: dark\n  layout: org-chart\n  color: "#3983b8"\n  levelGap: 110\n  siblingGap: 9\n  wrapWidth: 330\n  foldLevel: 2\n  fitPadding: 40\n---\n# Root\n## Branch\n- Leaf'
 const resolve = (preferences = defaultPreferences, layout = 'document', width = 'auto', text = md) =>
@@ -77,5 +80,45 @@ describe('persistent viewer appearance controls', () => {
     expect(preferencePatch('scheme', 'dark')).toEqual({ colorScheme: 'dark' })
     expect(preferencePatch('palette', 'mono')).toEqual({ color: ['#3983b8'] })
     expect(preferencePatch('viewport', 'document')).toEqual({ fitPadding: null, fitMaxScale: null, minScale: null, maxScale: null })
+  })
+})
+
+describe('layout switching regression', () => {
+  it('renders root children on both sides, right only, or below using the resolved layout', () => {
+    const source = '# Root\n## Alpha\n- One\n## Beta\n- Two\n## Gamma\n- Three\n## Delta\n- Four'
+    const { root } = parse(source)
+    const sizes = new Map<string, { width: number; height: number }>()
+    const visit = (node: typeof root) => { sizes.set(node.id, { width: 80, height: 24 }); node.children.forEach(visit) }
+    visit(root)
+    expect(root.children.length).toBe(4)
+    const folded = new Set([root.children[0]!.id])
+    for (const name of ['tree', 'two-sided', 'org-chart']) {
+      const { options, warnings } = resolve(defaultPreferences, name, 'auto', source)
+      expect(warnings).toEqual([])
+      expect(options.layout?.name).toBe(name)
+      const result = options.layout!.layout(root, { sizes, folded })
+      const rootRect = result.byId.get(root.id)!.rect
+      const children = root.children.map(node => result.byId.get(node.id)!.rect)
+      if (name === 'two-sided') {
+        expect(children.some(rect => rect.x < rootRect.x)).toBe(true)
+        expect(children.some(rect => rect.x > rootRect.x)).toBe(true)
+      } else if (name === 'tree') expect(children.every(rect => rect.x > rootRect.x)).toBe(true)
+      else expect(children.every(rect => rect.y > rootRect.y)).toBe(true)
+      expect(result.byId.has(root.children[0]!.children[0]!.id)).toBe(false)
+    }
+  })
+  it('clears stale viewport atomically with layout while retaining folded IDs and source', () => {
+    let source = patchMarkdownState('# Root\n## Branch\n- Leaf', { markmap: { layout: 'tree', theme: 'cards' }, reading: { viewport: [1, 20, 30], collapsed: ['branch'] } })
+    for (const layout of ['two-sided', 'org-chart', 'tree', 'document']) {
+      source = patchMarkdownState(source, layoutSelectionPatch(layout)!)
+      const state = readDocumentState(source)
+      expect(savedAppearance(state.markmap).layout).toBe(layout)
+      expect(state.reading.viewport).toBeUndefined()
+      expect(state.reading.collapsed).toEqual(['branch'])
+      expect(state.markmap.theme).toBe('cards')
+      expect(source).toContain('# Root\n## Branch\n- Leaf')
+      source = patchMarkdownState(source, { reading: { viewport: [1, 20, 30] } })
+    }
+    expect(layoutSelectionPatch('invalid')).toBeUndefined()
   })
 })

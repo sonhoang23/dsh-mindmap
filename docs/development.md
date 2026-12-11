@@ -56,6 +56,8 @@ Source-level tests cover frontmatter precedence, bounded presets, opening Level,
 5. Try invalid theme, spacing, color and unknown option keys; warnings must appear without raw option values, disappear on correction, and not change Markdown. Check screen-reader access.
 6. Repeat with Better Sidebar enabled, then disable it again. Record DSH version, desktop browser, iOS/Android browser, results and screenshots. No live acceptance is implied by this checklist.
 
+7. On desktop and a compact/mobile panel, pan/zoom and fold one branch of a map with at least four root children. Switch Tree → Two-sided → Org chart → Tree → Theo file. Each change fits the new bounds, keeps folds, and shows both sides in Two-sided. Repeat with a single root child (one side is expected), rapid switches, and change while in Markdown then return. Verify zoom/pan after switching, SVG/PNG, saved layout/viewport after reload and native read-only export. Run with Better Sidebar disabled first, then enabled. Live results pending.
+
 ## Persistent reading state acceptance
 
 See [the accepted design](./persistent-mindmap-state.md). Run pnpm check, then test with the built client in the actual DSH profile; source tests are not live acceptance.

@@ -7,7 +7,7 @@ import type { FoldTreeNode } from './mobile.ts'
 import { toSVGString } from '@markmap/render'
 import { toPNG } from '@markmap/canvas'
 import { exportAdaptivePng } from './png-export.ts'
-import { applyInitialLevel, defaultPreferences, exportScheme, initialLevels, readInitialLevel, resolveViewerOptions, visibleWarnings, savedAppearance, preferencePatch } from './viewer-options.ts'
+import { applyInitialLevel, defaultPreferences, exportScheme, initialLevels, readInitialLevel, resolveViewerOptions, visibleWarnings, savedAppearance, preferencePatch, layoutSelectionPatch } from './viewer-options.ts'
 import type { InitialLevel, ViewerPreferences, ViewOptions } from './viewer-options.ts'
 
 
@@ -180,6 +180,7 @@ export function MindmapPanel(props: MindmapPanelProps) {
   const [controlsVisible, setControlsVisible] = useState(true)
   const focusTransitionUntil = useRef(0)
   const readingTimer = useRef<number | undefined>(undefined)
+  const layoutFitRequest = useRef<{ path: string; epoch: number } | undefined>(undefined)
   const menuOpenRef = useRef(false)
   const focusButtonRef = useRef<HTMLButtonElement | null>(null)
   const compact = compactPanel || focusMode
@@ -523,7 +524,14 @@ export function MindmapPanel(props: MindmapPanelProps) {
     // Override only the effective in-memory view through Markmap's public API.
     const mm = element.mm
     if (!mm) return
-    mm.setOptions(resolved.options)
+    const request = layoutFitRequest.current
+    const refit = request?.path === path && request.epoch === mapEpoch
+    // Layout coordinates are not interchangeable. Do not persist a zoom emitted
+    // while the renderer is still applying the new layout.
+    const wasRestoring = restoring.current
+    if (refit) restoring.current = true
+    try { mm.setOptions(resolved.options) }
+    finally { restoring.current = wasRestoring }
     setWarnings(visibleWarnings([...(element.warnings ?? []), ...resolved.warnings]))
     if (frame) {
       restoring.current = true
@@ -545,13 +553,25 @@ export function MindmapPanel(props: MindmapPanelProps) {
       interacted.current = false
       applyInitialLevel(mm, initialLevel)
       if (reading.current.collapsed !== undefined) mm.setFoldedIds(reading.current.collapsed, { animate: false })
-      if (camera.current) {
+      if (refit) {
+        // Fit below, after restoring the initial folds.
+      } else if (camera.current) {
         // The element's initial fit has already run. ResizeObserver retries
         // when the initially hidden panel becomes measurable.
         restoreCamera(mm, camera.current)
       } else if (compact && mobilePreferences.mode === 'reading' && reading.current.collapsed === undefined) frameReading(mm)
       else mm.fit()
     }
+    if (refit) {
+      layoutFitRequest.current = undefined
+      window.clearTimeout(readingTimer.current)
+      camera.current = undefined
+      interacted.current = true
+      // setOptions computes the final layout synchronously. fit() uses those
+      // bounds and its zoom events persist the new camera, including animated fit.
+      // Existing folds remain intact; if the panel is hidden Markmap defers Fit.
+      mm.fit()
+    } else if (request) layoutFitRequest.current = undefined
   }, [view, draft, preferences, layout, nodeWidth, autoWidth, initialLevel, path, mapEpoch])
 
 
@@ -1045,8 +1065,16 @@ export function MindmapPanel(props: MindmapPanelProps) {
     else mm.fit()
   }
   const changeLayout = (value: string) => {
+    if (value === layout) return
+    const patch = layoutSelectionPatch(value)
+    if (!patch) return
+    window.clearTimeout(readingTimer.current)
+    camera.current = undefined
+    layoutFitRequest.current = { path, epoch: mapEpoch }
     setLayout(value as typeof layout)
-    queueState({ markmap: { layout: value === 'document' ? null : value } })
+    // Clear the incompatible saved camera in the same patch as the layout. If
+    // the app closes before Fit emits a zoom event, reopening fits the new map.
+    queueState(patch)
     setMobileMenuOpen(false)
   }
   const layoutSelect = () => h('select', {

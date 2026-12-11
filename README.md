@@ -59,7 +59,7 @@ The map opens automatically. Use DSH's document viewer menu to switch back to Ma
 
 ### Viewer customization
 
-Open **Tùy chỉnh** on desktop or **⋯** on compact panels to choose width, layout, themes, palettes, spacing and Fit/Zoom settings. Supported choices are restored from the Markdown frontmatter; selecting a default removes that managed setting. Opening Level applies on the next open/reload (root depth 0), unless an exact saved fold snapshot takes precedence. The regular Level action folds immediately. Both image exports use the effective light/dark appearance at download time. Large PNGs are automatically scaled to fit a bounded canvas and retried at lower resolution on known canvas failures; use SVG for lossless zoom. See [acceptance checks](./docs/development.md#viewer-options-acceptance).
+Open **Tùy chỉnh** on desktop or **⋯** on compact panels to choose width, layout, themes, palettes, spacing and Fit/Zoom settings. Changing layout automatically fits the new drawing without unfolding branches; the old viewport is invalidated. Supported choices are restored from the Markdown frontmatter; selecting a default removes that managed setting. Opening Level applies on the next open/reload (root depth 0), unless an exact saved fold snapshot takes precedence. The regular Level action folds immediately. Both image exports use the effective light/dark appearance at download time. Large PNGs are automatically scaled to fit a bounded canvas and retried at lower resolution on known canvas failures; use SVG for lossless zoom. See [acceptance checks](./docs/development.md#viewer-options-acceptance).
 
 ### Persistent reading state (unreleased)
 

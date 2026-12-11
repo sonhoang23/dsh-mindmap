@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased — Layout switch framing
+
+- Fit the new Tree / Two-sided / Org chart layout immediately after applying renderer options; retain folds and clear stale world-space viewport in the same Markdown state patch. Add layout geometry and persistence regression tests; live DSH verification pending.
+
 ## Unreleased — Direct Interaction redesign (MM-DIRECT)
 
 - Enlarge inline text fields independently of node zoom: preferred 360px+ desktop width, near-full compact width, minimum three visible label rows, content-responsive height, 16px text and separate Apply/Cancel footer. Clamp to visual viewport; scroll long text without adding Markdown line breaks.
