@@ -130,3 +130,18 @@ export function reconcileStatePatch(base: string, draft: string, pending: StateP
     reading: unchanged(before.reading, after.reading, pending.reading),
   }
 }
+
+/** Relations are explicit content edits, not automatic reading-state patches. */
+export function readRelationMetadata(source: string): unknown {
+  return record(documentOf(split(source).header).toJS({ maxAliasCount: 100 })).dshRelations
+}
+export function writeRelationMetadata(source: string, value: unknown): string {
+  const parts = split(source), doc = documentOf(parts.header)
+  if (value === undefined) {
+    if (!doc.has('dshRelations')) return source
+    doc.delete('dshRelations')
+  } else doc.set('dshRelations', value)
+  return parts.bom + (parts.opening || '---' + parts.eol) +
+    doc.toString({ lineWidth: 0 }).replace(/\n/g, parts.eol) +
+    (parts.closing || '---' + parts.eol + parts.eol) + parts.body
+}
