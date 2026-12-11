@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased — False save conflict regression
+
+- Refresh timestamp-only CAS tokens after verifying full source bytes in both legacy and sidecar saves; share a per-open legacy baseline across autosave and content save. Retry one host CAS conflict only if the actual content is unchanged; preserve real conflict protection.
+
 ## Unreleased — Clean Markdown + JSON sidecar (P08–P13)
 
 - Add automatic relation UUIDs, clean Markdown projection, versioned companion JSON, guarded paired persistence and staged recovery. Explicit legacy migration, native pair import/export, Better Sidebar create/copy actions. Atomic host rename/move/delete unavailable; live acceptance pending.
