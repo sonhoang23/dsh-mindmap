@@ -76,3 +76,5 @@ Progress is by verified tasks, not estimates. Add evidence under each session in
 See [DIRECT-INTERACTION.md](DIRECT-INTERACTION.md) for DI1–DI5, all LIVE_PENDING after CI 48270071739 (99 tests). Existing 34-task baseline counts unchanged; real DI and baseline host acceptance, then release, remain outstanding.
 
 - DI6: larger inline editor, CI 48274293036 passed 102/102; LIVE_PENDING (desktop feedback addressed in source; mobile not tested).
+
+- DI9 / DI-A12: local TypeScript check, threaded Vitest (143/143 across 23 files), build and client bundle audit passed. The default `pnpm run check` invocation could not spawn Vitest fork workers (`spawn EPERM`) in the sandbox; all script stages passed separately with the thread pool. Generated `lib/client.js` updated. Accent-insensitive matching covers Vietnamese marks and `đ/Đ`, including decomposed input; live keyboard/screen-reader/mobile acceptance remains pending. Upstream CI 48737259718 passed on 5d816e0; Git fetch remains unavailable without credentials.

@@ -7,6 +7,8 @@ export interface MoveTargetOption {
 
 function visibleLabel(node:SourceNode):string{return node.rawLabel?.trim()||node.alias?.trim()||`(${node.kind})`}
 
+function searchKey(value:string):string{return value.normalize('NFKD').replace(/\p{M}/gu,'').replace(/[Đđ]/g,'d').toLowerCase()}
+
 function segmentLabels(map:NodeSourceMap):Map<string,string>{
   const labels=new Map(map.nodes.map(node=>[node.ref.id,visibleLabel(node)]))
   const markDuplicates=(siblings:SourceNode[])=>{
@@ -46,12 +48,12 @@ export function findMoveTargets(map:NodeSourceMap,from:NodeRef,query=''):MoveTar
   if(from.revision!==map.revision)return []
   const source=map.byId.get(from.id)
   if(!source)return []
-  const needle=query.trim().normalize('NFKC').toLowerCase()
+  const needle=searchKey(query.trim())
   const labelsByNode=segmentLabels(map)
   return map.nodes.flatMap(node=>{
     if(node.ref.id===source.ref.id||node.path.length>source.path.length&&source.path.every((part,index)=>node.path[index]===part))return []
     const label=breadcrumb(map,node,labelsByNode)
-    if(needle&&!label.normalize('NFKC').toLowerCase().includes(needle))return []
+    if(needle&&!searchKey(label).includes(needle))return []
     return [{ref:node.ref,label}]
   })
 }

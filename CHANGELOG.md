@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased — Accent-insensitive move search
+
+- Search branch-move destinations without typing Vietnamese or other canonical diacritics; preserve the original breadcrumb labels and safe move validation.
+
 ## Unreleased — False save conflict regression
 
 - Refresh timestamp-only CAS tokens after verifying full source bytes in both legacy and sidecar saves; share a per-open legacy baseline across autosave and content save. Retry one host CAS conflict only if the actual content is unchanged; preserve real conflict protection.

@@ -56,6 +56,7 @@ All cases are TODO until evidence is recorded. Automated CI and live acceptance 
 | DI-A08 | Apply/blur then save/export, external edit, reopen | Latest shared draft written only via existing permitted callback or exported copy; manual YAML and reading state preserved; conflict retains draft |
 | DI-A10 | Keyboard-only movement: focus handle, choose target and before/child/after, apply/cancel, then undo | Controls reachable and announced; valid move creates one undo step; invalid/stale move leaves Markdown unchanged; pointer drag/pan unchanged |
 | DI-A11 | Search move targets in a large map with duplicate labels | Search matches label and ancestor path; duplicate destinations are distinguishable; no-match state is clear; valid move and undo remain correct |
+| DI-A12 | Search accented/Vietnamese labels with diacritics omitted | Matches case/diacritic-insensitively (including đ/Đ); displayed names, source Markdown, validated move and undo remain unchanged |
 
 Automated evidence: CI 48269359970 passed 96 tests; first drag CI 48269819409 failed optional hit node ID type and was corrected in 6ae4ff6; [CI 48270071739](https://github.com/sonhoang23/dsh-mindmap/actions/runs/48270071739) passed 99/99, 15 test files, typecheck/build/bundle audit. Pure tests cover spatial geometry, viewport bounds, shortcut policy, exact-source before/after/child drag, descendant remap, stale/cycle/root/no-op. No browser/DSH interaction tests run; all DI live cases remain pending.
 

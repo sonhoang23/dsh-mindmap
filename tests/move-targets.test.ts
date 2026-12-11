@@ -39,6 +39,14 @@ describe('searchable move destinations',()=>{
     expect(findMoveTargets(map,moving.ref,'nested')).toEqual([])
   })
 
+  it('matches accented labels with or without Vietnamese diacritics',()=>{
+    const vietnamese=buildNodeSourceMap('# Gốc\n## Kiến thức\n### Định hướng\n- moving\n',0)
+    const sourceNode=vietnamese.nodes.find(node=>node.rawLabel==='moving')!
+    expect(findMoveTargets(vietnamese,sourceNode.ref,'kien thuc').map(target=>target.label)).toContain('Gốc › Kiến thức')
+    expect(findMoveTargets(vietnamese,sourceNode.ref,'dinh huong').map(target=>target.label)).toContain('Gốc › Kiến thức › Định hướng')
+    expect(findMoveTargets(vietnamese,sourceNode.ref,'kiến thuc').map(target=>target.label)).toContain('Gốc › Kiến thức')
+  })
+
   it('excludes the source and its descendants and rejects stale refs',()=>{
     const targets=findMoveTargets(map,moving.ref)
     expect(targets.some(target=>target.ref.id===moving.ref.id)).toBe(false)
