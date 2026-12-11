@@ -7,3 +7,6 @@ Owner approved P01–P06 on 2026-12-11. Target main; existing MM-EDITOR live gat
 - P05: research graph-aware positioning. Markmap Layout contract requires tree parent/direction; arbitrary graph needs cycle/component handling. Do not replace layouts or claim true multi-parent automatic positioning until verified.
 - P06: shared SVG/PNG geometry, regression and native-first desktop/mobile acceptance.
 Storage: top-level dshRelations v1. Guard against ambiguous raw edits; require explicit reset/recovery. Approved scoped exception to no extra persisted IDs in MM-EDITOR. No sidecar, no new dependency, no release.
+
+## P05 design decision
+Use public Layout API; retain structural parent constraints and add directed relation constraints only if they do not create a cycle, then rank and pack columns. Bidirectional/unarrowed links do not constrain rank. Use deterministic order, cap 1500 visible nodes / 128 ranks and fallback Tree. Opt-in flag in managed reading state preserves portable Markmap layout. Not a general-purpose DAG editor or optimal crossing minimizer.

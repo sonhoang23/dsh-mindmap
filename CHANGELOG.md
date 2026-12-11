@@ -3,7 +3,7 @@
 ## Unreleased — Connected Mindmap
 
 - Add Markdown-backed cross-links with guarded relation anchors, dashed/solid/dotted lines, arrows, color, label, convergence and feedback cycles.
-- Add visual relation editing, selection and visibility controls; reuse source history and remap visual tree edits. Include visible relations in SVG/PNG exports. Graph-aware automatic positioning and live acceptance remain pending.
+- Add visual relation editing, selection and visibility controls; reuse source history and remap visual tree edits. Include visible relations in SVG/PNG exports. Add opt-in experimental graph-aware column ranking with deterministic cycle rejection and a bounded Tree fallback. Live acceptance remains pending.
 
 ## Unreleased — Layout switch framing
 

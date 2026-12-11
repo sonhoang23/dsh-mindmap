@@ -20,6 +20,7 @@ import type { RelationCommand } from './relations.ts'
 import { RelationOverlay } from './relation-overlay.tsx'
 import { RelationEditor } from './relation-editor.tsx'
 import { withRelations } from './relation-geometry.ts'
+import { connectedLayout } from './relation-layout.ts'
 import { buildNodeSourceMap } from './node-source-map.ts'
 import type { NodeRef } from './node-source-map.ts'
 import { executeNodeCommand } from './node-editor.ts'
@@ -179,6 +180,7 @@ export function MindmapPanel(props: MindmapPanelProps) {
   const [view, setView] = useState<'mindmap' | 'markdown'>('mindmap')
   const [opening] = useState(() => readDocumentState(content))
   const [layout, setLayout] = useState(() => savedAppearance(opening.markmap).layout)
+  const [graphLayout,setGraphLayout]=useState(opening.reading.graphLayout===true)
   const [nodeWidth, setNodeWidth] = useState(() => savedAppearance(opening.markmap).width)
   const [compactPanel, setCompactPanel] = useState(() => window.innerWidth <= 640)
   const panelRef = useRef<HTMLDivElement | null>(null)
@@ -400,6 +402,7 @@ export function MindmapPanel(props: MindmapPanelProps) {
     const appearance = savedAppearance(next.markmap)
     appearanceEdits.current = {}
     reading.current = next.reading
+    setGraphLayout(next.reading.graphLayout===true)
     camera.current = next.reading.viewport
     setPreferences(appearance.preferences)
     setLayout(appearance.layout)
@@ -546,7 +549,7 @@ export function MindmapPanel(props: MindmapPanelProps) {
     // while the renderer is still applying the new layout.
     const wasRestoring = restoring.current
     if (refit) restoring.current = true
-    try { mm.setOptions(resolved.options) }
+    try { mm.setOptions(graphLayout?{...resolved.options,layout:connectedLayout(relations.links)}:resolved.options) }
     finally { restoring.current = wasRestoring }
     setWarnings(visibleWarnings([...(element.warnings ?? []), ...resolved.warnings]))
     if (frame) {
@@ -588,7 +591,7 @@ export function MindmapPanel(props: MindmapPanelProps) {
       // Existing folds remain intact; if the panel is hidden Markmap defers Fit.
       mm.fit()
     } else if (request) layoutFitRequest.current = undefined
-  }, [view, draft, preferences, layout, nodeWidth, autoWidth, initialLevel, path, mapEpoch])
+  }, [view, draft, preferences, layout, graphLayout, nodeWidth, autoWidth, initialLevel, path, mapEpoch])
 
 
   // Subscribe to the public renderer events (not private SVG DOM state).
@@ -846,7 +849,9 @@ export function MindmapPanel(props: MindmapPanelProps) {
       if(source===map.source)return true
       history.context(editContext())
       const frame:EditFrame={...history.current,source}
-      history.commit(frame);applyEditFrame(frame,false);return true
+      history.commit(frame);applyEditFrame(frame,false)
+      if(graphLayout){layoutFitRequest.current={path,epoch:mapEpoch};camera.current=undefined;queueState({reading:{viewport:null}})}
+      return true
     }catch(error){setFeedback('Không thể sửa liên kết: '+String(error));return false}
   }
   const runNodeCommand = (ref: NodeRef, command: NodeCommand) => {
@@ -997,6 +1002,7 @@ export function MindmapPanel(props: MindmapPanelProps) {
       const nextState = readDocumentState(effective)
       const appearance = savedAppearance(nextState.markmap)
       setLayout(appearance.layout)
+      setGraphLayout(nextState.reading.graphLayout===true)
       setNodeWidth(appearance.width)
       setPreferences(appearance.preferences)
       if (JSON.stringify(readDocumentState(saved).reading) !== JSON.stringify(readDocumentState(draft).reading)) {
@@ -1101,28 +1107,29 @@ export function MindmapPanel(props: MindmapPanelProps) {
     else mm.fit()
   }
   const changeLayout = (value: string) => {
-    if (value === layout) return
-    const patch = layoutSelectionPatch(value)
+    if (value === (graphLayout?'graph':layout)) return
+    const patch = value==='graph'?{reading:{graphLayout:true,viewport:null}}:layoutSelectionPatch(value)
     if (!patch) return
     window.clearTimeout(readingTimer.current)
     camera.current = undefined
     layoutFitRequest.current = { path, epoch: mapEpoch }
-    setLayout(value as typeof layout)
-    // Clear the incompatible saved camera in the same patch as the layout. If
-    // the app closes before Fit emits a zoom event, reopening fits the new map.
-    queueState(patch)
+    setGraphLayout(value==='graph')
+    if(value!=='graph')setLayout(value as typeof layout)
+    // Keep the compatible Markmap layout as fallback for other readers.
+    queueState({...patch,reading:{...patch.reading,graphLayout:value==='graph'?true:null}})
     setMobileMenuOpen(false)
   }
   const layoutSelect = () => h('select', {
     'aria-label': 'Bố cục sơ đồ',
     title: 'Bố cục sơ đồ',
-    value: layout,
+    value: graphLayout?'graph':layout,
     onChange: (e: { target: { value: string } }) => changeLayout(e.target.value),
   },
     h('option', { value: 'document' }, 'Theo file / mặc định'),
     h('option', { value: 'tree' }, 'Tree'),
     h('option', { value: 'two-sided' }, 'Two-sided'),
     h('option', { value: 'org-chart' }, 'Org chart'),
+    h('option', { value: 'graph' }, 'Connected graph (thử nghiệm)'),
   )
   const nodeWidthSelect = () => h('select', {
     'aria-label': 'Chiều rộng node',
@@ -1168,7 +1175,7 @@ export function MindmapPanel(props: MindmapPanelProps) {
     h('p', { className: 'dsh-mindmap-settings-note' }, 'Minimal không dùng bảng màu nhánh. Các node sâu hơn kế thừa màu của cấp đã chọn.'),
     selectPreference('levelGap', 'Khoảng cách cấp', [['40', 'Gọn (40px)'], ['80', 'Chuẩn (80px)'], ['120', 'Rộng (120px)']]),
     selectPreference('siblingGap', 'Khoảng cách nhánh cùng cấp', [['2', 'Gọn (2px)'], ['5', 'Chuẩn (5px)'], ['12', 'Rộng (12px)']]),
-    h('p', { className: 'dsh-mindmap-settings-note' }, 'Org chart dùng khoảng cách cùng cấp gấp 3 lần.'),
+    h('p', { className: 'dsh-mindmap-settings-note' }, 'Org chart dùng khoảng cách cùng cấp gấp 3 lần. Connected graph xếp cột theo liên kết một chiều, bỏ ràng buộc vòng lặp; sơ đồ rất lớn tự dùng Tree.'),
     h('label', null, 'Level khi mở (gốc = 0)',
       h('select', {
         'aria-label': 'Level khi mở hoặc nạp lại file',
@@ -1220,12 +1227,13 @@ export function MindmapPanel(props: MindmapPanelProps) {
       if (!window.confirm('Xóa các tùy chọn Markmap được quản lý và trạng thái đọc của file này?')) return
       setPreferences(defaultPreferences)
       setLayout('document')
+      setGraphLayout(false)
       setNodeWidth('auto')
       setInitialLevel('document')
       setMobilePreferences(previous => ({ ...previous, mode: readMobilePreferences().mode }))
       queueState({ markmap: { wrapWidth: null, layout: null, theme: null, colorScheme: null, color: null,
         colorDepth: null, levelGap: null, siblingGap: null, fitPadding: null, fitMaxScale: null, minScale: null, maxScale: null },
-        reading: { viewport: null, collapsed: null, level: null, mode: null } })
+        reading: { viewport: null, collapsed: null, level: null, mode: null, graphLayout:null } })
       camera.current = undefined
       interacted.current = false
       setMapEpoch(epoch => epoch + 1)
@@ -1255,6 +1263,7 @@ export function MindmapPanel(props: MindmapPanelProps) {
     const next = readDocumentState(source)
     const appearance = savedAppearance(next.markmap)
     reading.current = next.reading
+    setGraphLayout(next.reading.graphLayout===true)
     camera.current = next.reading.viewport
     setPreferences(appearance.preferences)
     setLayout(appearance.layout)
