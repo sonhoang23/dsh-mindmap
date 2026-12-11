@@ -13,10 +13,12 @@ export function mayHaveRelations(source:string):boolean{
 type TextNode=AstNode & {value?:string}
 /** Only a literal terminal marker in a real heading or first single-line
  * list label is stripped. Source offsets remain unchanged. */
-export function relationAliasPlugin(markers?:WeakMap<AstNode,AliasMarker>,exactSource?:string){
+export function relationAliasPlugin(markers?:WeakMap<AstNode,AliasMarker>,exactSource?:string|(()=>string)){
   return ()=>{
     return (tree:unknown,file:{value?:unknown})=>{
-      const source=exactSource??(typeof file.value==='string'?file.value:'')
+      // Markmap runs unified on an AST without the original VFile. The host
+      // must supply the exact rendered Markdown (or a current-source getter).
+      const source=typeof exactSource==='function'?exactSource():exactSource??(typeof file.value==='string'?file.value:'')
       if(!usesCompactRelations(source))return
       const shift=source.startsWith('\uFEFF')?1:0
       const strip=(block:AstNode)=>{

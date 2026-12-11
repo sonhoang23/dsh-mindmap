@@ -20,3 +20,5 @@ Known limits: one structural Markdown parent; relation-local anchors with guarde
 P07 owner approved. Compact model, public parser plugin and renderer integration implemented; visual structural safeguards, tests and CI pending. Existing live gates unchanged.
 
 P07 structural safeguards, compact visual commands, fixture and automated regressions added. Final CI pending; native/mobile acceptance remains open.
+
+P07 CI 48734286285: 121/122 tests, renderer identity mismatch because upstream parse runs unified without original VFile. Fix: supply exact Markdown via stable renderer-source getter, updated before assigning element.markdown; re-run full checks.

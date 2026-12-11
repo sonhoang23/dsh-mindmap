@@ -214,6 +214,7 @@ export function MindmapPanel(props: MindmapPanelProps) {
   const mobileMenuButtonRef = useRef<HTMLButtonElement | null>(null)
   const mapRef = useRef<MapElement | null>(null)
   const initializedMap = useRef<MapElement | null>(null)
+  const parserSource=useRef('')
   const dirty = draft !== saved
   const historyRef = useRef<EditHistory | null>(null)
   if (!historyRef.current) historyRef.current = new EditHistory({ source: content, folded: opening.reading.collapsed ?? [] })
@@ -533,11 +534,11 @@ export function MindmapPanel(props: MindmapPanelProps) {
     try { optionSource = patchMarkdownState(draft, { markmap: appearanceEdits.current }) }
     catch { /* Invalid frontmatter cannot be safely saved; keep rendering. */ }
     const resolved = resolveViewerOptions(optionSource, preferences, layout, nodeWidth, autoWidth)
-    if (initial) { element.parseOptions={plugins:[relationAliasPlugin()]};element.options = { wrapWidth: autoWidth } }
+    if (initial) { element.parseOptions={plugins:[relationAliasPlugin(undefined,()=>parserSource.current)]};element.options = { wrapWidth: autoWidth } }
     const frame = restoreFrame.current?.source === draft ? restoreFrame.current : undefined
     if (initial || renderedDraft.current !== draft) {
       if (frame) restoring.current = true
-      try { element.markdown = draft; renderedDraft.current = draft }
+      try { parserSource.current=draft; element.markdown = draft; renderedDraft.current = draft }
       finally { if (frame) restoring.current = false }
     }
     // The element has already parsed the source and applied document options.

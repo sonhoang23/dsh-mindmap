@@ -17,9 +17,14 @@ describe('human-friendly Markdown relations',()=>{
     expect(state.format).toBe('compact')
     expect(state.links.map(e=>[e.from,e.to,e.style])).toEqual([['knowledge','product','solid'],['skill','product','solid'],['tools','product','solid'],['product','knowledge','dashed']])
     expect(m.nodes.map(n=>n.rawLabel)).toEqual(['Modern Freedom','Kiến thức','Kỹ năng','Công cụ','Sản phẩm số'])
-    const render=parse(source,{plugins:[relationAliasPlugin()]})
+    let renderedSource=source
+    const renderPlugin=relationAliasPlugin(undefined,()=>renderedSource)
+    const render=parse(source,{plugins:[renderPlugin]})
     expect(render.root.children.map(n=>n.id)).toEqual(m.nodes.slice(1).map(n=>n.ref.id))
     expect(JSON.stringify(render.root.children.map(n=>n.content))).not.toContain('{#')
+    renderedSource=source.replace('Kiến thức {#knowledge}','Đọc {#knowledge}')
+    const updated=parse(renderedSource,{plugins:[renderPlugin]})
+    expect(updated.root.children.map(n=>n.id)).toEqual(map(renderedSource).nodes.slice(1).map(n=>n.ref.id))
     expect(state.links[0]).toMatchObject({arrow:'one',color:'#d58a37',label:''})
   })
   it('supports list aliases, duplicate labels, closing heading markers and CRLF',()=>{
