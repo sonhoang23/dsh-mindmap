@@ -1,4 +1,4 @@
-import { createElement as h, useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { createElement as h, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { editableNodeNotes } from './node-editor.ts'
 import type { NodeCommand } from './node-editor.ts'
 import type { NodeRef, NodeSourceMap } from './node-source-map.ts'
@@ -6,6 +6,7 @@ import type { EditorShortcut } from './editor-shortcuts.ts'
 import type { AdvancedAction } from './advanced-node-editor.ts'
 import { inlineEditorRect, intersects, placeOverlay } from './editor-geometry.ts'
 import type { DropPosition, DropPreview, EditorGeometry, Rect } from './editor-geometry.ts'
+import { findMoveTargets } from './move-targets.ts'
 
 export type EditorRequest = { action: EditorShortcut | 'updateNotes' | 'deletePromote' | 'more'; sequence:number }
 interface Props {
@@ -40,12 +41,13 @@ export function NodeEditorUI(p:Props) {
   const [picker,setPicker]=useState(false)
   const [moveMode,setMoveMode]=useState(false)
   const [moveTarget,setMoveTarget]=useState('')
+  const [moveQuery,setMoveQuery]=useState('')
   const [movePosition,setMovePosition]=useState<DropPosition>('child')
   const [error,setError]=useState('')
   const textRef=useRef<HTMLTextAreaElement|null>(null)
   const formRef=useRef<HTMLFormElement|null>(null)
   const menuRef=useRef<HTMLDivElement|null>(null)
-  const moveTargetRef=useRef<HTMLSelectElement|null>(null)
+  const moveQueryRef=useRef<HTMLInputElement|null>(null)
   const composing=useRef(false)
   const suppressDragClick=useRef(false)
   const dragPointer=useRef<{id:number;startX:number;startY:number;handle:HTMLButtonElement;moved:boolean}|undefined>()
@@ -140,7 +142,7 @@ export function NodeEditorUI(p:Props) {
      document.addEventListener('pointerdown',outside);document.addEventListener('keydown',esc)
      return()=>{document.removeEventListener('pointerdown',outside);document.removeEventListener('keydown',esc)}
    },[more,picker,moveMode])
-  useLayoutEffect(()=>{if(moveMode)moveTargetRef.current?.focus()},[moveMode])
+  useLayoutEffect(()=>{if(moveMode)moveQueryRef.current?.focus()},[moveMode])
   const btn=(text:string,label:string,action:()=>void,disabled=false,extra:Record<string,unknown>={})=>h('button',{type:'button',title:label,'aria-label':label,onClick:action,disabled,...extra},text)
   const view=p.geometry.viewport,anchor=p.geometry.anchor
   const visible=Boolean(anchor&&intersects(anchor,view))
@@ -148,7 +150,7 @@ export function NodeEditorUI(p:Props) {
   const menu=placeOverlay(view,anchor,p.compact?270:248,285,'menu')
   const moveBox=placeOverlay(view,anchor,p.compact?280:264,240,'menu')
   const inputBox=input?inlineEditorRect(p.geometry,input.mode,input.value,p.compact,Boolean(error)):undefined
-  const moveTargets=node&&p.map?p.map.nodes.filter(candidate=>candidate.ref.id!==node.ref.id&&!(candidate.path.length>node.path.length&&node.path.every((part,index)=>candidate.path[index]===part))):[]
+  const moveTargets=useMemo(()=>node&&p.map&&moveMode?findMoveTargets(p.map,node.ref,moveQuery):[],[node?.ref.id,node?.ref.revision,p.map,moveMode,moveQuery])
   return h('div',{className:'dsh-mm-direct-layer','aria-label':'Công cụ chỉnh sửa trực tiếp'},
     h('div',{className:'dsh-mm-global-editor',role:'group','aria-label':'Lịch sử và lưu'},
       btn('↶','Hoàn tác',()=>act('undo'),p.busy||!p.canUndo),
@@ -171,7 +173,7 @@ export function NodeEditorUI(p:Props) {
       btn('⋯','Thao tác nâng cao',()=>act('more'),p.busy,{'aria-expanded':more}),
       btn('⠿','Kéo nhánh, hoặc chọn node đích để di chuyển bằng bàn phím',()=>{
         if(suppressDragClick.current){suppressDragClick.current=false;return}
-        setMore(false);setPicker(false);setMoveTarget('');setMovePosition('child');setError('');setMoveMode(true)
+        setMore(false);setPicker(false);setMoveTarget('');setMoveQuery('');setMovePosition('child');setError('');setMoveMode(true)
       },!editable||root,{
         className:'dsh-mm-drag-handle',
         'aria-haspopup':'true','aria-expanded':moveMode,
@@ -196,9 +198,11 @@ export function NodeEditorUI(p:Props) {
     ):null,
     node&&!input&&moveMode?h('div',{ref:menuRef,className:'dsh-mm-direct-menu dsh-mm-move-menu',style:boxStyle(moveBox),role:'group','aria-label':'Di chuyển nhánh',onKeyDown:(e:React.KeyboardEvent<HTMLDivElement>)=>{if(e.key==='Escape'){e.preventDefault();e.stopPropagation();setMoveMode(false);p.onFocusCanvas()}}},
       h('strong',null,'Di chuyển nhánh'),
-      h('label',null,'Node đích',h('select',{ref:moveTargetRef,value:moveTarget,onChange:(e:{target:{value:string}})=>{setMoveTarget(e.target.value);setError('')},disabled:p.busy||moveTargets.length===0},
-        h('option',{value:''},moveTargets.length?'Chọn node đích':'Không có node đích hợp lệ'),
-        ...moveTargets.map(target=>h('option',{key:target.ref.id,value:target.ref.id},'　'.repeat(Math.min(10,target.path.length))+(target.rawLabel??target.kind+' (chỉ đọc)'))))),
+      h('label',null,'Tìm node theo tên hoặc nhánh',h('input',{ref:moveQueryRef,type:'search',value:moveQuery,placeholder:'Ví dụ: Beta › Shared',onChange:(e:{target:{value:string}})=>{setMoveQuery(e.target.value);setMoveTarget('')},disabled:p.busy,spellCheck:false})),
+      h('small',{role:'status'},moveTargets.length+' node phù hợp'),
+      h('label',null,'Node đích',h('select',{value:moveTarget,onChange:(e:{target:{value:string}})=>{setMoveTarget(e.target.value);setError('')},disabled:p.busy||moveTargets.length===0},
+        h('option',{value:''},moveTargets.length?'Chọn node đích':'Không có node khớp'),
+        ...moveTargets.map(target=>h('option',{key:target.ref.id,value:target.ref.id},target.label)))),
       h('label',null,'Vị trí',h('select',{value:movePosition,onChange:(e:{target:{value:string}})=>setMovePosition(e.target.value as DropPosition),disabled:p.busy},
         h('option',{value:'before'},'Trước node đích'),h('option',{value:'child'},'Làm node con'),h('option',{value:'after'},'Sau node đích'))),
       error?h('small',{className:'dsh-mm-inline-error',role:'alert'},error):null,

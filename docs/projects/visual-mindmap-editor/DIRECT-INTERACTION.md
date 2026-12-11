@@ -11,6 +11,7 @@
 | DI5 | Mobile visual viewport, regression tests, documentation, live acceptance | LIVE_PENDING |
 | DI6 | Inline editor sizing refinement | LIVE_PENDING |
 | DI7 | Keyboard-accessible branch movement | LIVE_PENDING |
+| DI8 | Searchable, ancestry-aware move destinations | LIVE_PENDING |
 
 Design: public screenRect and render/zoom/fold events drive CSS-pixel overlay. No shadow DOM edits. New node is provisional until valid text is applied, so cancel leaves Markdown/undo untouched. Leaf deletion without dialog, subtree deletion still confirms; undo available. Escape deselects canvas, then Tab traverses normally; inputs preserve native focus/IME. Keep advanced functions hidden in more menu and accessible picker available. Drag begins on dedicated handle, not canvas body, to preserve pan and pinch. All live interaction still requires DSH acceptance.
 
@@ -30,3 +31,7 @@ Owner has seen the redesigned editor on desktop and reports text field too small
 ## DI7 — Keyboard-accessible branch movement
 
 Activating the move handle by keyboard opens destination and before/child/after controls. The command uses the same source validation, relation remapping, history transaction, and focus restoration as pointer drag. Local `pnpm run check` passed 137/137 tests, typecheck, build and bundle audit; keyboard/screen-reader live acceptance remains pending.
+
+## DI8 — Searchable move destinations
+
+The move picker filters by node label or ancestor breadcrumb and shows the full path; duplicate sibling labels get numbered in place so even repeated full paths remain distinguishable. Search is local to the current source map; validated move semantics are unchanged. Automated checks and live acceptance are recorded in CHECKPOINT/ACCEPTANCE.

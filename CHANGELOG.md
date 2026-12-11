@@ -8,6 +8,10 @@
 
 - Activate the move handle by keyboard to choose a destination and before/child/after position. Reuse validated source edits, relation remapping and one-step undo; keep pointer drag and pan/pinch behavior unchanged.
 
+## Unreleased — Searchable move destinations
+
+- Search branch-move targets by node name or ancestor path; show breadcrumbs to distinguish duplicate labels and shorten long destination lists.
+
 ## Unreleased — Clean Markdown + JSON sidecar (P08–P13)
 
 - Add automatic relation UUIDs, clean Markdown projection, versioned companion JSON, guarded paired persistence and staged recovery. Explicit legacy migration, native pair import/export, Better Sidebar create/copy actions. Atomic host rename/move/delete unavailable; live acceptance pending.
