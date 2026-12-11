@@ -101,3 +101,12 @@
 
 ## 2026-12-11 — Connected Mindmap
 Owner approved scoped relation IDs/metadata in Markdown. See [Connected Mindmap plan](../connected-mindmap/PLAN.md). Relation commands share existing edit history; no change to pending MM-EDITOR live acceptance or native write permissions.
+
+## 2026-12-11 — autonomous UX and keyboard movement
+
+- Started on `main` at 8d0cbe1 with one modified generated bundle. Rebuilt and committed bundle as ee73d7b; then implemented keyboard branch movement in e5b0a29 ([DI7]). Local main contains GitHub API-confirmed upstream main 5d816e0. `git fetch origin` failed with `SEC_E_NO_CREDENTIALS`; current remote ref could not be refreshed through Git transport, and no merge was needed for the confirmed SHA.
+- UX review found the drag handle's `onClick` was empty: keyboard activation did nothing. Added destination and before/child/after controls; reuse `moveBranchTo`, relation remap and one-step history commit. Pointer drag/pan remains unchanged. Updated README EN/VI, user guide, changelog and acceptance; generated client rebuilt.
+- `pnpm run check`: PASS — typecheck, 137/137 tests, build, client bundle audit. Windows Node v24.22.3 performance smoke: 101 nodes parse 44.21ms / five edits 110.83ms; 1001 nodes 78.33ms / 255.46ms. Environment-specific smoke only, not UI latency.
+- Logs: repo has no `logs/` directory or root `*.log`. Storage checkpoint retains prior `Không thể lưu cấu hình: File đã thay đổi..` report; P13 source/tests already address timestamp-only false conflicts, and `versioned-save.test.ts` passed. No current DSH plugin runtime logs or current-HEAD GitHub Actions logs were accessible.
+- Live UI verification unavailable: Windows CUA helper failed on `System.Runtime, Version=8.0.0.0` assembly mismatch. DI-A10 keyboard/screen-reader acceptance and mobile DI-A07/A09 remain LIVE_PENDING; no release claim.
+- Next: verify DI-A10 and mobile/device flows in live DSH; inspect current CI logs after authenticated Git fetch is available.
