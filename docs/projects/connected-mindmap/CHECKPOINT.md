@@ -1,9 +1,18 @@
-# Connected Mindmap checkpoint
-Baseline c1305895df8ae4a1eb320b53b8c26bf8c02a0b1c; preceding layout CI 48713289501 passed.
-P01 model and regression source implemented, CI pending. P02–P06 pending. Live DSH gates remain open.
+# Connected Mindmap checkpoint — 2026-12-11
 
-P02–P04 source: relation geometry/overlay, accessible source/target picker, editable line properties, hide/show, shared draft/history and visual command remapping. P06 export primitives for SVG and PNG and source geometry tests added. CI and live acceptance pending. P05 research: Markmap custom layout can reposition a visible tree; true graph ranking needs cycle handling and layout-specific ports. Keep tree layout default; no graph layout claimed yet.
+Branch main. Baseline c1305895df8ae4a1eb320b53b8c26bf8c02a0b1c; preceding layout CI 48713289501 passed.
 
-P01 CI 48731904728 passed. P02–P04/P06 integration CI 48732290875 passed pnpm run check and retained bundle artifact. P05 experimental graph layout implemented, tests added, final CI pending; live desktop/mobile acceptance and release remain open.
+| Phase | Source/automated status | Evidence |
+| --- | --- | --- |
+| P01 relation model | Implemented, CI passed | 17503d5 / 48731904728 |
+| P02 renderer | Implemented, CI passed | dce9373 / 48732290875 |
+| P03 visual editor | Implemented, CI passed | dce9373 / 48732290875 |
+| P04 convergence and feedback | Implemented, CI passed | dce9373 / 48732290875 |
+| P05 experimental connected layout | Implemented, CI passed | 1f63a42 / 48732581757 |
+| P06 integration and exports | Source and automated checks passed; LIVE_PENDING | 93fc48c / 48732808527 |
 
-P06 additional source regressions: actual Markmap SVG serialization with escaped labels and folded endpoints, canvas custom primitive calls, relation edit/delete/move/undo/redo and reading metadata compatibility. Overlay caches endpoint geometry per frame. Final CI pending; real canvas PNG/browser interaction and host verification still required.
+Latest verified implementation: 93fc48cb7f2a432a31a6f6daa521f4fb246b3815. [CI 48732808527](https://github.com/sonhoang23/dsh-mindmap/actions/runs/48732808527): 115/115 tests across 18 files, typecheck, build, bundle audit and generated client artifact upload passed. Eleven new relation-specific tests cover source model, visual remap, edit/history, actual SVG serialization, canvas callback, and graph rank/fold/persistence. Canvas callback mock is not real PNG acceptance.
+
+Next: install verified build, test native Files with Better Sidebar disabled, then enabled, on desktop and real mobile. Follow [acceptance checklist](../../development.md#connected-mindmap-acceptance). Record DSH version, device, actual outcomes and screenshots. No release/version bump or generated bundle commit.
+
+Known limits: one structural Markdown parent; relation-local anchors with guarded raw tree snapshots; stale raw edits hide links until explicit recovery. Experimental graph ranking is bounded, ignores cycle constraints, and is not optimal edge routing. Fit uses Markmap tree bounds; SVG/PNG export includes relation bounds. Existing MM-EDITOR live acceptance remains pending.
