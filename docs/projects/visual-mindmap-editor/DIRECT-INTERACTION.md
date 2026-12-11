@@ -9,6 +9,8 @@
 | DI3 | Canvas-scoped Tab/Shift+Tab, spatial arrow navigation and IME handling | LIVE_PENDING |
 | DI4 | Dedicated drag handle, before/child/after destination, atomic verified move | LIVE_PENDING |
 | DI5 | Mobile visual viewport, regression tests, documentation, live acceptance | LIVE_PENDING |
+| DI6 | Inline editor sizing refinement | LIVE_PENDING |
+| DI7 | Keyboard-accessible branch movement | LIVE_PENDING |
 
 Design: public screenRect and render/zoom/fold events drive CSS-pixel overlay. No shadow DOM edits. New node is provisional until valid text is applied, so cancel leaves Markdown/undo untouched. Leaf deletion without dialog, subtree deletion still confirms; undo available. Escape deselects canvas, then Tab traverses normally; inputs preserve native focus/IME. Keep advanced functions hidden in more menu and accessible picker available. Drag begins on dedicated handle, not canvas body, to preserve pan and pinch. All live interaction still requires DSH acceptance.
 
@@ -24,3 +26,7 @@ Baseline: addf100b; prior CI 93/93, artifact workflow success. Prior user feedba
 ## DI6 — Inline editor sizing refinement
 
 Owner has seen the redesigned editor on desktop and reports text field too small; mobile not tried. Enlarge preferred width and height independent of zoom, wrap display only, 16px font, separate action footer and viewport cap. DI6 source implementation verified by [CI 48274293036](https://github.com/sonhoang23/dsh-mindmap/actions/runs/48274293036): 102/102 tests, typecheck/build/bundle audit and artifact upload. Status LIVE_PENDING; all live acceptance remains pending.
+
+## DI7 — Keyboard-accessible branch movement
+
+Activating the move handle by keyboard opens destination and before/child/after controls. The command uses the same source validation, relation remapping, history transaction, and focus restoration as pointer drag. Local `pnpm run check` passed 137/137 tests, typecheck, build and bundle audit; keyboard/screen-reader live acceptance remains pending.

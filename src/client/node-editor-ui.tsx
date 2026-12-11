@@ -5,7 +5,7 @@ import type { NodeRef, NodeSourceMap } from './node-source-map.ts'
 import type { EditorShortcut } from './editor-shortcuts.ts'
 import type { AdvancedAction } from './advanced-node-editor.ts'
 import { inlineEditorRect, intersects, placeOverlay } from './editor-geometry.ts'
-import type { DropPreview, EditorGeometry, Rect } from './editor-geometry.ts'
+import type { DropPosition, DropPreview, EditorGeometry, Rect } from './editor-geometry.ts'
 
 export type EditorRequest = { action: EditorShortcut | 'updateNotes' | 'deletePromote' | 'more'; sequence:number }
 interface Props {
@@ -26,6 +26,7 @@ interface Props {
   onDragStart(ref:NodeRef):boolean
   onDragMove(x:number,y:number):void
   onDragEnd(cancelled:boolean,x?:number,y?:number):void
+  onMove(from:NodeRef,to:NodeRef,position:DropPosition):boolean
 }
 type InputMode='rename'|'addChild'|'addSibling'|'updateNotes'
 type InputState={mode:InputMode;ref:NodeRef;value:string;original:string}
@@ -37,16 +38,22 @@ export function NodeEditorUI(p:Props) {
   const inputRef=useRef<InputState|undefined>()
   const [more,setMore]=useState(false)
   const [picker,setPicker]=useState(false)
+  const [moveMode,setMoveMode]=useState(false)
+  const [moveTarget,setMoveTarget]=useState('')
+  const [movePosition,setMovePosition]=useState<DropPosition>('child')
   const [error,setError]=useState('')
   const textRef=useRef<HTMLTextAreaElement|null>(null)
   const formRef=useRef<HTMLFormElement|null>(null)
   const menuRef=useRef<HTMLDivElement|null>(null)
+  const moveTargetRef=useRef<HTMLSelectElement|null>(null)
   const composing=useRef(false)
+  const suppressDragClick=useRef(false)
   const dragPointer=useRef<{id:number;startX:number;startY:number;handle:HTMLButtonElement;moved:boolean}|undefined>()
   const dragEnd=(cancelled:boolean,x?:number,y?:number)=>{
     const session=dragPointer.current
     if(!session)return
     dragPointer.current=undefined
+    if(!cancelled&&session.moved){suppressDragClick.current=true;window.setTimeout(()=>{suppressDragClick.current=false},0)}
     p.onDragEnd(cancelled||!session.moved,x,y)
     if(session.handle.hasPointerCapture(session.id))session.handle.releasePointerCapture(session.id)
     p.onFocusCanvas()
@@ -94,7 +101,7 @@ export function NodeEditorUI(p:Props) {
   useEffect(()=>{
     const current=inputRef.current
     if(current&&(current.ref.id!==p.selected||current.ref.revision!==p.map?.revision))close()
-    setMore(false)
+    setMore(false);setMoveMode(false);setMoveTarget('')
   },[p.selected,p.map?.revision])
   const act=(action:EditorRequest['action'])=>{
     if(action==='escape'){if(inputRef.current){close(true);return}if(more){setMore(false);p.onFocusCanvas();return}p.onSelect(undefined);return}
@@ -127,18 +134,21 @@ export function NodeEditorUI(p:Props) {
   }
   useEffect(()=>{if(p.request)act(p.request.action)},[p.request?.sequence])
   useEffect(()=>{
-    if(!more&&!picker)return
-    const outside=(e:PointerEvent)=>{const target=e.target;if(target instanceof Element&&target.closest('.dsh-mm-direct-toolbar,.dsh-mm-global-editor'))return;if(menuRef.current&&!menuRef.current.contains(target as Node)){setMore(false);setPicker(false)}}
-    const esc=(e:KeyboardEvent)=>{if(e.key==='Escape'){setMore(false);setPicker(false);p.onFocusCanvas()}}
-    document.addEventListener('pointerdown',outside);document.addEventListener('keydown',esc)
-    return()=>{document.removeEventListener('pointerdown',outside);document.removeEventListener('keydown',esc)}
-  },[more,picker])
+     if(!more&&!picker&&!moveMode)return
+     const outside=(e:PointerEvent)=>{const target=e.target;if(target instanceof Element&&target.closest('.dsh-mm-direct-toolbar,.dsh-mm-global-editor'))return;if(menuRef.current&&!menuRef.current.contains(target as Node)){setMore(false);setPicker(false);setMoveMode(false)}}
+     const esc=(e:KeyboardEvent)=>{if(e.key==='Escape'){setMore(false);setPicker(false);setMoveMode(false);p.onFocusCanvas()}}
+     document.addEventListener('pointerdown',outside);document.addEventListener('keydown',esc)
+     return()=>{document.removeEventListener('pointerdown',outside);document.removeEventListener('keydown',esc)}
+   },[more,picker,moveMode])
+  useLayoutEffect(()=>{if(moveMode)moveTargetRef.current?.focus()},[moveMode])
   const btn=(text:string,label:string,action:()=>void,disabled=false,extra:Record<string,unknown>={})=>h('button',{type:'button',title:label,'aria-label':label,onClick:action,disabled,...extra},text)
   const view=p.geometry.viewport,anchor=p.geometry.anchor
   const visible=Boolean(anchor&&intersects(anchor,view))
   const toolbar=placeOverlay(view,anchor,p.compact?288:254,p.compact?52:38,'toolbar')
   const menu=placeOverlay(view,anchor,p.compact?270:248,285,'menu')
+  const moveBox=placeOverlay(view,anchor,p.compact?280:264,240,'menu')
   const inputBox=input?inlineEditorRect(p.geometry,input.mode,input.value,p.compact,Boolean(error)):undefined
+  const moveTargets=node&&p.map?p.map.nodes.filter(candidate=>candidate.ref.id!==node.ref.id&&!(candidate.path.length>node.path.length&&node.path.every((part,index)=>candidate.path[index]===part))):[]
   return h('div',{className:'dsh-mm-direct-layer','aria-label':'Công cụ chỉnh sửa trực tiếp'},
     h('div',{className:'dsh-mm-global-editor',role:'group','aria-label':'Lịch sử và lưu'},
       btn('↶','Hoàn tác',()=>act('undo'),p.busy||!p.canUndo),
@@ -159,8 +169,12 @@ export function NodeEditorUI(p:Props) {
       btn('≡+','Thêm cùng cấp (Enter)',()=>act('addSibling'),!editable||root),
       btn('−','Xóa node (Delete)',()=>act('deleteSubtree'),!editable||root),
       btn('⋯','Thao tác nâng cao',()=>act('more'),p.busy,{'aria-expanded':more}),
-      btn('⠿','Kéo nhánh vào node khác hoặc trước/sau node',()=>{},!editable||root,{
+      btn('⠿','Kéo nhánh, hoặc chọn node đích để di chuyển bằng bàn phím',()=>{
+        if(suppressDragClick.current){suppressDragClick.current=false;return}
+        setMore(false);setPicker(false);setMoveTarget('');setMovePosition('child');setError('');setMoveMode(true)
+      },!editable||root,{
         className:'dsh-mm-drag-handle',
+        'aria-haspopup':'true','aria-expanded':moveMode,
         onPointerDown:(e:React.PointerEvent<HTMLButtonElement>)=>{
           if(e.button!==0||dragPointer.current||!p.onDragStart(node.ref))return
           e.preventDefault();e.stopPropagation();setMore(false)
@@ -180,6 +194,21 @@ export function NodeEditorUI(p:Props) {
         onLostPointerCapture:()=>dragEnd(true),
       }),
     ):null,
+    node&&!input&&moveMode?h('div',{ref:menuRef,className:'dsh-mm-direct-menu dsh-mm-move-menu',style:boxStyle(moveBox),role:'group','aria-label':'Di chuyển nhánh',onKeyDown:(e:React.KeyboardEvent<HTMLDivElement>)=>{if(e.key==='Escape'){e.preventDefault();e.stopPropagation();setMoveMode(false);p.onFocusCanvas()}}},
+      h('strong',null,'Di chuyển nhánh'),
+      h('label',null,'Node đích',h('select',{ref:moveTargetRef,value:moveTarget,onChange:(e:{target:{value:string}})=>{setMoveTarget(e.target.value);setError('')},disabled:p.busy||moveTargets.length===0},
+        h('option',{value:''},moveTargets.length?'Chọn node đích':'Không có node đích hợp lệ'),
+        ...moveTargets.map(target=>h('option',{key:target.ref.id,value:target.ref.id},'　'.repeat(Math.min(10,target.path.length))+(target.rawLabel??target.kind+' (chỉ đọc)'))))),
+      h('label',null,'Vị trí',h('select',{value:movePosition,onChange:(e:{target:{value:string}})=>setMovePosition(e.target.value as DropPosition),disabled:p.busy},
+        h('option',{value:'before'},'Trước node đích'),h('option',{value:'child'},'Làm node con'),h('option',{value:'after'},'Sau node đích'))),
+      error?h('small',{className:'dsh-mm-inline-error',role:'alert'},error):null,
+      h('div',{className:'dsh-mm-move-actions'},
+        btn('Hủy','Hủy di chuyển',()=>{setMoveMode(false);p.onFocusCanvas()},p.busy),
+        h('button',{type:'button',disabled:p.busy||!moveTarget,onClick:()=>{
+          const target=p.map?.byId.get(moveTarget)
+          if(!node||!target){setError('Chọn node đích trước khi di chuyển.');return}
+          if(p.onMove(node.ref,target.ref,movePosition)){setMoveMode(false);p.onFocusCanvas()}
+        }},'Di chuyển'))):null,
     node&&!input&&more?h('div',{ref:menuRef,className:'dsh-mm-direct-menu',style:boxStyle(menu),role:'group','aria-label':'Thao tác nâng cao'},
       h('strong',null,node.rawLabel??'Node chỉ đọc'),
       node.reason?h('small',{role:'status'},node.reason):null,
