@@ -22,7 +22,7 @@ export function graphRanks(ids:readonly string[],structural:readonly Constraint[
     while(stack.length){const n=stack.pop()!;if(n===target)return true;if(seen.has(n))continue;seen.add(n);for(const v of next.get(n)??[])stack.push(v)}
     return false
   }
-  for(const e of [...relations].sort((a,b)=>a.id.localeCompare(b.id,undefined,{numeric:true}))){
+  for(const e of relations){
     if(e.arrow!=='one'||!next.has(e.source)||!next.has(e.target)||reaches(e.target,e.source))continue
     add(e.source,e.target)
   }
