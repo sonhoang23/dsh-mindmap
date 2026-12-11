@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased — Connected Mindmap
+
+- Add Markdown-backed cross-links with guarded relation anchors, dashed/solid/dotted lines, arrows, color, label, convergence and feedback cycles.
+- Add visual relation editing, selection and visibility controls; reuse source history and remap visual tree edits. Include visible relations in SVG/PNG exports. Add opt-in experimental graph-aware column ranking with deterministic cycle rejection and a bounded Tree fallback. Live acceptance remains pending.
+
 ## Unreleased — Layout switch framing
 
 - Fit the new Tree / Two-sided / Org chart layout immediately after applying renderer options; retain folds and clear stale world-space viewport in the same Markdown state patch. Add layout geometry and persistence regression tests; live DSH verification pending.

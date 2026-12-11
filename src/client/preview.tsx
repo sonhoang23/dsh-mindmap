@@ -15,6 +15,12 @@ import { captureViewport, mergeStatePatch, patchMarkdownState, readDocumentState
 import type { StatePatch, ViewportState } from './mindmap-state.ts'
 import { EditHistory, frameForCommand } from './edit-history.ts'
 import type { EditFrame } from './edit-history.ts'
+import { changeRelation,readRelations,remapRelations } from './relations.ts'
+import type { RelationCommand } from './relations.ts'
+import { RelationOverlay } from './relation-overlay.tsx'
+import { RelationEditor } from './relation-editor.tsx'
+import { withRelations } from './relation-geometry.ts'
+import { connectedLayout } from './relation-layout.ts'
 import { buildNodeSourceMap } from './node-source-map.ts'
 import type { NodeRef } from './node-source-map.ts'
 import { executeNodeCommand } from './node-editor.ts'
@@ -67,6 +73,11 @@ export interface MindmapPanelProps {
 }
 
 const CSS = [
+  '.dsh-mm-relation-overlay {position:absolute;inset:0;width:100%;height:100%;z-index:3;pointer-events:none;overflow:hidden;}',
+  '.dsh-mm-relations-panel {position:absolute;top:56px;right:8px;width:min(330px,calc(100% - 16px));max-height:calc(100% - 68px);overflow:auto;overscroll-behavior:contain;z-index:15;box-sizing:border-box;background:var(--dsw-alias-bg-layer-1,var(--dsw-alias-bg-base,#fff));border:1px solid var(--dsw-alias-border-subtle,#8888);border-radius:8px;padding:10px;box-shadow:0 3px 14px #0003;font-size:13px;}',
+  '.dsh-mm-relations-heading,.dsh-mm-relations-row {display:flex;gap:6px;align-items:center;justify-content:space-between;}',
+  '.dsh-mm-relations-fields {display:grid;gap:7px;margin-top:8px;} .dsh-mm-relations-panel label {display:grid;gap:3px;min-width:0;} .dsh-mm-relations-row label {flex:1;} .dsh-mm-relations-panel select,.dsh-mm-relations-panel input {box-sizing:border-box;width:100%;min-width:0;} .dsh-mm-relations-panel button {min-height:30px;}',
+  '.dsh-mindmap-compact .dsh-mm-relations-panel {top:auto;bottom:8px;max-height:52%;width:calc(100% - 16px);} .dsh-mindmap-compact .dsh-mm-relations-panel button {min-height:44px;} .dsh-mindmap-compact .dsh-mm-relations-panel select,.dsh-mindmap-compact .dsh-mm-relations-panel input {font-size:16px;min-height:36px;}',
   '.dsh-mindmap {display:flex;flex:1 1 0;flex-direction:column;min-width:0;min-height:0;height:100%;overflow:hidden;position:relative;container-type:inline-size;color:var(--dsw-alias-text-primary,inherit);}',
   '.dsh-mindmap-toolbar {display:flex;flex:none;align-items:center;gap:6px;padding:9px;border-bottom:1px solid var(--dsw-alias-border-subtle,#7775);flex-wrap:wrap;}',
   '.dsh-mindmap-grow {flex:1;}',
@@ -169,6 +180,7 @@ export function MindmapPanel(props: MindmapPanelProps) {
   const [view, setView] = useState<'mindmap' | 'markdown'>('mindmap')
   const [opening] = useState(() => readDocumentState(content))
   const [layout, setLayout] = useState(() => savedAppearance(opening.markmap).layout)
+  const [graphLayout,setGraphLayout]=useState(opening.reading.graphLayout===true)
   const [nodeWidth, setNodeWidth] = useState(() => savedAppearance(opening.markmap).width)
   const [compactPanel, setCompactPanel] = useState(() => window.innerWidth <= 640)
   const panelRef = useRef<HTMLDivElement | null>(null)
@@ -208,6 +220,9 @@ export function MindmapPanel(props: MindmapPanelProps) {
   const [selectedId, setSelectedId] = useState<string | undefined>(undefined)
   const [revision, setRevision] = useState(history.revision)
   const [editing, setEditing] = useState(false)
+  const [showRelations,setShowRelations] = useState(true)
+  const [relationPanel,setRelationPanel] = useState(false)
+  const [relationEdge,setRelationEdge] = useState<string|undefined>()
   const [editorRequest, setEditorRequest] = useState<EditorRequest | undefined>()
   const [selectedLink, setSelectedLink] = useState<string | undefined>()
   const [branchClipboard,setBranchClipboard] = useState<BranchClipboard|undefined>()
@@ -219,9 +234,12 @@ export function MindmapPanel(props: MindmapPanelProps) {
   const [dragPreview,setDragPreview] = useState<DropPreview|undefined>()
   const dragSession=useRef<{map:ReturnType<typeof buildNodeSourceMap>;from:NodeRef;key?:string;result?:ReturnType<typeof moveBranchTo>}|undefined>()
   const editorMap = useMemo(() => {
-    if (!editing) return
+    if (!editing && !draft.includes('dshRelations')) return
     try { return buildNodeSourceMap(draft, revision) } catch { return undefined }
   }, [editing, draft, revision])
+  const relations=useMemo(()=>draft.includes('dshRelations')?readRelations(draft,editorMap):{links:[]},[draft,editorMap])
+  useEffect(()=>{setRelationPanel(false);setRelationEdge(undefined);setShowRelations(true)},[path,mapEpoch])
+  useEffect(()=>{if(!editing){setRelationPanel(false);setRelationEdge(undefined)}},[editing])
   editorMapRef.current=editorMap
   const restoreFrame = useRef<EditFrame | undefined>(undefined)
   const focusIfOutside = (mm:MapEngine,id:string) => {
@@ -384,6 +402,7 @@ export function MindmapPanel(props: MindmapPanelProps) {
     const appearance = savedAppearance(next.markmap)
     appearanceEdits.current = {}
     reading.current = next.reading
+    setGraphLayout(next.reading.graphLayout===true)
     camera.current = next.reading.viewport
     setPreferences(appearance.preferences)
     setLayout(appearance.layout)
@@ -530,7 +549,7 @@ export function MindmapPanel(props: MindmapPanelProps) {
     // while the renderer is still applying the new layout.
     const wasRestoring = restoring.current
     if (refit) restoring.current = true
-    try { mm.setOptions(resolved.options) }
+    try { mm.setOptions(graphLayout?{...resolved.options,layout:connectedLayout(relations.links)}:resolved.options) }
     finally { restoring.current = wasRestoring }
     setWarnings(visibleWarnings([...(element.warnings ?? []), ...resolved.warnings]))
     if (frame) {
@@ -572,7 +591,7 @@ export function MindmapPanel(props: MindmapPanelProps) {
       // Existing folds remain intact; if the panel is hidden Markmap defers Fit.
       mm.fit()
     } else if (request) layoutFitRequest.current = undefined
-  }, [view, draft, preferences, layout, nodeWidth, autoWidth, initialLevel, path, mapEpoch])
+  }, [view, draft, preferences, layout, graphLayout, nodeWidth, autoWidth, initialLevel, path, mapEpoch])
 
 
   // Subscribe to the public renderer events (not private SVG DOM state).
@@ -817,6 +836,24 @@ export function MindmapPanel(props: MindmapPanelProps) {
     if (remapFolds && latest.current.rememberBranches && frame.folded.length <= 4096)
       queueState({ reading: { collapsed: [...frame.folded] } })
   }
+  const openRelations=(edge?:string)=>{
+    if(!allowLeaveForm())return
+    setRelationEdge(edge);setRelationPanel(true);setShowRelations(true)
+  }
+  const runRelationCommand=(command:RelationCommand)=>{
+    if(!editing||writing.current||saving||history.revision!==revision||history.current.source!==latest.current.draft)return false
+    if(!allowLeaveForm()||history.revision!==revision)return false
+    try{
+      const map=buildNodeSourceMap(history.current.source,history.revision)
+      const source=changeRelation(map,command)
+      if(source===map.source)return true
+      history.context(editContext())
+      const frame:EditFrame={...history.current,source}
+      history.commit(frame);applyEditFrame(frame,false)
+      if(graphLayout){layoutFitRequest.current={path,epoch:mapEpoch};camera.current=undefined;queueState({reading:{viewport:null}})}
+      return true
+    }catch(error){setFeedback('Không thể sửa liên kết: '+String(error));return false}
+  }
   const runNodeCommand = (ref: NodeRef, command: NodeCommand) => {
     if (writing.current || saving || history.current.source !== latest.current.draft || ref.revision !== history.revision) {
       setFeedback('Không thể chỉnh sửa: bản nháp đã thay đổi hoặc đang ghi file.')
@@ -829,6 +866,7 @@ export function MindmapPanel(props: MindmapPanelProps) {
       if (!result.patches.length) return true
       history.context(editContext())
       const frame = frameForCommand(result, history.current.folded)
+      frame.source=remapRelations(snapshot,result)
       history.commit(frame)
       applyEditFrame(frame)
       return true
@@ -854,6 +892,7 @@ export function MindmapPanel(props: MindmapPanelProps) {
       if(result.markdown!==map.source){
         history.context(editContext())
         const frame=frameForCommand(result,history.current.folded)
+        frame.source=remapRelations(map,result)
         history.commit(frame);applyEditFrame(frame)
       }else selectEditorNode(result.selection.id)
       if(branchClipboard?.mode==='cut'&&(action==='pasteChild'||action==='pasteSibling'))setBranchClipboard(undefined)
@@ -909,6 +948,7 @@ export function MindmapPanel(props: MindmapPanelProps) {
     if(!result.patches.length)return
     history.context(editContext())
     const frame=frameForCommand(result,history.current.folded)
+    try{frame.source=remapRelations(session.map,result)}catch(error){setFeedback('Không thể cập nhật liên kết: '+String(error));return}
     history.commit(frame);applyEditFrame(frame)
   }
   const rawEdit = (source: string) => {
@@ -962,6 +1002,7 @@ export function MindmapPanel(props: MindmapPanelProps) {
       const nextState = readDocumentState(effective)
       const appearance = savedAppearance(nextState.markmap)
       setLayout(appearance.layout)
+      setGraphLayout(nextState.reading.graphLayout===true)
       setNodeWidth(appearance.width)
       setPreferences(appearance.preferences)
       if (JSON.stringify(readDocumentState(saved).reading) !== JSON.stringify(readDocumentState(draft).reading)) {
@@ -993,13 +1034,14 @@ export function MindmapPanel(props: MindmapPanelProps) {
       return
     }
     const scheme = exportScheme(mm?.options.colorScheme, window.matchMedia('(prefers-color-scheme: dark)').matches)
+    const exportResult=withRelations(result,showRelations?relations.links:[],scheme)
     setBusyExport(true)
     setFeedback('')
     try {
       if (kind === 'svg') {
-        download(new Blob([toSVGString(result, { colorScheme: scheme })], { type: 'image/svg+xml;charset=utf-8' }), fileStem(path) + '.svg')
+        download(new Blob([toSVGString(exportResult, { colorScheme: scheme })], { type: 'image/svg+xml;charset=utf-8' }), fileStem(path) + '.svg')
       } else {
-        const { png, reduced } = await exportAdaptivePng<unknown>(result.bounds, scheme, options => toPNG(result, options))
+        const { png, reduced } = await exportAdaptivePng<unknown>(exportResult.bounds, scheme, options => toPNG(exportResult, options))
         if (png instanceof Blob) {
           download(png, fileStem(path) + '.png')
         } else if (png instanceof Uint8Array || png instanceof ArrayBuffer) {
@@ -1065,28 +1107,29 @@ export function MindmapPanel(props: MindmapPanelProps) {
     else mm.fit()
   }
   const changeLayout = (value: string) => {
-    if (value === layout) return
-    const patch = layoutSelectionPatch(value)
+    if (value === (graphLayout?'graph':layout)) return
+    const patch = value==='graph'?{reading:{graphLayout:true,viewport:null}}:layoutSelectionPatch(value)
     if (!patch) return
     window.clearTimeout(readingTimer.current)
     camera.current = undefined
     layoutFitRequest.current = { path, epoch: mapEpoch }
-    setLayout(value as typeof layout)
-    // Clear the incompatible saved camera in the same patch as the layout. If
-    // the app closes before Fit emits a zoom event, reopening fits the new map.
-    queueState(patch)
+    setGraphLayout(value==='graph')
+    if(value!=='graph')setLayout(value as typeof layout)
+    // Keep the compatible Markmap layout as fallback for other readers.
+    queueState({...patch,reading:{...patch.reading,graphLayout:value==='graph'?true:null}})
     setMobileMenuOpen(false)
   }
   const layoutSelect = () => h('select', {
     'aria-label': 'Bố cục sơ đồ',
     title: 'Bố cục sơ đồ',
-    value: layout,
+    value: graphLayout?'graph':layout,
     onChange: (e: { target: { value: string } }) => changeLayout(e.target.value),
   },
     h('option', { value: 'document' }, 'Theo file / mặc định'),
     h('option', { value: 'tree' }, 'Tree'),
     h('option', { value: 'two-sided' }, 'Two-sided'),
     h('option', { value: 'org-chart' }, 'Org chart'),
+    h('option', { value: 'graph' }, 'Connected graph (thử nghiệm)'),
   )
   const nodeWidthSelect = () => h('select', {
     'aria-label': 'Chiều rộng node',
@@ -1123,6 +1166,7 @@ export function MindmapPanel(props: MindmapPanelProps) {
     queueState({ reading: { level: value === 'document' ? null : value } })
   }
   const appearanceControls = () => h('div', { style: { display: 'grid', gap: 7 } },
+    h('label',null,h('input',{type:'checkbox',checked:showRelations,onChange:(e:{target:{checked:boolean}})=>setShowRelations(e.target.checked)}),'Hiện liên kết node'),
     h('p', { className: 'dsh-mindmap-settings-note' }, 'Tùy chỉnh được lưu ở frontmatter nếu file có quyền ghi. Chọn Mặc định để bỏ trường tương ứng. Nội dung bên dưới không thay đổi.'),
     selectPreference('theme', 'Theme', [['classic', 'Classic'], ['cards', 'Cards'], ['minimal', 'Minimal']]),
     selectPreference('scheme', 'Chế độ màu', [['light', 'Light'], ['dark', 'Dark'], ['auto', 'Auto (hệ thống)']]),
@@ -1131,7 +1175,7 @@ export function MindmapPanel(props: MindmapPanelProps) {
     h('p', { className: 'dsh-mindmap-settings-note' }, 'Minimal không dùng bảng màu nhánh. Các node sâu hơn kế thừa màu của cấp đã chọn.'),
     selectPreference('levelGap', 'Khoảng cách cấp', [['40', 'Gọn (40px)'], ['80', 'Chuẩn (80px)'], ['120', 'Rộng (120px)']]),
     selectPreference('siblingGap', 'Khoảng cách nhánh cùng cấp', [['2', 'Gọn (2px)'], ['5', 'Chuẩn (5px)'], ['12', 'Rộng (12px)']]),
-    h('p', { className: 'dsh-mindmap-settings-note' }, 'Org chart dùng khoảng cách cùng cấp gấp 3 lần.'),
+    h('p', { className: 'dsh-mindmap-settings-note' }, 'Org chart dùng khoảng cách cùng cấp gấp 3 lần. Connected graph xếp cột theo liên kết một chiều, bỏ ràng buộc vòng lặp; sơ đồ rất lớn tự dùng Tree.'),
     h('label', null, 'Level khi mở (gốc = 0)',
       h('select', {
         'aria-label': 'Level khi mở hoặc nạp lại file',
@@ -1183,12 +1227,13 @@ export function MindmapPanel(props: MindmapPanelProps) {
       if (!window.confirm('Xóa các tùy chọn Markmap được quản lý và trạng thái đọc của file này?')) return
       setPreferences(defaultPreferences)
       setLayout('document')
+      setGraphLayout(false)
       setNodeWidth('auto')
       setInitialLevel('document')
       setMobilePreferences(previous => ({ ...previous, mode: readMobilePreferences().mode }))
       queueState({ markmap: { wrapWidth: null, layout: null, theme: null, colorScheme: null, color: null,
         colorDepth: null, levelGap: null, siblingGap: null, fitPadding: null, fitMaxScale: null, minScale: null, maxScale: null },
-        reading: { viewport: null, collapsed: null, level: null, mode: null } })
+        reading: { viewport: null, collapsed: null, level: null, mode: null, graphLayout:null } })
       camera.current = undefined
       interacted.current = false
       setMapEpoch(epoch => epoch + 1)
@@ -1218,6 +1263,7 @@ export function MindmapPanel(props: MindmapPanelProps) {
     const next = readDocumentState(source)
     const appearance = savedAppearance(next.markmap)
     reading.current = next.reading
+    setGraphLayout(next.reading.graphLayout===true)
     camera.current = next.reading.viewport
     setPreferences(appearance.preferences)
     setLayout(appearance.layout)
@@ -1386,6 +1432,9 @@ export function MindmapPanel(props: MindmapPanelProps) {
             'aria-hidden': view !== 'mindmap',
             'aria-label': 'Sơ đồ tư duy của ' + fileStem(path),
           }),
+      view==='mindmap'&&showRelations&&relations.links.length?h(RelationOverlay,{elementRef:mapRef,generation:path+':'+mapEpoch,links:relations.links,editing,onSelect:openRelations}):null,
+      view==='mindmap'&&relations.warning?h('div',{className:'dsh-mindmap-feedback dsh-mindmap-error',role:'status'},relations.warning):null,
+      editing&&view==='mindmap'&&relationPanel?h(RelationEditor,{map:editorMap,state:relations,selected:selectedId,edgeId:relationEdge,busy:saving,onClose:()=>{setRelationPanel(false);setRelationEdge(undefined)},onEdge:setRelationEdge,onCommit:runRelationCommand}):null,
       editing && view==='mindmap' && selectedId ? h('div',{ref:highlightRef,className:'dsh-mm-node-highlight','aria-hidden':true}) : null,
       view === 'markdown' ? h('textarea', {
             className: 'dsh-mindmap-editor',
@@ -1413,7 +1462,7 @@ export function MindmapPanel(props: MindmapPanelProps) {
       onSelect:(id?:string)=>selectEditorNode(id,true),onCommand:runNodeCommand,onHistory:historyAction,onSave:()=>{void save()},onExport:exportMarkdown,onExit:toggleEditor,
       clipboard:branchClipboard?{mode:branchClipboard.mode,label:branchClipboard.branch.tree.node.rawLabel??'Nhánh',stale:branchClipboard.mode==='cut'&&(branchClipboard.cutRevision!==revision||branchClipboard.cutSource!==draft)}:undefined,
       onCapture:captureEditorBranch,onAdvanced:runAdvancedCommand,onClearClipboard:()=>setBranchClipboard(undefined),onFormActive:(active:boolean,finish?:()=>boolean)=>{formActive.current=active;finishForm.current=finish},onFocusCanvas:()=>mapRef.current?.focus({preventScroll:true}),
-      dragPreview,onDragStart:beginBranchDrag,onDragMove:previewBranchDrop,onDragEnd:finishBranchDrag,
+      onRelations:()=>openRelations(),dragPreview,onDragStart:beginBranchDrag,onDragMove:previewBranchDrop,onDragEnd:finishBranchDrag,
       onOpenLink:selectedLink?()=>{const target=resolveMarkdownLink(path,selectedLink);if(target&&onOpenLink){void Promise.resolve().then(()=>onOpenLink(target)).catch(()=>setFeedback('Không thể mở liên kết.'))}else if(/^https?:\/\//i.test(selectedLink)){window.open(selectedLink,'_blank','noopener,noreferrer')}else setFeedback('Không thể mở liên kết này.')}:undefined }) : null,
     ),
   )

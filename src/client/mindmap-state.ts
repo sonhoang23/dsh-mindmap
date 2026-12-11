@@ -6,6 +6,7 @@ export type ReadingState = {
   collapsed?: string[]
   level?: 'document' | 'all' | '1' | '2' | '3' | '4'
   mode?: 'overview' | 'reading'
+  graphLayout?: true
 }
 export type StatePatch = {
   markmap?: Record<string, unknown>
@@ -14,7 +15,7 @@ export type StatePatch = {
 const STATE = 'dsh-mindmap'
 const APPEARANCE = new Set(['wrapWidth', 'layout', 'theme', 'colorScheme', 'color', 'colorDepth',
   'levelGap', 'siblingGap', 'fitPadding', 'fitMaxScale', 'minScale', 'maxScale'])
-const READING = new Set(['viewport', 'collapsed', 'level', 'mode'])
+const READING = new Set(['viewport', 'collapsed', 'level', 'mode', 'graphLayout'])
 const record = (v: unknown): Record<string, unknown> =>
   v && typeof v === 'object' && !Array.isArray(v) ? v as Record<string, unknown> : {}
 
@@ -58,6 +59,7 @@ export function readDocumentState(source: string): { markmap: Record<string, unk
     const level = String(raw.level)
     if (['document', 'all', '1', '2', '3', '4'].includes(level)) reading.level = level as ReadingState['level']
     if (raw.mode === 'reading' || raw.mode === 'overview') reading.mode = raw.mode
+    if (raw.graphLayout === true) reading.graphLayout = true
     return { markmap: record(value.markmap), reading }
   } catch { return { markmap: {}, reading: {} } }
 }
@@ -129,4 +131,19 @@ export function reconcileStatePatch(base: string, draft: string, pending: StateP
     markmap: unchanged(before.markmap, after.markmap, pending.markmap),
     reading: unchanged(before.reading, after.reading, pending.reading),
   }
+}
+
+/** Relations are explicit content edits, not automatic reading-state patches. */
+export function readRelationMetadata(source: string): unknown {
+  return record(documentOf(split(source).header).toJS({ maxAliasCount: 100 })).dshRelations
+}
+export function writeRelationMetadata(source: string, value: unknown): string {
+  const parts = split(source), doc = documentOf(parts.header)
+  if (value === undefined) {
+    if (!doc.has('dshRelations')) return source
+    doc.delete('dshRelations')
+  } else doc.set('dshRelations', value)
+  return parts.bom + (parts.opening || '---' + parts.eol) +
+    doc.toString({ lineWidth: 0 }).replace(/\n/g, parts.eol) +
+    (parts.closing || '---' + parts.eol + parts.eol) + parts.body
 }

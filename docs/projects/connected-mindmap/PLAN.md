@@ -1,0 +1,12 @@
+# Connected Mindmap — Markdown Tree + Graph
+Owner approved P01–P06 on 2026-12-11. Target main; existing MM-EDITOR live gates remain open.
+- P01: bounded versioned relation metadata, stable relation-local anchors, renderer IDs/path/label and structure snapshot, remap visual edits.
+- P02: host-independent relation overlay with public screenRect/render/zoom events, fold/viewport/layout synchronization, hide/show.
+- P03: source/target selection, line properties, deletion, shared explicit draft/history/save/export.
+- P04: many-to-one, reciprocal edges and cycles; one structural parent, no node copies.
+- P05: research graph-aware positioning. Markmap Layout contract requires tree parent/direction; arbitrary graph needs cycle/component handling. Do not replace layouts or claim true multi-parent automatic positioning until verified.
+- P06: shared SVG/PNG geometry, regression and native-first desktop/mobile acceptance.
+Storage: top-level dshRelations v1. Guard against ambiguous raw edits; require explicit reset/recovery. Approved scoped exception to no extra persisted IDs in MM-EDITOR. No sidecar, no new dependency, no release.
+
+## P05 design decision
+Use public Layout API; retain structural parent constraints and add directed relation constraints only if they do not create a cycle, then rank and pack columns. Bidirectional/unarrowed links do not constrain rank. Use deterministic order, cap 1500 visible nodes / 128 ranks and fallback Tree. Opt-in flag in managed reading state preserves portable Markmap layout. Not a general-purpose DAG editor or optimal crossing minimizer.
