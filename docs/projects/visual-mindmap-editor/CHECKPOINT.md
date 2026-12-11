@@ -94,3 +94,7 @@
 - Owner feedback: Direct Interaction visible on desktop; inline text field too small. Mobile not tried. DI6 enlarges field without changing commands/source semantics. CI pending.
 
 - DI6 verified: 3c33cc8, [CI 48274293036](https://github.com/sonhoang23/dsh-mindmap/actions/runs/48274293036), 102/102. Three new sizing tests (tiny zoomed node, long Unicode label, reduced mobile viewport); bundle artifact retained. No release.
+
+## 2026-12-11 — Layout regression
+
+- Owner reports Two-sided fails while Org chart works. Source inspection confirmed the layout values and a missing Fit after explicit layout switch; upstream Markmap v1.1.1 setOptions redraws synchronously and Fit uses new final bounds. Clear stale camera atomically, Fit after initial fold restoration, preserve existing node fold state. Add geometry and Markdown persistence regressions. CI and live DSH verification pending; no release or generated bundle commit. This is a viewer fix, not completion of pending MM-EDITOR live cases.

@@ -59,7 +59,7 @@ Native đọc nội dung qua trình xem tài liệu đã xác thực của DSH, 
 
 ### Tùy chỉnh hiển thị
 
-Mở **Tùy chỉnh** trên máy tính hoặc **⋯** trên panel nhỏ để đổi width, layout, theme, chế độ màu, bảng màu nhánh, khoảng cách và Fit/Zoom. Các lựa chọn được khôi phục từ frontmatter; chọn mặc định sẽ bỏ trường được quản lý tương ứng. Level khi mở áp dụng lần mở/nạp tiếp theo (gốc depth 0), trừ khi có trạng thái đóng/mở nhánh đã lưu; nút Level vẫn gập ngay. SVG và PNG dùng cùng chế độ sáng/tối tại thời điểm xuất. PNG lớn tự giảm độ phân giải để phù hợp với canvas và thử lại khi gặp lỗi canvas đã biết; dùng SVG để phóng to không mất nét. Xem [kiểm thử nghiệm thu](./docs/development.md#viewer-options-acceptance).
+Mở **Tùy chỉnh** trên máy tính hoặc **⋯** trên panel nhỏ để đổi width, layout, theme, chế độ màu, bảng màu nhánh, khoảng cách và Fit/Zoom. Đổi bố cục tự căn vừa màn hình, giữ nguyên các nhánh đang gập và bỏ viewport cũ không còn phù hợp. Các lựa chọn được khôi phục từ frontmatter; chọn mặc định sẽ bỏ trường được quản lý tương ứng. Level khi mở áp dụng lần mở/nạp tiếp theo (gốc depth 0), trừ khi có trạng thái đóng/mở nhánh đã lưu; nút Level vẫn gập ngay. SVG và PNG dùng cùng chế độ sáng/tối tại thời điểm xuất. PNG lớn tự giảm độ phân giải để phù hợp với canvas và thử lại khi gặp lỗi canvas đã biết; dùng SVG để phóng to không mất nét. Xem [kiểm thử nghiệm thu](./docs/development.md#viewer-options-acceptance).
 
 ### Ghi nhớ trạng thái đọc (chưa phát hành)
 
