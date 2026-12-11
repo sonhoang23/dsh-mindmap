@@ -1,8 +1,8 @@
 import { createElement as h, useRef, useState, useEffect } from 'react'
-import { MindmapPanel } from './preview.tsx'
+import { PortableMindmapPanel } from './portable-panel.tsx'
 import { isMarkdownPath } from './detect.ts'
 
-const EXAMPLE = '---\nmarkmap: true\n---\n\n# Mindmap\n\n## Ý tưởng\n- Ghi chú\n- Công việc\n'
+const EXAMPLE = '# Mindmap\n\n## Ý tưởng\n- Ghi chú\n- Công việc\n'
 const MAX_BYTES = 2 * 1024 * 1024
 
 /** Native studio uses only user-selected browser files; no host filesystem access. */
@@ -44,7 +44,7 @@ export function StandaloneStudio() {
       } }),
     h('div', { style: { padding: '4px 9px', fontSize: 12, overflowWrap: 'anywhere' } }, doc.name + ' · Local file' + (dirty ? ' •' : '')),
     error ? h('p', { role: 'alert' }, error) : null,
-    h(MindmapPanel, { key: doc.revision, path: doc.name, content: doc.content,
+    h(PortableMindmapPanel, { key: doc.revision, path: doc.name, content: doc.content,
       onDirtyChange: setDirty,
       onOpenLocal: () => input.current?.click(),
       onNewLocal: () => { generation.current++; replace('untitled.mindmap.md', EXAMPLE) },

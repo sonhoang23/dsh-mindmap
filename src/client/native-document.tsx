@@ -1,7 +1,7 @@
 import { createElement as h } from 'react'
 import type { Context } from '@deepseek-ai/cordis'
 import type { ReactNode } from 'react'
-import { MindmapPanel } from './preview.tsx'
+import { PortableMindmapPanel } from './portable-panel.tsx'
 import { parseSessionFile, sessionFileAddress, decodeMindmap } from './native-file.ts'
 
 const ID = 'dsh-mindmap:document'
@@ -27,7 +27,7 @@ function NativeDocument(props: NativeProps) {
   try { content = decodeMindmap(props.content.data) }
   catch (error) { return h('p', { role: 'alert' }, String(error)) }
   return h('div', { style: { height: '100%', minHeight: 0, minWidth: 0, whiteSpace: 'normal' }, 'data-dsh-mindmap-document': '' },
-    h(MindmapPanel, { key: props.resourceAddress, path: file.path, content,
+    h(PortableMindmapPanel, { key: props.resourceAddress, path: file.path, content,
       onOpenLink: (target: string) => tab.actions.openResource(sessionFileAddress(file.sessionId, target)),
     }))
 }
