@@ -1,6 +1,12 @@
-# Storage checkpoint
-Baseline 6a026ea7fffddf9fb7ce776e900b5e6958de7776. P08–P10 pure codec, UUID model, migration and staging source implemented; tests pending CI. Host integration/lifecycle and live acceptance pending. Prior P07 source CI 48734431856 passed.
+# Storage checkpoint — P08–P13
 
-P08–P10 codec/UUID CI 48735441562 passed. Better Sidebar v0.32.1 public route contract verified (fs.createFile exclusive empty creation, fs.read ENOENT wire code/message, expectedMtimeMs raw write). PairStore and adapter source, explicit migration with backup download, native user-selected companion and portable export integrated; final CI pending. Pair lifecycle interception not implemented (no supported atomic pair hooks).
+Baseline: 6a026ea7fffddf9fb7ce776e900b5e6958de7776.
 
-P10–P12 integration CI 48735895360 passed. P11 add safe explicit create/copy file menu actions; atomic rename/move/delete integration blocked by public host contract. P13 mocked conflict/recovery/migration checks and raw draft safeguards added. Final CI and live acceptance pending.
+- P08–P10: versioned JSON companion, automatic relation UUIDs, Markdown projection/hydration, legacy migration codec and staged transaction records implemented. CI 48735441562 passed.
+- P10–P12: Better Sidebar v0.32.1 public fs.createFile/read/CAS write integration, backup-confirmed migration, Native/Studio user-selected companion import and portable pair export implemented. CI 48735895360 passed.
+- P11: explicit create/copy actions implemented. Atomic paired rename/move/delete and automatic lifecycle interception are blocked by the public host contract; no unsafe private hooks. Operate on both files manually.
+- P13: transaction, conflict, recovery and migration regression tests passed. Raw invalid YAML buffer safeguard and matching export names implemented. CI 48736367201 passed: 132/132 tests, 21 files, typecheck, build and bundle audit.
+- Remaining: live desktop/mobile acceptance, real host failure/reopen checks, native companion import/export, Better Sidebar menu action verification, and lifecycle API support. No release bump.
+- Latest verified source: 577bf4ed07743f89eed302a9b0ea776f6a18fd14. CI: https://github.com/sonhoang23/dsh-mindmap/actions/runs/48736367201
+
+Do not claim live acceptance or automatic paired rename/move/delete. Keep the existing inline format readable and migrate only on explicit confirmation. A changed/ambiguous Markdown structure must suspend relations rather than infer incorrect endpoints.
