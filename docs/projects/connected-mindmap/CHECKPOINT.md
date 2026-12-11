@@ -22,3 +22,5 @@ P07 owner approved. Compact model, public parser plugin and renderer integration
 P07 structural safeguards, compact visual commands, fixture and automated regressions added. Final CI pending; native/mobile acceptance remains open.
 
 P07 CI 48734286285: 121/122 tests, renderer identity mismatch because upstream parse runs unified without original VFile. Fix: supply exact Markdown via stable renderer-source getter, updated before assigning element.markdown; re-run full checks.
+
+P07 source and automated checks passed at 1c58ebd7492eb80bb67d169d618e471cda72cc2c. [CI 48734431856](https://github.com/sonhoang23/dsh-mindmap/actions/runs/48734431856): 122/122 tests across 19 files, full check succeeded. Compact syntax is opt-in via `relations` (including `relations: []`); legacy maps stay legacy. Native and Better Sidebar desktop/mobile live acceptance remains pending. No release/version bump.
