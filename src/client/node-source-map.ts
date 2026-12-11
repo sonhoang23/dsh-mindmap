@@ -1,4 +1,6 @@
 import { parse } from '@markmap/parse'
+import { relationAliasPlugin } from './relation-syntax.ts'
+import type { AliasMarker } from './relation-syntax.ts'
 
 export interface SourceSpan { start: number; end: number }
 export interface NodeRef { id: string; revision: number }
@@ -23,6 +25,8 @@ export interface SourceNode {
   source?: SourceSpan
   label?: SourceSpan
   rawLabel?: string
+  alias?: string
+  aliasSpan?: SourceSpan
   reason?: string
   ast?: AstNode
   astParent?: AstNode
@@ -98,7 +102,8 @@ export function buildNodeSourceMap(source: string, revision: number): NodeSource
   if (!Number.isSafeInteger(revision) || revision < 0) throw new Error('Invalid draft revision')
   let ast: AstNode | undefined
   const capture = () => (tree: unknown) => { ast = tree as AstNode }
-  const parsed = parse(source, { plugins: [capture] })
+  const markers=new WeakMap<AstNode,AliasMarker>()
+  const parsed = parse(source, { plugins: [relationAliasPlugin(markers,source),capture] })
   if (!ast || ast.type !== 'root') throw new Error('Parser did not expose the source AST')
   const root = parsed.root as unknown as ParsedNode
   // Phase 0 fixture proves micromark drops an initial BOM from offsets.
@@ -133,6 +138,10 @@ export function buildNodeSourceMap(source: string, revision: number): NodeSource
         mapped.ast = matches[0].node
         mapped.astParent = matches[0].parent
         mapped.label = labelSpan(source, node, mapped.ast, mapped.source, offsetShift)
+        const block=node.type==='listItem'?mapped.ast.children?.[0]:mapped.ast
+        const marker=block?markers.get(block):undefined
+        if(marker){mapped.alias=marker.id;mapped.aliasSpan={start:marker.start,end:marker.end}}
+        if(mapped.label&&marker&&marker.end===mapped.label.end&&marker.start>mapped.label.start)mapped.label={...mapped.label,end:marker.start}
         if (mapped.label) mapped.rawLabel = source.slice(mapped.label.start, mapped.label.end)
         else mapped.reason = 'Unsupported label syntax; use Markdown editor'
       }
