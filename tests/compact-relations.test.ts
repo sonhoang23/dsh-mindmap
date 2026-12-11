@@ -69,13 +69,14 @@ describe('human-friendly Markdown relations',()=>{
   it('visual relation editing stays compact and assigns IDs for untagged endpoints',()=>{
     const s=source+'\n## New node\n',m=map(s)
     const next=changeRelation(m,{kind:'upsert',from:m.nodes.at(-1)!.ref.id,to:pick(m,'product').ref.id,appearance:{...relationDefaults,style:'solid'}})
-    expect(next).toContain('New node {#node-1}')
+    const alias=map(next).nodes.find(n=>n.rawLabel==='New node')?.alias!
+    expect(alias).toMatch(/^node-[0-9a-f-]{36}$/)
     expect(next).not.toContain('dshRelations:')
     expect(read(next).links).toHaveLength(5)
-    expect(readCompactRelationMetadata(next)).toEqual(expect.arrayContaining([expect.objectContaining({from:['knowledge','skill','tools','node-1'],to:'product',style:'solid'})]))
-    const state=read(next),e=state.links.find(e=>e.from==='node-1')!
+    expect(readCompactRelationMetadata(next)).toEqual(expect.arrayContaining([expect.objectContaining({from:['knowledge','skill','tools',alias],to:'product',style:'solid'})]))
+    const state=read(next),e=state.links.find(e=>e.from===alias)!
     const changed=changeRelation(map(next),{kind:'upsert',id:e.id,from:e.source,to:e.target,appearance:{...relationDefaults,label:'Updated'}})
-    expect(read(changed).links.find(e=>e.from==='node-1')?.label).toBe('Updated')
+    expect(read(changed).links.find(e=>e.from===alias)?.label).toBe('Updated')
     expect(read(patchMarkdownState(changed,{reading:{viewport:[1,2,3]}})).links).toHaveLength(5)
     const reset=changeRelation(map(changed),{kind:'reset'})
     expect(readCompactRelationMetadata(reset)).toEqual([])

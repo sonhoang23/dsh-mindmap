@@ -140,56 +140,7 @@ export function newRelationId(prefix:'a'|'e'):string{
   const s=Array.from(bytes,b=>b.toString(16).padStart(2,'0')).join('')
   return prefix+'-'+s.slice(0,8)+'-'+s.slice(8,12)+'-'+s.slice(12,16)+'-'+s.slice(16,20)+'-'+s.slice(20)
 }
-const validId=(id:string,prefix:'a'|'e')=>new RegExp('^'+prefix+'(?:[1-9]\\\\d{0,8}|-[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12})
-function persist(source:string,graph:RelationGraph):string{
-  const used=new Set(graph.edges.flatMap(e=>[e.from,e.to]))
-  const clean={...graph,anchors:Object.fromEntries(Object.entries(graph.anchors).filter(([id])=>used.has(id)))}
-  return writeRelationMetadata(source,clean.edges.length?decodeRelationGraph(clean):undefined)
-}
-export function changeRelation(map:NodeSourceMap,command:RelationCommand):string{
-  const state=readRelations(map.source,map)
-  if(usesCompactRelations(map.source)){
-    if(command.kind==='reset'&&readRelationMetadata(map.source)!==undefined)throw Error('Xóa thủ công một trong hai định dạng YAML trước.')
-    return changeCompact(map,command,state)
-  }
-  if(command.kind==='reset')return writeRelationMetadata(map.source,undefined)
-  if(state.warning)throw Error(state.warning)
-  const graph:RelationGraph=state.graph??{version:1,snapshot:relationSnapshot(map),anchors:{},edges:[]}
-  if(command.kind==='delete')return persist(map.source,{...graph,edges:graph.edges.filter(e=>e.id!==command.id)})
-  const a=map.byId.get(command.from),b=map.byId.get(command.to)
-  if(!a?.label||!b?.label||a.ref.id===b.ref.id)throw Error('Chọn hai node Markdown khác nhau có định danh hợp lệ.')
-  if(!appearance(command.appearance))throw Error('Kiểu liên kết không hợp lệ.')
-  const anchors={...graph.anchors}
-  const ensure=(n:SourceNode)=>{
-    const known=Object.entries(anchors).find(([,v])=>match(v,n))?.[0]
-    if(known)return known
-    const id=next('a',Object.keys(anchors));anchors[id]=anchorOf(n);return id
-  }
-  const from=ensure(a),to=ensure(b)
-  if(graph.edges.some(e=>e.from===from&&e.to===to&&e.id!==command.id))throw Error('Hai node đã có liên kết theo hướng này.')
-  if(command.id&&!graph.edges.some(e=>e.id===command.id))throw Error('Liên kết đã thay đổi.')
-  const id=command.id??next('e',graph.edges.map(e=>e.id))
-  return persist(map.source,{...graph,anchors,edges:[...graph.edges.filter(e=>e.id!==id),{...command.appearance,id,from,to}]})
-}
-export function remapRelations(before:NodeSourceMap,result:Extract<EditResult,{ok:true}>):string{
-  if(!mayHaveRelations(before.source))return result.markdown
-  const state=readRelations(before.source,before)
-  if(state.format==='compact'&&!state.warning){
-    const aliases=aliasesOf(result.map)
-    const retained=state.links.filter(e=>aliases.has(e.from)&&aliases.has(e.to))
-    return retained.length===state.links.length?result.markdown:persistCompact(result.markdown,retained)
-  }
-  if(!state.graph||state.warning)return result.markdown
-  const graph=state.graph,anchors:Record<string,Anchor>={}
-  for(const [id,a] of Object.entries(graph.anchors)){
-    const mapped=result.remap?result.remap.get(a.node):a.node
-    const n=mapped?result.map.byId.get(mapped):undefined
-    if(n?.label)anchors[id]=anchorOf(n)
-  }
-  const edges=graph.edges.filter(e=>Object.hasOwn(anchors,e.from)&&Object.hasOwn(anchors,e.to))
-  return persist(result.markdown,{...graph,snapshot:relationSnapshot(result.map),anchors,edges})
-}
-).test(id)
+const validId=(id:string,prefix:'a'|'e')=>id.startsWith(prefix)&&(/^[1-9][0-9]{0,8}$/.test(id.slice(1))||/^-[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/.test(id.slice(1)))
 const next=(prefix:'a'|'e',ids:string[])=>{let id=newRelationId(prefix);while(ids.includes(id))id=newRelationId(prefix);return id}
 function persist(source:string,graph:RelationGraph):string{
   const used=new Set(graph.edges.flatMap(e=>[e.from,e.to]))
