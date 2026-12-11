@@ -96,3 +96,5 @@ Open examples/connected-mindmap.mindmap.md natively then with Better Sidebar. Ve
 
 ## Storage acceptance (P08–P13)
 Open a clean compound Markdown in Better Sidebar; create a relation and change layout, verify unchanged MD and one JSON. Reopen and compare. Edit content via GUI and raw editor, check UUID stability on visual rename/move, stale-link warning on ambiguous raw edits. Test both file conflicts, interrupted writes, explicit migration, unrelated frontmatter, Native manual JSON import/export, mobile and ordinary Markdown routing. Test menu create/copy without overwriting destination. No automatic paired rename/move/delete or file hiding; no atomic filesystem transaction. CI simulates versioned I/O but real host acceptance remains pending.
+
+Storage regression: test initial and repeated pan/zoom on legacy and clean maps after metadata-only timestamp change, explicit save followed by autosave, and real external edits to either file. Timestamp-only changes must not block saving; changed bytes must not be overwritten. CI does not reproduce the owner's live filesystem.

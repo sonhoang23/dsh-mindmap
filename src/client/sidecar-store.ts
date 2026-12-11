@@ -2,8 +2,9 @@ import { hydrateSidecar,parseSidecar,selectSidecar,serializeSidecar,sourceFinger
 import type { SidecarRecord } from './sidecar.ts'
 import { patchMarkdownState } from './mindmap-state.ts'
 import type { StatePatch } from './mindmap-state.ts'
-
-export type VersionedText={content:string;mtimeMs:number}
+import { verifyText,writeVerified } from './versioned-save.ts'
+import type { VersionedText } from './versioned-save.ts'
+export type { VersionedText } from './versioned-save.ts'
 export type PairIO={
   readMarkdown():Promise<VersionedText>
   readSidecar():Promise<VersionedText|undefined>
@@ -11,7 +12,7 @@ export type PairIO={
   writeMarkdown(content:string,expected:number):Promise<number>
   writeSidecar(content:string,expected:number):Promise<number>
 }
-const equal=(a:VersionedText|undefined,b:VersionedText|undefined)=>a===undefined||b===undefined?a===b:a.mtimeMs===b.mtimeMs&&sourceFingerprint(a.content)===sourceFingerprint(b.content)
+const equal=(a:VersionedText|undefined,b:VersionedText|undefined)=>a===undefined||b===undefined?a===b:a.content===b.content
 /** One writer per mounted document. Check both versions on every transaction.
  * Two independent CAS writes cannot provide filesystem-wide atomicity: stage
  * both configs first, then write content, then compact the journal. */
@@ -33,7 +34,11 @@ export class PairStore{
   get content(){return this.virtual}
   get mtimeMs(){return this.md.mtimeMs}
   private async verify(expected:number){
-    if(expected!==this.md.mtimeMs||!equal(await this.io.readMarkdown(),this.md)||!equal(await this.io.readSidecar(),this.side))throw Error('Markdown hoặc JSON đã thay đổi bên ngoài. Nạp lại trước khi lưu.')
+    if(expected!==this.md.mtimeMs)throw Error('Phiên bản bản nháp đã thay đổi; nạp lại trước khi lưu.')
+    const md=verifyText(this.md,await this.io.readMarkdown(),'Markdown')
+    const side=await this.io.readSidecar()
+    if(!equal(side,this.side))throw Error('JSON có nội dung thay đổi bên ngoài; nạp lại trước khi lưu.')
+    return {md,side}
   }
   private async ensureSidecar(){
     if(!this.side){
@@ -44,14 +49,16 @@ export class PairStore{
   }
   private async writeSide(content:string){
     const side=await this.ensureSidecar()
-    const mtimeMs=await this.io.writeSidecar(content,side.mtimeMs)
-    this.side={content,mtimeMs}
+    this.side=await writeVerified({read:async()=>{const actual=await this.io.readSidecar();if(!actual)throw Error('JSON đã bị xóa; nạp lại trước khi lưu.');return actual},write:(text,mtime)=>this.io.writeSidecar(text,mtime)},side,content,'JSON')
   }
   async save(virtual:string,expected:number,configurationOnly=false):Promise<number>{
     if(this.busy)throw Error('Mindmap đang ghi file.')
     this.busy=true
     try{
-      await this.verify(expected)
+      const fresh=await this.verify(expected)
+      // Keep the UI's last acknowledged token until the whole save succeeds.
+      // The verified fresh disk token is used for CAS, not blindly adopted.
+      this.side=fresh.side
       const next=splitMindmap(virtual),before=splitMindmap(this.virtual)
       // State-only saves must never touch the original MD, even if YAML
       // serialization normalized unrelated formatting in the virtual draft.
@@ -60,9 +67,8 @@ export class PairStore{
       const stage=stageSidecar(this.current,next.record)
       await this.writeSide(serializeSidecar(stage))
       if(next.markdown!==this.md.content){
-        const mtimeMs=await this.io.writeMarkdown(next.markdown,this.md.mtimeMs)
-        this.md={content:next.markdown,mtimeMs}
-      }
+        this.md=await writeVerified({read:()=>this.io.readMarkdown(),write:(text,mtime)=>this.io.writeMarkdown(text,mtime)},fresh.md,next.markdown,'Markdown')
+      }else this.md=fresh.md
       this.current=next.record;this.virtual=virtual
       // A failed cleanup is recoverable: either record is selected by the
       // content hash. Do not report data loss when both payloads are saved.
@@ -82,17 +88,19 @@ export class PairStore{
 /** Explicit migration only. Stage the old source fingerprint before cleaning
  * its content. Caller supplies a backup download and a user confirmation. */
 export async function migratePair(io:PairIO,md:VersionedText,virtual:string,side?:VersionedText):Promise<void>{
-  if(!equal(await io.readMarkdown(),md)||!equal(await io.readSidecar(),side))throw Error('Một file đã thay đổi. Nạp lại trước khi chuyển đổi.')
+  const fresh=verifyText(md,await io.readMarkdown(),'Markdown')
+  const freshSide=await io.readSidecar()
+  if(!equal(freshSide,side))throw Error('JSON có nội dung thay đổi bên ngoài; nạp lại trước khi chuyển đổi.')
   const next=splitMindmap(virtual)
   const previous={...splitMindmap(md.content).record,fingerprint:sourceFingerprint(md.content)}
   if(side){
     const staged=parseSidecar(side.content)
     if(!staged.pending||staged.current.fingerprint!==previous.fingerprint)throw Error('Đã có JSON khác; không ghi đè.')
   }
-  const base=side??await io.createSidecar()
+  const base=freshSide??await io.createSidecar()
   if(!side&&base.content!=='')throw Error('Sidecar mới không trống.')
   const stagedMtime=await io.writeSidecar(serializeSidecar(stageSidecar(previous,next.record)),base.mtimeMs)
-  await io.writeMarkdown(next.markdown,md.mtimeMs)
+  await writeVerified({read:()=>io.readMarkdown(),write:(text,mtime)=>io.writeMarkdown(text,mtime)},fresh,next.markdown,'Markdown')
   // Both contents are now durable. Failure here leaves a recoverable journal.
   try{await io.writeSidecar(serializeSidecar({version:1,current:next.record}),stagedMtime)}catch{/* recovery on reopen */}
 }

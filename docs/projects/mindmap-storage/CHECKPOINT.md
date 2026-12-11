@@ -10,3 +10,6 @@ Baseline: 6a026ea7fffddf9fb7ce776e900b5e6958de7776.
 - Latest verified source: 577bf4ed07743f89eed302a9b0ea776f6a18fd14. CI: https://github.com/sonhoang23/dsh-mindmap/actions/runs/48736367201
 
 Do not claim live acceptance or automatic paired rename/move/delete. Keep the existing inline format readable and migrate only on explicit confirmation. A changed/ambiguous Markdown structure must suspend relations rather than infer incorrect endpoints.
+
+## Save conflict regression
+Owner reports `Không thể lưu cấu hình: File đã thay đổi..` after moving map. Exact string is legacy timestamp preflight, not proof of external content change. Introduce per-open legacy baseline and full-content verification for timestamp-only changes, bounded safe CAS retry, sidecar equivalent; CI/live verification pending.

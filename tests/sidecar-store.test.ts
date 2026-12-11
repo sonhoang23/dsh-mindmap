@@ -18,7 +18,7 @@ function memory(initial=body){
     writeSidecar:async(content,expected)=>{calls.push('json');if(expected!==side?.mtimeMs||(failCleanup&&!parseSidecar(content).pending))throw Error('json conflict');side={content,mtimeMs:++clock};return side.mtimeMs}
   }
   return {io,calls,md:()=>({...md}),side:()=>side?{...side}:undefined,failMD:()=>{failMD=true},failCleanup:()=>{failCleanup=true},
-    externalMD:()=>{md={content:body+'## external\n',mtimeMs:++clock}},externalSide:()=>{side={content:'{}',mtimeMs:++clock}}}
+    touchMD:()=>{md={...md,mtimeMs:++clock}},touchSide:()=>{if(side)side={...side,mtimeMs:++clock}},externalMD:()=>{md={content:body+'## external\n',mtimeMs:++clock}},externalSide:()=>{side={content:'{}',mtimeMs:++clock}}}
 }
 describe('sidecar transactions',()=>{
   it('creates JSON lazily and never rewrites Markdown for reading/appearance saves',async()=>{
@@ -74,5 +74,19 @@ describe('sidecar transactions',()=>{
     expect(m.md().content).toBe(body)
     expect(parseSidecar(m.side()!.content).current.appearance).toEqual({layout:'tree'})
     expect(m.calls).toEqual(['create','json','md','json'])
+  })
+})
+
+describe('sidecar timestamp regression',()=>{
+  it('refreshes both tokens on identical content, and saves repeated drags without rewriting MD',async()=>{
+    const m=memory(),store=new PairStore(m.io,m.md())
+    m.touchMD()
+    const first=await store.persist({reading:{viewport:[1,2,3]}},1)
+    m.touchSide();m.touchMD()
+    const next=await store.persist({reading:{viewport:[1,30,40]}},first.mtimeMs)
+    expect(parseSidecar(m.side()!.content).current.reading.viewport).toEqual([1,30,40])
+    expect(next.mtimeMs).toBe(m.md().mtimeMs)
+    expect(m.calls).not.toContain('md')
+    expect(m.md().content).toBe(body)
   })
 })
