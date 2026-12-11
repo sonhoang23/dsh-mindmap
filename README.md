@@ -124,3 +124,6 @@ Issues and pull requests welcome. Include host version, optional integration sta
 ## Prebuilt GitHub releases
 
 Versioned experimental tarballs are published on [GitHub Releases](https://github.com/sonhoang23/dsh-mindmap/releases) by the release workflow after the repository checks pass. Install a published `.tgz` using `dsh plugin --profile web add <tarball-url>` followed by `dsh plugin --profile web install`. The source-install instructions remain available above. Clean-profile installation of the release asset must be verified separately.
+
+### Connected Mindmap (unreleased)
+In node editing mode, choose a source node and open **⛓ Liên kết node**. Select a target from the map or the dropdown, choose line style, arrow, color and label, then create. Select a line or choose it from the list to update/delete. Many sources may connect to one target; cycles are permitted. Toggle visibility in appearance settings; image exports follow visibility and omit folded endpoints. Relations are explicit Markdown edits with Undo/Redo. Raw structural changes suspend stale links; undo or explicitly reset/recreate. Graph-aware automatic positioning is not yet shipped. Native Files exports a copy; Better Sidebar may save with conflict protection.

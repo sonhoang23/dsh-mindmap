@@ -1,3 +1,5 @@
 # Connected Mindmap checkpoint
 Baseline c1305895df8ae4a1eb320b53b8c26bf8c02a0b1c; preceding layout CI 48713289501 passed.
 P01 model and regression source implemented, CI pending. P02–P06 pending. Live DSH gates remain open.
+
+P02–P04 source: relation geometry/overlay, accessible source/target picker, editable line properties, hide/show, shared draft/history and visual command remapping. P06 export primitives for SVG and PNG and source geometry tests added. CI and live acceptance pending. P05 research: Markmap custom layout can reposition a visible tree; true graph ranking needs cycle handling and layout-specific ports. Keep tree layout default; no graph layout claimed yet.

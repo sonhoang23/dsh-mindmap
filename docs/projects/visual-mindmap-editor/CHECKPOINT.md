@@ -98,3 +98,6 @@
 ## 2026-12-11 — Layout regression
 
 - Owner reports Two-sided fails while Org chart works. Source inspection confirmed the layout values and a missing Fit after explicit layout switch; upstream Markmap v1.1.1 setOptions redraws synchronously and Fit uses new final bounds. Clear stale camera atomically, Fit after initial fold restoration, preserve existing node fold state. Add geometry and Markdown persistence regressions. CI and live DSH verification pending; no release or generated bundle commit. This is a viewer fix, not completion of pending MM-EDITOR live cases.
+
+## 2026-12-11 — Connected Mindmap
+Owner approved scoped relation IDs/metadata in Markdown. See [Connected Mindmap plan](../connected-mindmap/PLAN.md). Relation commands share existing edit history; no change to pending MM-EDITOR live acceptance or native write permissions.

@@ -16,6 +16,7 @@ interface Props {
   onHistory(action:'undo'|'redo'):void
   onSave():void; onExport():void; onExit():void; onFocusCanvas():void
   onOpenLink?:()=>void
+  onRelations():void
   clipboard?:{mode:'copy'|'cut';label:string;stale:boolean}
   onCapture(ref:NodeRef,mode:'copy'|'cut'):boolean
   onAdvanced(ref:NodeRef,action:AdvancedAction):boolean
@@ -143,6 +144,7 @@ export function NodeEditorUI(p:Props) {
       btn('↶','Hoàn tác',()=>act('undo'),p.busy||!p.canUndo),
       btn('↷','Làm lại',()=>act('redo'),p.busy||!p.canRedo),
       btn((p.writable?'Lưu':'Xuất MD')+(p.dirty?' •':''),p.writable?'Lưu Markdown':'Xuất bản sao Markdown',()=>act('save'),p.busy||p.writable&&!p.dirty&&!input),
+      btn('⛓','Liên kết node',()=>{if(!inputRef.current||finish())p.onRelations()},p.busy),
       btn('☷','Chọn node bằng danh sách',()=>{setMore(false);setPicker(v=>!v)},p.busy),
       !p.compact&&!node?h('small',null,'Double click để sửa · Tab thêm con'):null),
     picker?h('div',{ref:menuRef,className:'dsh-mm-direct-menu dsh-mm-picker',role:'group','aria-label':'Danh sách node'},
@@ -181,6 +183,7 @@ export function NodeEditorUI(p:Props) {
     node&&!input&&more?h('div',{ref:menuRef,className:'dsh-mm-direct-menu',style:boxStyle(menu),role:'group','aria-label':'Thao tác nâng cao'},
       h('strong',null,node.rawLabel??'Node chỉ đọc'),
       node.reason?h('small',{role:'status'},node.reason):null,
+      btn('Liên kết node','Tạo hoặc sửa liên kết node',()=>{setMore(false);p.onRelations()},p.busy),
       btn('Ghi chú Markdown','Sửa ghi chú Markdown',()=>act('updateNotes'),!editable||!notes),
       btn('Nhân bản','Nhân bản nhánh',()=>act('duplicate'),!editable||root),
       btn('↑ Lên','Di chuyển lên',()=>act('moveUp'),!editable||root||node.path.at(-1)===0),
