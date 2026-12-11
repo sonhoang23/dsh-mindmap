@@ -108,13 +108,13 @@ describe('layout switching regression', () => {
     }
   })
   it('clears stale viewport atomically with layout while retaining folded IDs and source', () => {
-    let source = patchMarkdownState('# Root\n## Branch\n- Leaf', { markmap: { layout: 'tree', theme: 'cards' }, reading: { viewport: [1, 20, 30], collapsed: ['branch'] } })
+    let source = patchMarkdownState('# Root\n## Branch\n- Leaf', { markmap: { layout: 'tree', theme: 'cards' }, reading: { viewport: [1, 20, 30], collapsed: ['branch1'] } })
     for (const layout of ['two-sided', 'org-chart', 'tree', 'document']) {
       source = patchMarkdownState(source, layoutSelectionPatch(layout)!)
       const state = readDocumentState(source)
       expect(savedAppearance(state.markmap).layout).toBe(layout)
       expect(state.reading.viewport).toBeUndefined()
-      expect(state.reading.collapsed).toEqual(['branch'])
+      expect(state.reading.collapsed).toEqual(['branch1'])
       expect(state.markmap.theme).toBe('cards')
       expect(source).toContain('# Root\n## Branch\n- Leaf')
       source = patchMarkdownState(source, { reading: { viewport: [1, 20, 30] } })
