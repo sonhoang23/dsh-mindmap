@@ -17,9 +17,12 @@ export function RelationOverlay(p:{elementRef:ElementRef;generation:string;links
       const t=mm.transform,base=el.getBoundingClientRect(),engine=mm.element.getBoundingClientRect()
       const x=t.x+engine.x-base.x,y=t.y+engine.y-base.y,k=t.k
       if(!Number.isFinite(k)||k<=0)return
+      const cache=new Map<string,Rect|undefined>()
       const world=(id:string):Rect|undefined=>{
+        if(cache.has(id))return cache.get(id)
         const rect=mm.screenRect(id)
-        return rect?{x:(rect.x-base.x-x)/k,y:(rect.y-base.y-y)/k,width:rect.width/k,height:rect.height/k}:undefined
+        const value=rect?{x:(rect.x-base.x-x)/k,y:(rect.y-base.y-y)/k,width:rect.width/k,height:rect.height/k}:undefined
+        cache.set(id,value);return value
       }
       const edges=p.links.flatMap(edge=>{
         const a=world(edge.source),b=world(edge.target)

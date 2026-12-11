@@ -2,6 +2,9 @@ import { describe,expect,it } from 'vitest'
 import { buildNodeSourceMap } from '../src/client/node-source-map.ts'
 import { changeRelation,readRelations,relationDefaults,remapRelations } from '../src/client/relations.ts'
 import { executeNodeCommand } from '../src/client/node-editor.ts'
+import { moveBranchTo } from '../src/client/advanced-node-editor.ts'
+import { EditHistory } from '../src/client/edit-history.ts'
+import { patchMarkdownState } from '../src/client/mindmap-state.ts'
 const source='# Root\n## Alpha\n- A leaf\n## Beta\n## Gamma\n'
 const mapOf=(s=source)=>buildNodeSourceMap(s,0)
 const node=(m:ReturnType<typeof mapOf>,label:string)=>m.nodes.find(n=>n.rawLabel===label)!
@@ -33,5 +36,32 @@ describe('Markdown relations',()=>{
     expect(readRelations(raw,mapOf(raw)).warning).toBeTruthy()
     expect(readRelations(raw,mapOf(raw)).links).toEqual([])
     expect(readRelations(changeRelation(mapOf(raw),{kind:'reset'})).warning).toBeUndefined()
+  })
+})
+
+describe('relation edit transactions',()=>{
+  it('retains anchor identity across subtree move and undo/redo, and reading metadata changes',()=>{
+    const initial=connect(source,'A leaf','Gamma'),map=mapOf(initial)
+    const original=readRelations(initial,map).links[0]!
+    const move=moveBranchTo(map,initial,0,node(map,'A leaf').ref,node(map,'Beta').ref,'child')
+    if(!move.ok)throw Error(move.message)
+    const moved=remapRelations(map,move)
+    const current=readRelations(moved,mapOf(moved)).links[0]!
+    expect(current.from).toBe(original.from);expect(current.id).toBe(original.id)
+    expect(current.source).toBe(node(mapOf(moved),'A leaf').ref.id)
+    const history=new EditHistory({source:initial,folded:[]})
+    history.commit({source:moved,folded:[]})
+    expect(history.undo()?.source).toBe(initial)
+    expect(history.redo()?.source).toBe(moved)
+    const saved=patchMarkdownState(moved,{reading:{viewport:[1,20,30],graphLayout:true}})
+    expect(readRelations(saved,mapOf(saved)).links).toEqual([current])
+  })
+  it('updates style and deletes the relation metadata without changing the body',()=>{
+    const initial=connect(source,'Alpha','Gamma'),m=mapOf(initial),edge=readRelations(initial,m).links[0]!
+    const edited=changeRelation(m,{kind:'upsert',id:edge.id,from:edge.source,to:edge.target,appearance:{style:'solid',arrow:'both',color:'#328c76',label:'Phụ thuộc'}})
+    expect(readRelations(edited,mapOf(edited)).links[0]).toMatchObject({id:edge.id,style:'solid',arrow:'both',label:'Phụ thuộc'})
+    const deleted=changeRelation(mapOf(edited),{kind:'delete',id:edge.id})
+    expect(deleted).not.toContain('dshRelations:')
+    expect(deleted).toContain(source)
   })
 })

@@ -29,9 +29,11 @@ function appearance(v:Record<string,unknown>):v is Record<string,unknown>&Relati
 }
 function decode(raw:unknown):RelationGraph{
   if(!obj(raw)||raw.version!==1||typeof raw.snapshot!=='string'||!/^\d+:\d+:\d+$/.test(raw.snapshot)||!obj(raw.anchors)||!Array.isArray(raw.edges)||raw.edges.length>500||Object.keys(raw.anchors).length>1000)throw Error('Dữ liệu liên kết không hợp lệ hoặc chưa hỗ trợ.')
-  const anchors:Record<string,Anchor>={}
+  const anchors:Record<string,Anchor>={},anchorNodes=new Set<string>()
   for(const [id,a] of Object.entries(raw.anchors)){
     if(!/^a[1-9]\d{0,8}$/.test(id)||!obj(a)||typeof a.node!=='string'||!/^(?:root|[a-z0-9]{7})$/.test(a.node)||!Array.isArray(a.path)||a.path.length>100||!a.path.every(n=>Number.isSafeInteger(n)&&n>=0)||typeof a.label!=='string'||a.label.length>10000)throw Error('Định danh liên kết không hợp lệ.')
+    if(anchorNodes.has(a.node))throw Error('Node liên kết có định danh trùng.')
+    anchorNodes.add(a.node)
     anchors[id]={node:a.node,path:a.path as number[],label:a.label}
   }
   const ids=new Set<string>(),pairs=new Set<string>(),edges:RelationEdge[]=[]
