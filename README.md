@@ -157,3 +157,12 @@ relations:
 ```
 
 Use [the complete sample](./examples/connected-mindmap.mindmap.md). Existing `dshRelations` maps remain supported; never mix both formats. Compact visual edits stay compact, rename/move retains IDs, copy strips cloned IDs, and deleting nodes removes incident links. Unresolved/duplicate IDs suspend links rather than guess. `relations: []` retains opt-in syntax after clearing links.
+
+## Clean Markdown + JSON companion (P08–P13)
+
+New `*.mindmap.md` files need no frontmatter or IDs. Better Sidebar loads/creates the matching `*.mindmap.json` on configuration/relation saves. UUIDs are allocated for linked endpoints; visual remapping retains identity; ambiguous raw structural edits suspend links. Unrelated YAML is retained.
+
+- Settings → Tách cấu hình sang JSON: explicit legacy migration, backup download request and confirmation. No automatic conversion. Ordinary `foo.md` uses `foo.md.mindmap.json` and manual View as Mindmap after migration.
+- Native/Studio: user-selected JSON import and pair export only; no unauthorized direct writes or companion lookup.
+- Better Sidebar directory action creates clean MD; compound-file copy action copies both documents without changing source. JSON is lazy. Atomic paired rename/move/delete and host lifecycle hooks are unavailable/unverified: handle both files explicitly; no automatic hiding or deletion.
+- Independent writes stage `current` and `pending` configuration records; select the matching Markdown fingerprint on reopen and refuse ambiguous versions. Retain and back up interrupted files. Desktop/mobile host acceptance remains pending.

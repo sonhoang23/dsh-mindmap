@@ -1,0 +1,78 @@
+import {describe,expect,it} from 'vitest'
+import {PairStore,migratePair} from '../src/client/sidecar-store.ts'
+import type {PairIO,VersionedText} from '../src/client/sidecar-store.ts'
+import {editCleanMarkdown,parseSidecar,selectSidecar,sourceFingerprint} from '../src/client/sidecar.ts'
+import {buildNodeSourceMap} from '../src/client/node-source-map.ts'
+import {changeRelation,readRelations,relationDefaults} from '../src/client/relations.ts'
+
+const body='# Root\n## A\n## B\n'
+function memory(initial=body){
+  let md:VersionedText={content:initial,mtimeMs:1},side:VersionedText|undefined,clock=1
+  let failMD=false,failCleanup=false
+  const calls:string[]=[]
+  const io:PairIO={
+    readMarkdown:async()=>({...md}),
+    readSidecar:async()=>side?{...side}:undefined,
+    createSidecar:async()=>{if(side)throw Error('exists');calls.push('create');side={content:'',mtimeMs:++clock};return {...side}},
+    writeMarkdown:async(content,expected)=>{calls.push('md');if(failMD||expected!==md.mtimeMs)throw Error('md conflict');md={content,mtimeMs:++clock};return md.mtimeMs},
+    writeSidecar:async(content,expected)=>{calls.push('json');if(expected!==side?.mtimeMs||(failCleanup&&!parseSidecar(content).pending))throw Error('json conflict');side={content,mtimeMs:++clock};return side.mtimeMs}
+  }
+  return {io,calls,md:()=>({...md}),side:()=>side?{...side}:undefined,failMD:()=>{failMD=true},failCleanup:()=>{failCleanup=true},
+    externalMD:()=>{md={content:body+'## external\n',mtimeMs:++clock}},externalSide:()=>{side={content:'{}',mtimeMs:++clock}}}
+}
+describe('sidecar transactions',()=>{
+  it('creates JSON lazily and never rewrites Markdown for reading/appearance saves',async()=>{
+    const m=memory(),store=new PairStore(m.io,m.md())
+    expect(m.side()).toBeUndefined()
+    await store.persist({markmap:{layout:'two-sided'}},1)
+    expect(m.calls).toEqual(['create','json'])
+    expect(m.md()).toEqual({content:body,mtimeMs:1})
+    expect(parseSidecar(m.side()!.content).current.appearance).toMatchObject({layout:'two-sided'})
+    const opened=new PairStore(m.io,m.md(),m.side())
+    expect(opened.content).toContain('two-sided')
+  })
+  it('saves UUID relations without changing the Markdown and reloads them',async()=>{
+    const m=memory(),store=new PairStore(m.io,m.md())
+    const map=buildNodeSourceMap(store.content,0)
+    const next=changeRelation(map,{kind:'upsert',from:map.nodes[1]!.ref.id,to:map.nodes[2]!.ref.id,appearance:relationDefaults})
+    await store.save(next,1)
+    expect(m.calls).not.toContain('md')
+    const reopened=new PairStore(m.io,m.md(),m.side())
+    expect(readRelations(reopened.content,buildNodeSourceMap(reopened.content,0)).links).toHaveLength(1)
+    expect(m.md().content).toBe(body)
+  })
+  it('rejects concurrent external changes to either file before any write',async()=>{
+    for(const external of ['externalMD','externalSide'] as const){
+      const m=memory(),store=new PairStore(m.io,m.md())
+      m[external]()
+      await expect(store.persist({markmap:{layout:'tree'}},1)).rejects.toThrow('thay đổi')
+      expect(m.calls).toEqual([])
+    }
+  })
+  it('keeps old record after Markdown write failure',async()=>{
+    const m=memory(),store=new PairStore(m.io,m.md())
+    m.failMD()
+    await expect(store.save(editCleanMarkdown(store.content,body+'## C\n'),1)).rejects.toThrow('md conflict')
+    expect(m.md().content).toBe(body)
+    const journal=parseSidecar(m.side()!.content)
+    expect(journal.pending).toBeDefined()
+    expect(selectSidecar(journal,body).record.fingerprint).toBe(sourceFingerprint(body))
+    expect(new PairStore(m.io,m.md(),m.side()).content).not.toContain('## C')
+  })
+  it('recovers new record after final cleanup fails',async()=>{
+    const m=memory(),store=new PairStore(m.io,m.md()),next=body+'## C\n'
+    m.failCleanup()
+    await store.save(editCleanMarkdown(store.content,next),1)
+    expect(m.md().content).toBe(next)
+    const journal=parseSidecar(m.side()!.content)
+    expect(journal.pending).toBeDefined()
+    expect(new PairStore(m.io,m.md(),m.side()).content).toContain('## C')
+  })
+  it('migrates inline metadata only explicitly and preserves recovery record',async()=>{
+    const old='---\nmarkmap:\n  layout: tree\n---\n'+body,m=memory(old)
+    await migratePair(m.io,m.md(),old)
+    expect(m.md().content).toBe(body)
+    expect(parseSidecar(m.side()!.content).current.appearance).toEqual({layout:'tree'})
+    expect(m.calls).toEqual(['create','json','md','json'])
+  })
+})

@@ -221,8 +221,9 @@ export function MindmapPanel(props: MindmapPanelProps) {
   const mapRef = useRef<MapElement | null>(null)
   const initializedMap = useRef<MapElement | null>(null)
   const parserSource=useRef('')
-  const dirty = draft !== saved
-  const cleanDraft=useMemo(()=>props.sidecarMode?extractMindmapMetadata(draft).markdown:draft,[draft,props.sidecarMode])
+  const [rawBuffer,setRawBuffer]=useState<string|undefined>()
+  const dirty = draft !== saved || rawBuffer!==undefined
+  const cleanDraft=useMemo(()=>rawBuffer??(props.sidecarMode?extractMindmapMetadata(draft).markdown:draft),[draft,props.sidecarMode,rawBuffer])
   const historyRef = useRef<EditHistory | null>(null)
   if (!historyRef.current) historyRef.current = new EditHistory({ source: content, folded: opening.reading.collapsed ?? [] })
   const history = historyRef.current
@@ -963,7 +964,9 @@ export function MindmapPanel(props: MindmapPanelProps) {
   const rawEdit = (source: string) => {
     if(writing.current||saving)return
     if(props.sidecarMode){
-      try{source=editCleanMarkdown(history.current.source,source)}catch(error){setFeedback('Không thể sửa cấu trúc YAML: '+String(error));return}
+      const raw=source
+      try{source=editCleanMarkdown(history.current.source,source);setRawBuffer(undefined);if(rawBuffer!==undefined)setFeedback('')}
+      catch(error){setRawBuffer(raw);setFeedback('Bản nháp YAML chưa hợp lệ; sửa tiếp hoặc xuất Markdown nháp: '+String(error));return}
     }
     if (source === history.current.source) return
     // Raw input may temporarily be invalid Markdown. Keep native textarea
@@ -976,12 +979,14 @@ export function MindmapPanel(props: MindmapPanelProps) {
   }
   const historyAction = (action: 'undo' | 'redo') => {
     if (writing.current || saving) return
+    if(rawBuffer!==undefined){if(action==='undo'){setRawBuffer(undefined);setFeedback('Đã trở lại bản nháp hợp lệ gần nhất.')}return}
     history.context(editContext())
     const frame = history[action]()
     if (frame) applyEditFrame(frame)
   }
 
   const save = async () => {
+    if(rawBuffer!==undefined){setFeedback('Hoàn tất chỉnh sửa YAML trước khi lưu cặp file.');return}
     if(formActive.current&&!allowLeaveForm())return
     const {draft,saved,baseline,dirty,autoPersist}=latest.current
     if (!onSave || !dirty || saving || writing.current) return
@@ -1097,6 +1102,7 @@ export function MindmapPanel(props: MindmapPanelProps) {
     window.requestAnimationFrame(() => focusButtonRef.current?.focus())
   }
   const switchView = (next: 'mindmap' | 'markdown') => {
+    if(next==='mindmap'&&rawBuffer!==undefined){setFeedback('Hoàn tất chỉnh sửa YAML trước khi mở sơ đồ.');return}
     if(!allowLeaveForm())return
     formActive.current=false
     history.breakGroup()
@@ -1295,6 +1301,7 @@ export function MindmapPanel(props: MindmapPanelProps) {
     setSelectedId(undefined)
     restoreFrame.current = undefined
     setDraft(source)
+    setRawBuffer(undefined)
     setMapEpoch(epoch => epoch + 1)
     onReload?.()
   }
@@ -1302,11 +1309,16 @@ export function MindmapPanel(props: MindmapPanelProps) {
     if(formActive.current&&!allowLeaveForm())return
     const {draft,saved}=latest.current
     try{
+      if(rawBuffer!==undefined){
+        if(kind!=='md')throw Error('Bản nháp YAML chưa hợp lệ; chỉ có thể xuất Markdown nháp.')
+        download(new Blob([rawBuffer],{type:'text/markdown;charset=utf-8'}),fileStem(path)+'.draft.md')
+        setFeedback('Đã yêu cầu tải bản nháp chưa hợp lệ; JSON không thay đổi.');return
+      }
       const prepared=prepareEditorSave(saved,draft,pending.current,true)
       if(prepared.warning)throw Error(prepared.warning)
       const pair=splitMindmap(prepared.source)
       const name=path.split(/[\\/]/).pop()??'mindmap.mindmap.md'
-      const mdName=/\\.mindmap\\.md$/i.test(name)?name:fileStem(path)+'.mindmap.md'
+      const mdName=props.sidecarMode||/\\.mindmap\\.md$/i.test(name)?name:fileStem(path)+'.mindmap.md'
       if(kind!=='json')download(new Blob([pair.markdown],{type:'text/markdown;charset=utf-8'}),mdName)
       if(kind!=='md')download(new Blob([serializeSidecar({version:1,current:pair.record})],{type:'application/json;charset=utf-8'}),sidecarPath(mdName))
       setFeedback(kind==='both'?'Đã yêu cầu tải hai file. Nếu trình duyệt chặn file thứ hai, chọn Xuất JSON cấu hình.':kind==='md'?'Đã yêu cầu tải Markdown thuần. Xuất thêm JSON để giữ liên kết.':'Đã yêu cầu tải JSON cấu hình.')
@@ -1321,6 +1333,7 @@ export function MindmapPanel(props: MindmapPanelProps) {
       const prepared=prepareEditorSave(saved,draft,pending.current,true)
       if(prepared.warning)throw Error(prepared.warning)
       download(new Blob([saved],{type:'text/markdown;charset=utf-8'}),fileStem(path)+'.backup.md')
+      if(!window.confirm('Xác nhận đã giữ bản sao lưu và muốn chuyển đổi file gốc?'))return
       writing.current=true;setSaving(true)
       await props.onMigrate(prepared.source,baseline)
       setFeedback('Đã chuyển đổi Markdown và JSON.')
@@ -1441,7 +1454,7 @@ export function MindmapPanel(props: MindmapPanelProps) {
         mobileMenuOpen ? h('div', { className: 'dsh-mindmap-mobile-popover', role: 'group', 'aria-label': 'Tùy chỉnh cách hiển thị' }, appearanceControls()) : null,
       ) : null,
       h('span', { className: 'dsh-mindmap-grow' }),
-      view === 'markdown' ? button('Hoàn tác', () => historyAction('undo'), undefined, saving || !history.canUndo) : null,
+      view === 'markdown' ? button('Hoàn tác', () => historyAction('undo'), undefined, saving || (!history.canUndo&&rawBuffer===undefined)) : null,
       view === 'markdown' ? button('Làm lại', () => historyAction('redo'), undefined, saving || !history.canRedo) : null,
       onSave ? button('Lưu' + (dirty ? ' •' : ''), () => { void save() }, undefined, !dirty || saving) : null,
       props.onOpenLocal ? button('Mở Markdown', () => localAction(props.onOpenLocal)) : null,
