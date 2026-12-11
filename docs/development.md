@@ -90,3 +90,6 @@ Use a map with four root children and nested leaves. In native Files with Better
 Connected graph experimental: enable from layout selector with at least two incoming one-way edges; target ranks after sources, reverse feedback remains visible but does not create a cycle constraint. Switch back to Tree/Two-sided/Org chart, check Fit and save/reload. Graph flag is stored separately from portable Markmap layout. Above 1500 visible nodes or 128 ranks fallback is Tree. Overlap-free edge routing is not promised.
 
 Limits: 500 relations per document; 120 characters per edge label; curve routing uses simple endpoint ports and reciprocal bend offsets rather than global obstacle avoidance. Fit uses the Markmap tree bounds; exported image bounds include relation curves and labels. Native host/browser PNG output requires live verification.
+
+### P07 compact relation acceptance
+Open examples/connected-mindmap.mindmap.md natively then with Better Sidebar. Verify three incoming solid edges and dashed feedback, hidden IDs, graph layout, fold/zoom, exports, raw label change preserving IDs, visual rename/move/delete and copy, visual relation editing with untagged nodes, undo/redo, save/export and reopening. Check duplicate/missing IDs, escaped/code literals, CRLF, mixed format rejection, legacy map behavior. No live result implied by CI.

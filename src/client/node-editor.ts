@@ -57,11 +57,11 @@ export function renameNode(snapshot: NodeSourceMap, current: string, revision: n
     if (!next.gfm || next.nodes.length !== snapshot.nodes.length)
       return error('structure-changed', 'Label would change Markdown structure')
     const selected = afterByPath.get(pathKey(target.path))
-    if (!selected || selected.rawLabel !== label)
+    if (!selected || selected.rawLabel !== label || selected.alias !== target.alias)
       return error('structure-changed', 'Label would change its Markdown markers or syntax')
     for (const before of snapshot.nodes) {
       const after = afterByPath.get(pathKey(before.path))
-      if (!after || before.kind !== after.kind || before.children.length !== after.children.length ||
+      if (!after || before.kind !== after.kind || before.alias !== after.alias || before.children.length !== after.children.length ||
           !same(before.semantic.data, after.semantic.data) || !same(before.semantic.notes, after.semantic.notes) ||
           (before.ref.id !== ref.id && (!same(before.semantic.content, after.semantic.content) || before.rawLabel !== after.rawLabel)))
         return error('structure-changed', 'Label would change unrelated nodes or notes')
@@ -261,7 +261,7 @@ export function editNodeStructure(snapshot: NodeSourceMap, current: string, revi
       const node = afterByPath.get(key)
       if (node) remap.set(old.ref.id, node.ref.id)
       const isParent = old.ref.id === editParent.ref.id
-      if (!node || old.kind !== node.kind || old.rawLabel !== node.rawLabel ||
+      if (!node || old.kind !== node.kind || old.rawLabel !== node.rawLabel || old.alias !== node.alias ||
           !same(old.semantic.content, node.semantic.content) || !same(old.semantic.data, node.semantic.data) ||
           !same(isParent ? notesWithoutOrdinal(old.semantic.notes) : old.semantic.notes,
             isParent ? notesWithoutOrdinal(node.semantic.notes) : node.semantic.notes))

@@ -3,6 +3,7 @@ import type { EditResult, SourcePatch } from './node-editor.ts'
 import { astSpan, buildNodeSourceMap, containsAstType } from './node-source-map.ts'
 import type { NodeRef, NodeSourceMap, SourceNode } from './node-source-map.ts'
 import type { DropPosition } from './editor-geometry.ts'
+import { usesCompactRelations } from './relation-syntax.ts'
 
 export type AdvancedAction = 'moveUp'|'moveDown'|'promote'|'demote'|'duplicate'|'pasteChild'|'pasteSibling'
 type Tree = { node: SourceNode; children: Tree[]; copied?: boolean; depthDelta?: number; changedChildren?: boolean }
@@ -92,7 +93,7 @@ function verify(map:NodeSourceMap,patches:SourcePatch[],expected:Tree,selected:T
     const walk=(tree:Tree,path:number[])=>{
       const found=byPath.get(key(path)),old=tree.node
       count++
-      if(!found||found.kind!==old.kind||found.rawLabel!==old.rawLabel||found.children.length!==tree.children.length||
+      if(!found||found.kind!==old.kind||found.rawLabel!==old.rawLabel||found.alias!==old.alias||found.children.length!==tree.children.length||
         !equal(found.semantic.content,old.semantic.content)||!equal(found.semantic.data,expectedData(tree))||
         !equal(tree.changedChildren?notesWithoutOrdinal(found.semantic.notes):found.semantic.notes,
           tree.changedChildren?notesWithoutOrdinal(old.semantic.notes):old.semantic.notes)){valid=false;return}
@@ -141,14 +142,23 @@ function insertion(map:NodeSourceMap,target:SourceNode,branch:Branch,asChild:boo
   const offset=before?range.start:range.end
   return {patch:makePatch(source,offset,offset,before?rebased.raw+separator:separator+rebased.raw),tree:rebased.tree}
 }
-function pasteCopy(map:NodeSourceMap,target:SourceNode,branch:Branch,asChild:boolean,before=false):EditResult{
+function pasteCopy(map:NodeSourceMap,target:SourceNode,branch:Branch,asChild:boolean,before=false,preserveAliases=false):EditResult{
   const insert=insertion(map,target,branch,asChild,before)
   if(!insert)return fail('unsupported-paste','Cannot insert this branch at the selected location')
   const tree=treeOf(map,map.rootId)
   const parent=asChild?at(tree,target.path):at(tree,target.path.slice(0,-1))
   const index=asChild?parent.children.length:target.path.at(-1)!+(before?0:1)
   parent.children.splice(index,0,insert.tree);parent.changedChildren=true
-  return verify(map,[insert.patch],tree,insert.tree)
+  const result=verify(map,[insert.patch],tree,insert.tree)
+  if(!result.ok||preserveAliases||!usesCompactRelations(map.source))return result
+  const root=result.map.byId.get(result.selection.id)!
+  const copied=result.map.nodes.filter(n=>prefixMatches(n.path,root.path)&&n.aliasSpan)
+  if(!copied.length)return result
+  // New copies have new identities; the original branch keeps its relations.
+  const markdown=applySourcePatches(result.markdown,copied.map(n=>makePatch(result.markdown,n.aliasSpan!.start,n.aliasSpan!.end,'')))
+  const next=buildNodeSourceMap(markdown,map.revision+1)
+  if(next.nodes.length!==result.map.nodes.length||next.nodes.some((n,i)=>n.ref.id!==result.map.nodes[i]!.ref.id||n.rawLabel!==result.map.nodes[i]!.rawLabel))return fail('structure-changed','Cannot safely remove copied node IDs')
+  return {...result,markdown,map:next,patches:[diffPatch(map.source,markdown)]}
 }
 function diffPatch(before:string,after:string):SourcePatch{
   let start=0,end=before.length,nextEnd=after.length
@@ -168,7 +178,7 @@ function pasteCut(map:NodeSourceMap,target:SourceNode,clipboard:BranchClipboard,
   const newTargetId=removed.remap?.get(target.ref.id)
   const newTarget=newTargetId?removed.map.byId.get(newTargetId):undefined
   if(!newTarget)return fail('stale-target','Destination no longer maps after cut')
-  const pasted=pasteCopy(removed.map,newTarget,clipboard.branch,asChild,before)
+  const pasted=pasteCopy(removed.map,newTarget,clipboard.branch,asChild,before,true)
   if(!pasted.ok)return pasted
   const next=buildNodeSourceMap(pasted.markdown,map.revision+1)
   const selected=next.byId.get(pasted.selection.id)

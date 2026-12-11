@@ -1,4 +1,6 @@
-import { readRelationMetadata, writeRelationMetadata } from './mindmap-state.ts'
+import { readRelationMetadata, writeRelationMetadata,readCompactRelationMetadata,writeCompactRelationMetadata } from './mindmap-state.ts'
+import { aliasPattern,mayHaveRelations,usesCompactRelations } from './relation-syntax.ts'
+import { buildNodeSourceMap } from './node-source-map.ts'
 import type { NodeSourceMap, SourceNode } from './node-source-map.ts'
 import type { EditResult } from './node-editor.ts'
 
@@ -9,7 +11,7 @@ export type RelationEdge=RelationAppearance & {id:string;from:string;to:string}
 type Anchor={node:string;path:number[];label:string}
 export type RelationGraph={version:1;snapshot:string;anchors:Record<string,Anchor>;edges:RelationEdge[]}
 export type ResolvedRelation=RelationEdge & {source:string;target:string}
-export type RelationState={graph?:RelationGraph;links:ResolvedRelation[];warning?:string}
+export type RelationState={graph?:RelationGraph;format?:'compact'|'legacy';links:ResolvedRelation[];warning?:string}
 export type RelationCommand={kind:'upsert';from:string;to:string;appearance:RelationAppearance;id?:string}|{kind:'delete';id:string}|{kind:'reset'}
 export const relationDefaults:RelationAppearance={style:'dashed',arrow:'one',color:'#d58a37',label:''}
 const obj=(v:unknown):v is Record<string,unknown>=>!!v&&typeof v==='object'&&!Array.isArray(v)
@@ -44,13 +46,92 @@ function decode(raw:unknown):RelationGraph{
   }
   return {version:1,snapshot:raw.snapshot,anchors,edges}
 }
+type CompactEdge=RelationAppearance & {from:string;to:string}
+function aliasesOf(map:NodeSourceMap):Map<string,SourceNode>{
+  const aliases=new Map<string,SourceNode>()
+  for(const n of map.nodes){
+    if(!n.alias)continue
+    if(aliases.has(n.alias))throw Error('ID node bị trùng: '+n.alias)
+    aliases.set(n.alias,n)
+  }
+  return aliases
+}
+function compactEdges(raw:unknown,map:NodeSourceMap):ResolvedRelation[]{
+  if(!Array.isArray(raw)||raw.length>500)throw Error('relations phải là danh sách tối đa 500 đường nối.')
+  const aliases=aliasesOf(map),links:ResolvedRelation[]=[],pairs=new Set<string>()
+  for(const row of raw){
+    if(!obj(row)||Object.keys(row).some(k=>!['from','to','style','arrow','color','label'].includes(k)))throw Error('Khai báo relations không hợp lệ.')
+    const sources=Array.isArray(row.from)?row.from:[row.from],target=row.to
+    if(!sources.length||sources.length>500||typeof target!=='string'||!aliasPattern.test(target))throw Error('Node đích hoặc danh sách nguồn không hợp lệ.')
+    const targetNode=aliases.get(target)
+    if(!targetNode)throw Error('Không tìm thấy ID node đích: '+target)
+    const style={...relationDefaults}
+    for(const field of ['style','arrow','color','label'] as const)if(Object.hasOwn(row,field))Object.assign(style,{[field]:row[field]})
+    if(!appearance(style))throw Error('Kiểu liên kết không hợp lệ.')
+    for(const from of sources){
+      if(typeof from!=='string'||!aliasPattern.test(from)||from===target)throw Error('ID nguồn không hợp lệ hoặc tự nối.')
+      const n=aliases.get(from)
+      if(!n)throw Error('Không tìm thấy ID node nguồn: '+from)
+      const pair=from+':'+target
+      if(pairs.has(pair))throw Error('Liên kết bị trùng: '+pair)
+      if(links.length>=500)throw Error('Tối đa 500 đường nối sau khi mở rộng danh sách nguồn.')
+      pairs.add(pair);links.push({...style,id:'e'+(links.length+1),from,to:target,source:n.ref.id,target:targetNode.ref.id})
+    }
+  }
+  return links
+}
+function persistCompact(source:string,links:readonly CompactEdge[]):string{
+  const groups=new Map<string,{from:string[];to:string;style?:RelationStyle;arrow?:RelationArrow;color?:string;label?:string}>()
+  for(const edge of links){
+    const key=JSON.stringify([edge.to,edge.style,edge.arrow,edge.color,edge.label])
+    const group=groups.get(key)
+    if(group){group.from.push(edge.from);continue}
+    groups.set(key,{from:[edge.from],to:edge.to,
+      ...(edge.style!==relationDefaults.style?{style:edge.style}:{}),
+      ...(edge.arrow!==relationDefaults.arrow?{arrow:edge.arrow}:{}),
+      ...(edge.color!==relationDefaults.color?{color:edge.color}:{}),
+      ...(edge.label?{label:edge.label}:{})})
+  }
+  return writeCompactRelationMetadata(source,[...groups.values()].map(g=>({...g,from:g.from.length===1?g.from[0]:g.from})))
+}
+function changeCompact(map:NodeSourceMap,command:RelationCommand,state:RelationState):string{
+  if(command.kind==='reset')return writeCompactRelationMetadata(map.source,[])
+  if(state.warning)throw Error(state.warning)
+  if(command.kind==='delete')return persistCompact(map.source,state.links.filter(e=>e.id!==command.id))
+  if(!appearance(command.appearance))throw Error('Kiểu liên kết không hợp lệ.')
+  const a=map.byId.get(command.from),b=map.byId.get(command.to)
+  if(!a?.label||!b?.label||a.ref.id===b.ref.id)throw Error('Chọn hai node Markdown khác nhau.')
+  const aliases=aliasesOf(map),patches:{at:number;text:string}[]=[]
+  const ensure=(n:SourceNode)=>{
+    if(n.alias)return n.alias
+    let i=1,id='node-'+i
+    while(aliases.has(id))id='node-'+(++i)
+    aliases.set(id,n);patches.push({at:n.label!.end,text:' {#'+id+'}'})
+    return id
+  }
+  const from=ensure(a),to=ensure(b)
+  if(state.links.some(e=>e.from===from&&e.to===to&&e.id!==command.id))throw Error('Hai node đã có liên kết theo hướng này.')
+  if(command.id&&!state.links.some(e=>e.id===command.id))throw Error('Liên kết đã thay đổi.')
+  let source=map.source
+  for(const p of patches.sort((a,b)=>b.at-a.at))source=source.slice(0,p.at)+p.text+source.slice(p.at)
+  const next=persistCompact(source,[...state.links.filter(e=>e.id!==command.id),{...command.appearance,from,to}])
+  const mapped=buildNodeSourceMap(next,map.revision+1)
+  if(mapped.nodes.length!==map.nodes.length||mapped.nodes.some((n,i)=>n.ref.id!==map.nodes[i]!.ref.id||n.rawLabel!==map.nodes[i]!.rawLabel))throw Error('Không thể thêm ID node an toàn.')
+  compactEdges(readCompactRelationMetadata(next),mapped)
+  return next
+}
 export function readRelations(source:string,map?:NodeSourceMap):RelationState{
   try{
-    const raw=readRelationMetadata(source)
+    const raw=readRelationMetadata(source),compact=readCompactRelationMetadata(source)
+    if(compact!==undefined){
+      if(raw!==undefined)throw Error('Không dùng đồng thời relations và dshRelations trong một file.')
+      if(!map)throw Error('Không thể xác định ID node.')
+      return {format:'compact',links:compactEdges(compact,map)}
+    }
     if(raw===undefined)return {links:[]}
     const graph=decode(raw)
     if(!map||graph.snapshot!==relationSnapshot(map)||Object.values(graph.anchors).some(a=>!match(a,map.byId.get(a.node))))return {graph,links:[],warning:'Cấu trúc Markdown đã đổi. Liên kết tạm ẩn để tránh trỏ nhầm; hoàn tác hoặc xác nhận xóa và tạo lại.'}
-    return {graph,links:graph.edges.map(e=>({...e,source:graph.anchors[e.from]!.node,target:graph.anchors[e.to]!.node}))}
+    return {format:'legacy',graph,links:graph.edges.map(e=>({...e,source:graph.anchors[e.from]!.node,target:graph.anchors[e.to]!.node}))}
   }catch(e){return {links:[],warning:e instanceof Error?e.message:String(e)}}
 }
 const next=(prefix:string,ids:string[])=>prefix+String(Math.max(0,...ids.map(id=>Number(id.slice(1))))+1)
@@ -60,8 +141,12 @@ function persist(source:string,graph:RelationGraph):string{
   return writeRelationMetadata(source,clean.edges.length?decode(clean):undefined)
 }
 export function changeRelation(map:NodeSourceMap,command:RelationCommand):string{
-  if(command.kind==='reset')return writeRelationMetadata(map.source,undefined)
   const state=readRelations(map.source,map)
+  if(usesCompactRelations(map.source)){
+    if(command.kind==='reset'&&readRelationMetadata(map.source)!==undefined)throw Error('Xóa thủ công một trong hai định dạng YAML trước.')
+    return changeCompact(map,command,state)
+  }
+  if(command.kind==='reset')return writeRelationMetadata(map.source,undefined)
   if(state.warning)throw Error(state.warning)
   const graph:RelationGraph=state.graph??{version:1,snapshot:relationSnapshot(map),anchors:{},edges:[]}
   if(command.kind==='delete')return persist(map.source,{...graph,edges:graph.edges.filter(e=>e.id!==command.id)})
@@ -81,8 +166,13 @@ export function changeRelation(map:NodeSourceMap,command:RelationCommand):string
   return persist(map.source,{...graph,anchors,edges:[...graph.edges.filter(e=>e.id!==id),{...command.appearance,id,from,to}]})
 }
 export function remapRelations(before:NodeSourceMap,result:Extract<EditResult,{ok:true}>):string{
-  if(!before.source.includes('dshRelations'))return result.markdown
+  if(!mayHaveRelations(before.source))return result.markdown
   const state=readRelations(before.source,before)
+  if(state.format==='compact'&&!state.warning){
+    const aliases=aliasesOf(result.map)
+    const retained=state.links.filter(e=>aliases.has(e.from)&&aliases.has(e.to))
+    return retained.length===state.links.length?result.markdown:persistCompact(result.markdown,retained)
+  }
   if(!state.graph||state.warning)return result.markdown
   const graph=state.graph,anchors:Record<string,Anchor>={}
   for(const [id,a] of Object.entries(graph.anchors)){

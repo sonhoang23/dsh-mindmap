@@ -16,6 +16,7 @@ import type { StatePatch, ViewportState } from './mindmap-state.ts'
 import { EditHistory, frameForCommand } from './edit-history.ts'
 import type { EditFrame } from './edit-history.ts'
 import { changeRelation,readRelations,remapRelations } from './relations.ts'
+import { relationAliasPlugin,mayHaveRelations } from './relation-syntax.ts'
 import type { RelationCommand } from './relations.ts'
 import { RelationOverlay } from './relation-overlay.tsx'
 import { RelationEditor } from './relation-editor.tsx'
@@ -58,7 +59,7 @@ interface MapEngine extends Pick<Markmap, 'hitAt' | 'layoutPoint' | 'screenRect'
   tree?: FoldTreeNode
 }
 
-type MapElement = HTMLElement & { markdown: string; options: ViewOptions; warnings?: readonly string[]; mm?: MapEngine }
+type MapElement = HTMLElement & { markdown: string; parseOptions: {plugins:ReturnType<typeof relationAliasPlugin>[]}; options: ViewOptions; warnings?: readonly string[]; mm?: MapEngine }
 export interface MindmapPanelProps {
   path: string
   onSave?: (draft: string, expectedMtimeMs: number) => Promise<number>
@@ -213,6 +214,7 @@ export function MindmapPanel(props: MindmapPanelProps) {
   const mobileMenuButtonRef = useRef<HTMLButtonElement | null>(null)
   const mapRef = useRef<MapElement | null>(null)
   const initializedMap = useRef<MapElement | null>(null)
+  const parserSource=useRef('')
   const dirty = draft !== saved
   const historyRef = useRef<EditHistory | null>(null)
   if (!historyRef.current) historyRef.current = new EditHistory({ source: content, folded: opening.reading.collapsed ?? [] })
@@ -234,10 +236,10 @@ export function MindmapPanel(props: MindmapPanelProps) {
   const [dragPreview,setDragPreview] = useState<DropPreview|undefined>()
   const dragSession=useRef<{map:ReturnType<typeof buildNodeSourceMap>;from:NodeRef;key?:string;result?:ReturnType<typeof moveBranchTo>}|undefined>()
   const editorMap = useMemo(() => {
-    if (!editing && !draft.includes('dshRelations')) return
+    if (!editing && !mayHaveRelations(draft)) return
     try { return buildNodeSourceMap(draft, revision) } catch { return undefined }
   }, [editing, draft, revision])
-  const relations=useMemo(()=>draft.includes('dshRelations')?readRelations(draft,editorMap):{links:[]},[draft,editorMap])
+  const relations=useMemo(()=>mayHaveRelations(draft)?readRelations(draft,editorMap):{links:[]},[draft,editorMap])
   useEffect(()=>{setRelationPanel(false);setRelationEdge(undefined);setShowRelations(true)},[path,mapEpoch])
   useEffect(()=>{if(!editing){setRelationPanel(false);setRelationEdge(undefined)}},[editing])
   editorMapRef.current=editorMap
@@ -532,11 +534,11 @@ export function MindmapPanel(props: MindmapPanelProps) {
     try { optionSource = patchMarkdownState(draft, { markmap: appearanceEdits.current }) }
     catch { /* Invalid frontmatter cannot be safely saved; keep rendering. */ }
     const resolved = resolveViewerOptions(optionSource, preferences, layout, nodeWidth, autoWidth)
-    if (initial) element.options = { wrapWidth: autoWidth }
+    if (initial) { element.parseOptions={plugins:[relationAliasPlugin(undefined,()=>parserSource.current)]};element.options = { wrapWidth: autoWidth } }
     const frame = restoreFrame.current?.source === draft ? restoreFrame.current : undefined
     if (initial || renderedDraft.current !== draft) {
       if (frame) restoring.current = true
-      try { element.markdown = draft; renderedDraft.current = draft }
+      try { parserSource.current=draft; element.markdown = draft; renderedDraft.current = draft }
       finally { if (frame) restoring.current = false }
     }
     // The element has already parsed the source and applied document options.

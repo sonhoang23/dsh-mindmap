@@ -123,3 +123,33 @@ File `.tgz` thử nghiệm theo phiên bản được tạo tại [GitHub Releas
 
 ### Connected Mindmap (chưa phát hành)
 Trong chế độ Sửa node, chọn node nguồn rồi mở **⛓ Liên kết node**. Chọn node đích trên sơ đồ hoặc danh sách, chọn kiểu nét, mũi tên, màu và nhãn rồi tạo. Chọn đường nối hoặc chọn trong danh sách để sửa/xóa. Nhiều nguồn cùng dẫn tới một đích và có thể tạo vòng lặp. Ẩn/hiện trong Tùy chỉnh; ảnh xuất theo trạng thái hiển thị và bỏ liên kết có đầu mút bị gập. Dữ liệu lưu trong Markdown, hỗ trợ Undo/Redo; sửa cấu trúc thô sẽ tạm ẩn liên kết cũ, hoàn tác hoặc xác nhận xóa và tạo lại. Chọn **Connected graph (thử nghiệm)** để xếp cột theo liên kết một chiều; bỏ ràng buộc vòng lặp khi xếp vị trí, sơ đồ quá lớn/sâu dùng Tree. Giữ cấu trúc Markdown và ba layout cũ. Native xuất bản sao, Better Sidebar lưu có kiểm tra xung đột.
+
+#### Cú pháp Markdown ngắn cho người dùng và AI (P07)
+Dùng `relations` và ID duy nhất `{#id}` cuối heading ATX hoặc dòng list. ID được ẩn khi xem sơ đồ. `from` nhận một ID hoặc danh sách, `to` nhận một ID. Mặc định nét đứt, mũi tên một chiều, màu `#d58a37`, nhãn rỗng. ID phân biệt hoa thường, bắt đầu bằng chữ cái ASCII, tối đa 64 ký tự chữ/số/gạch dưới/gạch nối. Ví dụ:
+```markdown
+---
+markmap: true
+dsh-mindmap:
+  graphLayout: true
+relations:
+  - from: [knowledge, skill, tools]
+    to: product
+    style: solid
+  - from: product
+    to: knowledge
+    style: dashed
+    label: Phản hồi
+---
+
+# Modern Freedom
+
+## Kiến thức {#knowledge}
+
+## Kỹ năng {#skill}
+
+## Công cụ {#tools}
+
+## Sản phẩm số {#product}
+```
+
+[Xem file mẫu](./examples/connected-mindmap.mindmap.md). File `dshRelations` cũ vẫn hoạt động; không trộn hai định dạng. Đổi tên/di chuyển giữ ID; sao chép bỏ ID của bản sao; xóa node loại đường nối liên quan. Nếu ID trùng hoặc không tồn tại, plugin tạm ẩn liên kết thay vì đoán. `relations: []` giữ cú pháp ID khi xóa hết liên kết.

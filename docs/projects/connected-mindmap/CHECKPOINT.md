@@ -16,3 +16,11 @@ Latest verified implementation: 93fc48cb7f2a432a31a6f6daa521f4fb246b3815. [CI 48
 Next: install verified build, test native Files with Better Sidebar disabled, then enabled, on desktop and real mobile. Follow [acceptance checklist](../../development.md#connected-mindmap-acceptance). Record DSH version, device, actual outcomes and screenshots. No release/version bump or generated bundle commit.
 
 Known limits: one structural Markdown parent; relation-local anchors with guarded raw tree snapshots; stale raw edits hide links until explicit recovery. Experimental graph ranking is bounded, ignores cycle constraints, and is not optimal edge routing. Fit uses Markmap tree bounds; SVG/PNG export includes relation bounds. Existing MM-EDITOR live acceptance remains pending.
+
+P07 owner approved. Compact model, public parser plugin and renderer integration implemented; visual structural safeguards, tests and CI pending. Existing live gates unchanged.
+
+P07 structural safeguards, compact visual commands, fixture and automated regressions added. Final CI pending; native/mobile acceptance remains open.
+
+P07 CI 48734286285: 121/122 tests, renderer identity mismatch because upstream parse runs unified without original VFile. Fix: supply exact Markdown via stable renderer-source getter, updated before assigning element.markdown; re-run full checks.
+
+P07 source and automated checks passed at 1c58ebd7492eb80bb67d169d618e471cda72cc2c. [CI 48734431856](https://github.com/sonhoang23/dsh-mindmap/actions/runs/48734431856): 122/122 tests across 19 files, full check succeeded. Compact syntax is opt-in via `relations` (including `relations: []`); legacy maps stay legacy. Native and Better Sidebar desktop/mobile live acceptance remains pending. No release/version bump.

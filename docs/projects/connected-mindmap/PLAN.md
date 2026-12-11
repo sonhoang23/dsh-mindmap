@@ -10,3 +10,6 @@ Storage: top-level dshRelations v1. Guard against ambiguous raw edits; require e
 
 ## P05 design decision
 Use public Layout API; retain structural parent constraints and add directed relation constraints only if they do not create a cycle, then rank and pack columns. Bidirectional/unarrowed links do not constrain rank. Use deterministic order, cap 1500 visible nodes / 128 ranks and fallback Tree. Opt-in flag in managed reading state preserves portable Markmap layout. Not a general-purpose DAG editor or optimal crossing minimizer.
+
+## P07 — human/AI-friendly Markdown (owner approved)
+Opt-in top-level relations sequence with explicit terminal {#id} on ATX headings or single-line list labels; scalar or array from, single to, default style/arrow/color/label. Public parser plugin strips markers from display while keeping exact source positions. Existing dshRelations v1 remains supported; mixed keys rejected. Compact edits stay compact, newly connected untagged nodes get generated aliases. Duplicate/copy strips cloned IDs; cut/move preserves identity. No inferred links for duplicate/missing IDs; raw edits with unique retained aliases remain valid. Tests and native/integrated acceptance required.

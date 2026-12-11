@@ -147,3 +147,14 @@ export function writeRelationMetadata(source: string, value: unknown): string {
     doc.toString({ lineWidth: 0 }).replace(/\n/g, parts.eol) +
     (parts.closing || '---' + parts.eol + parts.eol) + parts.body
 }
+
+/** Human-authored relations use a separate, opt-in YAML key. */
+export function readCompactRelationMetadata(source:string):unknown{
+  return record(documentOf(split(source).header).toJS({maxAliasCount:100})).relations
+}
+export function writeCompactRelationMetadata(source:string,value:unknown):string{
+  const parts=split(source),doc=documentOf(parts.header)
+  doc.set('relations',value)
+  return parts.bom+(parts.opening||'---'+parts.eol)+doc.toString({lineWidth:0}).replace(/\n/g,parts.eol)+
+    (parts.closing||'---'+parts.eol+parts.eol)+parts.body
+}
