@@ -153,3 +153,12 @@ relations:
 ```
 
 [Xem file mẫu](./examples/connected-mindmap.mindmap.md). File `dshRelations` cũ vẫn hoạt động; không trộn hai định dạng. Đổi tên/di chuyển giữ ID; sao chép bỏ ID của bản sao; xóa node loại đường nối liên quan. Nếu ID trùng hoặc không tồn tại, plugin tạm ẩn liên kết thay vì đoán. `relations: []` giữ cú pháp ID khi xóa hết liên kết.
+
+## Lưu trữ Markdown thuần + JSON (P08–P13)
+
+File mới `*.mindmap.md` không cần frontmatter hoặc ID. Trong Better Sidebar, plugin đọc/tạo `*.mindmap.json` cùng thư mục khi lưu cấu hình hoặc quan hệ; UUID được sinh cho đầu mút liên kết. Các thao tác sửa/di chuyển node trên GUI giữ ID qua remap đã kiểm chứng. Sửa cấu trúc thô có thể làm quan hệ tạm ẩn để tránh nối nhầm. Frontmatter không thuộc Mindmap được giữ lại.
+
+- `Tùy chỉnh → Tách cấu hình sang JSON`: chuyển đổi file inline cũ có xác nhận và yêu cầu tải sao lưu; không tự chuyển đổi. Nếu file thường `foo.md`, JSON là `foo.md.mindmap.json`; dùng View as Mindmap để mở lại (không chiếm trình đọc MD thông thường).
+- Native/Studio chỉ đọc file gốc: nhập JSON được người dùng chọn và xuất cặp MD + JSON; không có ghi trực tiếp hoặc tự dò file qua API riêng.
+- Better Sidebar: menu thư mục Tạo Mindmap tạo MD thuần; menu file compound Sao chép cặp Mindmap sao chép cả nội dung và cấu hình, không sửa bản nguồn. JSON được tạo khi cần; không có API đồng bộ atomic rename/move/delete hoặc hook lifecycle công khai. Hãy thao tác cả hai file bằng công cụ host; không tự ẩn hoặc xóa file.
+- Hai lần ghi không nguyên tử. JSON có thể giữ `current` và `pending` để khôi phục theo fingerprint của MD; không tự ghi đè khi không khớp hoặc mất quyền. Không xóa JSON dang dở nếu chưa sao lưu. Cần nghiệm thu host desktop/mobile thực tế.

@@ -158,3 +158,25 @@ export function writeCompactRelationMetadata(source:string,value:unknown):string
   return parts.bom+(parts.opening||'---'+parts.eol)+doc.toString({lineWidth:0}).replace(/\n/g,parts.eol)+
     (parts.closing||'---'+parts.eol+parts.eol)+parts.body
 }
+
+/** Sidecar adapters alone use this virtual frontmatter. Never write the
+ * virtual editor representation as a clean Markdown file. Unknown YAML
+ * properties belong to the content and survive the split. */
+const SIDECAR_KEYS=['markmap','dsh-mindmap','dshRelations','relations'] as const
+export function extractMindmapMetadata(source:string){
+  const parts=split(source),doc=documentOf(parts.header),values=record(doc.toJS({maxAliasCount:100}))
+  const metadata={markmap:values.markmap,reading:values['dsh-mindmap'],graph:values.dshRelations,compact:values.relations}
+  if(!SIDECAR_KEYS.some(k=>doc.has(k)))return {markdown:source,...metadata}
+  for(const key of SIDECAR_KEYS)doc.delete(key)
+  const keep=isMap(doc.contents)&&doc.contents.items.length>0||!!doc.comment||!!doc.commentBefore
+  const markdown=keep?parts.bom+parts.opening+doc.toString({lineWidth:0}).replace(/\n/g,parts.eol)+parts.closing+parts.body:parts.bom+parts.body
+  return {markdown,...metadata}
+}
+export function attachMindmapMetadata(source:string,metadata:{markmap?:unknown;reading?:unknown;graph?:unknown}):string{
+  const parts=split(source),doc=documentOf(parts.header)
+  if(SIDECAR_KEYS.some(k=>doc.has(k)))throw Error('Markdown chứa cấu hình Mindmap nội tuyến; hãy chuyển đổi trước.')
+  doc.set('markmap',metadata.markmap??true)
+  if(metadata.reading!==undefined)doc.set('dsh-mindmap',metadata.reading)
+  if(metadata.graph!==undefined)doc.set('dshRelations',metadata.graph)
+  return parts.bom+(parts.opening||'---'+parts.eol)+doc.toString({lineWidth:0}).replace(/\n/g,parts.eol)+(parts.closing||'---'+parts.eol)+parts.body
+}

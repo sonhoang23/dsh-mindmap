@@ -17,6 +17,8 @@ import { EditHistory, frameForCommand } from './edit-history.ts'
 import type { EditFrame } from './edit-history.ts'
 import { changeRelation,readRelations,remapRelations } from './relations.ts'
 import { relationAliasPlugin,mayHaveRelations } from './relation-syntax.ts'
+import { splitMindmap,editCleanMarkdown,serializeSidecar,sidecarPath } from './sidecar.ts'
+import { extractMindmapMetadata } from './mindmap-state.ts'
 import type { RelationCommand } from './relations.ts'
 import { RelationOverlay } from './relation-overlay.tsx'
 import { RelationEditor } from './relation-editor.tsx'
@@ -68,6 +70,10 @@ export interface MindmapPanelProps {
   onOpenLocal?: () => void
   onNewLocal?: () => void
   onDirtyChange?: (dirty: boolean) => void
+  sidecarMode?:boolean
+  storageWarning?:string
+  onImportSidecar?:()=>void
+  onMigrate?:(virtual:string,expected:number)=>Promise<void>
   content: string
   mtimeMs?: number
   onReload?: () => void
@@ -215,7 +221,9 @@ export function MindmapPanel(props: MindmapPanelProps) {
   const mapRef = useRef<MapElement | null>(null)
   const initializedMap = useRef<MapElement | null>(null)
   const parserSource=useRef('')
-  const dirty = draft !== saved
+  const [rawBuffer,setRawBuffer]=useState<string|undefined>()
+  const dirty = draft !== saved || rawBuffer!==undefined
+  const cleanDraft=useMemo(()=>rawBuffer??(props.sidecarMode?extractMindmapMetadata(draft).markdown:draft),[draft,props.sidecarMode,rawBuffer])
   const historyRef = useRef<EditHistory | null>(null)
   if (!historyRef.current) historyRef.current = new EditHistory({ source: content, folded: opening.reading.collapsed ?? [] })
   const history = historyRef.current
@@ -954,7 +962,13 @@ export function MindmapPanel(props: MindmapPanelProps) {
     history.commit(frame);applyEditFrame(frame)
   }
   const rawEdit = (source: string) => {
-    if (writing.current || saving || source === history.current.source) return
+    if(writing.current||saving)return
+    if(props.sidecarMode){
+      const raw=source
+      try{source=editCleanMarkdown(history.current.source,source);setRawBuffer(undefined);if(rawBuffer!==undefined)setFeedback('')}
+      catch(error){setRawBuffer(raw);setFeedback('Bản nháp YAML chưa hợp lệ; sửa tiếp hoặc xuất Markdown nháp: '+String(error));return}
+    }
+    if (source === history.current.source) return
     // Raw input may temporarily be invalid Markdown. Keep native textarea
     // editing semantics, clear unsafe selection and retain the prior fold IDs
     // until the next render filters them.
@@ -965,12 +979,14 @@ export function MindmapPanel(props: MindmapPanelProps) {
   }
   const historyAction = (action: 'undo' | 'redo') => {
     if (writing.current || saving) return
+    if(rawBuffer!==undefined){if(action==='undo'){setRawBuffer(undefined);setFeedback('Đã trở lại bản nháp hợp lệ gần nhất.')}return}
     history.context(editContext())
     const frame = history[action]()
     if (frame) applyEditFrame(frame)
   }
 
   const save = async () => {
+    if(rawBuffer!==undefined){setFeedback('Hoàn tất chỉnh sửa YAML trước khi lưu cặp file.');return}
     if(formActive.current&&!allowLeaveForm())return
     const {draft,saved,baseline,dirty,autoPersist}=latest.current
     if (!onSave || !dirty || saving || writing.current) return
@@ -1086,6 +1102,7 @@ export function MindmapPanel(props: MindmapPanelProps) {
     window.requestAnimationFrame(() => focusButtonRef.current?.focus())
   }
   const switchView = (next: 'mindmap' | 'markdown') => {
+    if(next==='mindmap'&&rawBuffer!==undefined){setFeedback('Hoàn tất chỉnh sửa YAML trước khi mở sơ đồ.');return}
     if(!allowLeaveForm())return
     formActive.current=false
     history.breakGroup()
@@ -1168,8 +1185,13 @@ export function MindmapPanel(props: MindmapPanelProps) {
     queueState({ reading: { level: value === 'document' ? null : value } })
   }
   const appearanceControls = () => h('div', { style: { display: 'grid', gap: 7 } },
+    h('p',{className:'dsh-mindmap-settings-note'},props.sidecarMode?'Nội dung Markdown thuần · cấu hình JSON đi kèm.':'Định dạng cấu hình inline cũ.'),
+    button('Xuất cặp MD + JSON',()=>exportPair('both'),undefined,saving),
+    button('Xuất JSON cấu hình',()=>exportPair('json'),undefined,saving),
+    props.onImportSidecar?button('Nhập JSON cấu hình',()=>localAction(props.onImportSidecar),undefined,saving):null,
+    props.onMigrate?button('Tách cấu hình sang JSON',()=>{void migrateStorage()},undefined,saving||dirty):null,
     h('label',null,h('input',{type:'checkbox',checked:showRelations,onChange:(e:{target:{checked:boolean}})=>setShowRelations(e.target.checked)}),'Hiện liên kết node'),
-    h('p', { className: 'dsh-mindmap-settings-note' }, 'Tùy chỉnh được lưu ở frontmatter nếu file có quyền ghi. Chọn Mặc định để bỏ trường tương ứng. Nội dung bên dưới không thay đổi.'),
+    h('p', { className: 'dsh-mindmap-settings-note' }, props.sidecarMode?'Cấu hình được lưu vào JSON nếu file có quyền ghi. Markdown không thay đổi.':'Tùy chỉnh được lưu ở frontmatter của định dạng cũ.'),
     selectPreference('theme', 'Theme', [['classic', 'Classic'], ['cards', 'Cards'], ['minimal', 'Minimal']]),
     selectPreference('scheme', 'Chế độ màu', [['light', 'Light'], ['dark', 'Dark'], ['auto', 'Auto (hệ thống)']]),
     selectPreference('palette', 'Màu nhánh (Classic/Cards)', [['ocean', 'Ocean'], ['contrast', 'Contrast'], ['mono', 'Một màu']]),
@@ -1191,7 +1213,7 @@ export function MindmapPanel(props: MindmapPanelProps) {
     h('p', { className: 'dsh-mindmap-settings-note' }, 'Preset chỉ giới hạn zoom tương tác; Fit vẫn có thể thu nhỏ hơn để hiện toàn bộ sơ đồ.'),
     h('hr'),
     h('label', null, h('input', { type: 'checkbox', checked: autoPersist, disabled: !props.onPersistState,
-      onChange: (e: { target: { checked: boolean } }) => setAutoPersist(e.target.checked) }), ' Tự động lưu cấu hình vào MD'),
+      onChange: (e: { target: { checked: boolean } }) => setAutoPersist(e.target.checked) }), props.sidecarMode?' Tự động lưu cấu hình vào JSON':' Tự động lưu cấu hình vào MD'),
     h('label', null, h('input', { type: 'checkbox', checked: rememberPosition,
       onChange: (e: { target: { checked: boolean } }) => {
         setRememberPosition(e.target.checked)
@@ -1215,14 +1237,14 @@ export function MindmapPanel(props: MindmapPanelProps) {
         }
       } }), ' Ghi nhớ nhánh đóng/mở'),
     h('p', { role: 'status', className: 'dsh-mindmap-settings-note' },
-      !props.onPersistState ? 'Chỉ đọc file gốc — xuất MD để lưu cấu hình.' :
+      !props.onPersistState ? 'Chỉ đọc file gốc — xuất cặp MD + JSON để lưu cấu hình.' :
       dirty ? 'Tạm dừng lưu cấu hình khi có bản nháp Markdown.' :
       editing ? 'Tạm dừng tự lưu cấu hình trong chế độ sửa node.' :
       !autoPersist ? 'Tự động lưu đã tắt.' :
       stateStatus === 'error' ? 'Lỗi lưu cấu hình — kiểm tra phiên bản file.' :
       stateStatus === 'saving' ? 'Đang lưu cấu hình…' :
       stateStatus === 'pending' ? 'Chờ lưu cấu hình…' :
-      stateStatus === 'saved' ? 'Đã lưu cấu hình vào MD.' : 'Tự động lưu cấu hình đang bật.'),
+      stateStatus === 'saved' ? (props.sidecarMode?'Đã lưu cấu hình vào JSON.':'Đã lưu cấu hình vào MD.') : 'Tự động lưu cấu hình đang bật.'),
     props.onPersistState ? button('Lưu cấu hình ngay', () => { void flushRef.current(true) }, undefined,
       saving || dirty || editing || !hasPending() || blocked.current) : null,
     button('Xóa cấu hình hiển thị đã lưu', () => {
@@ -1279,10 +1301,47 @@ export function MindmapPanel(props: MindmapPanelProps) {
     setSelectedId(undefined)
     restoreFrame.current = undefined
     setDraft(source)
+    setRawBuffer(undefined)
     setMapEpoch(epoch => epoch + 1)
     onReload?.()
   }
+  const exportPair=(kind:'both'|'md'|'json')=>{
+    if(formActive.current&&!allowLeaveForm())return
+    const {draft,saved}=latest.current
+    try{
+      if(rawBuffer!==undefined){
+        if(kind!=='md')throw Error('Bản nháp YAML chưa hợp lệ; chỉ có thể xuất Markdown nháp.')
+        download(new Blob([rawBuffer],{type:'text/markdown;charset=utf-8'}),fileStem(path)+'.draft.md')
+        setFeedback('Đã yêu cầu tải bản nháp chưa hợp lệ; JSON không thay đổi.');return
+      }
+      const prepared=prepareEditorSave(saved,draft,pending.current,true)
+      if(prepared.warning)throw Error(prepared.warning)
+      const pair=splitMindmap(prepared.source)
+      const name=path.split(/[\\/]/).pop()??'mindmap.mindmap.md'
+      const mdName=props.sidecarMode||/\\.mindmap\\.md$/i.test(name)?name:fileStem(path)+'.mindmap.md'
+      if(kind!=='json')download(new Blob([pair.markdown],{type:'text/markdown;charset=utf-8'}),mdName)
+      if(kind!=='md')download(new Blob([serializeSidecar({version:1,current:pair.record})],{type:'application/json;charset=utf-8'}),sidecarPath(mdName))
+      setFeedback(kind==='both'?'Đã yêu cầu tải hai file. Nếu trình duyệt chặn file thứ hai, chọn Xuất JSON cấu hình.':kind==='md'?'Đã yêu cầu tải Markdown thuần. Xuất thêm JSON để giữ liên kết.':'Đã yêu cầu tải JSON cấu hình.')
+    }catch(error){setFeedback('Không thể tách cấu hình: '+String(error)+'. File gốc không bị thay đổi.')}
+  }
+  const migrateStorage=async()=>{
+    if(!props.onMigrate||writing.current||saving||!allowLeaveForm())return
+    const {draft,saved,baseline,dirty}=latest.current
+    if(dirty||baseline===undefined){setFeedback('Lưu bản nháp trước khi chuyển đổi.');return}
+    if(!window.confirm('Tách cấu hình khỏi Markdown sang JSON? Bản gốc sẽ được tải xuống làm sao lưu trước khi ghi.'))return
+    try{
+      const prepared=prepareEditorSave(saved,draft,pending.current,true)
+      if(prepared.warning)throw Error(prepared.warning)
+      download(new Blob([saved],{type:'text/markdown;charset=utf-8'}),fileStem(path)+'.backup.md')
+      if(!window.confirm('Xác nhận đã giữ bản sao lưu và muốn chuyển đổi file gốc?'))return
+      writing.current=true;setSaving(true)
+      await props.onMigrate(prepared.source,baseline)
+      setFeedback('Đã chuyển đổi Markdown và JSON.')
+    }catch(error){setFeedback('Không thể hoàn tất chuyển đổi: '+String(error)+'. Giữ bản sao và nạp lại để phục hồi.')}
+    finally{writing.current=false;setSaving(false)}
+  }
   const exportMarkdown = () => {
+    if(props.sidecarMode){exportPair('md');return}
     if(formActive.current&&!allowLeaveForm())return
     const {draft,saved}=latest.current
     try {
@@ -1395,7 +1454,7 @@ export function MindmapPanel(props: MindmapPanelProps) {
         mobileMenuOpen ? h('div', { className: 'dsh-mindmap-mobile-popover', role: 'group', 'aria-label': 'Tùy chỉnh cách hiển thị' }, appearanceControls()) : null,
       ) : null,
       h('span', { className: 'dsh-mindmap-grow' }),
-      view === 'markdown' ? button('Hoàn tác', () => historyAction('undo'), undefined, saving || !history.canUndo) : null,
+      view === 'markdown' ? button('Hoàn tác', () => historyAction('undo'), undefined, saving || (!history.canUndo&&rawBuffer===undefined)) : null,
       view === 'markdown' ? button('Làm lại', () => historyAction('redo'), undefined, saving || !history.canRedo) : null,
       onSave ? button('Lưu' + (dirty ? ' •' : ''), () => { void save() }, undefined, !dirty || saving) : null,
       props.onOpenLocal ? button('Mở Markdown', () => localAction(props.onOpenLocal)) : null,
@@ -1418,6 +1477,7 @@ export function MindmapPanel(props: MindmapPanelProps) {
       h('ul', null, ...warnings.map(warning => h('li', { key: warning }, warning))),
     ) : null,
     h('div', { className: 'dsh-mindmap-body' },
+      props.storageWarning?h('div',{className:'dsh-mindmap-feedback',role:'status'},props.storageWarning):null,
       feedback ? h('div', { className: 'dsh-mindmap-feedback' + (feedback.startsWith('Không') ? ' dsh-mindmap-error' : '') },
         h('span', { role: 'status' }, feedback),
         h('button', { type: 'button', 'aria-label': 'Đóng thông báo', title: 'Đóng thông báo', onClick: () => setFeedback('') }, '×'),
@@ -1440,7 +1500,7 @@ export function MindmapPanel(props: MindmapPanelProps) {
       editing && view==='mindmap' && selectedId ? h('div',{ref:highlightRef,className:'dsh-mm-node-highlight','aria-hidden':true}) : null,
       view === 'markdown' ? h('textarea', {
             className: 'dsh-mindmap-editor',
-            value: draft,
+            value: cleanDraft,
             readOnly: saving,
             onChange: (event: { target: { value: string } }) => rawEdit(event.target.value),
             spellCheck: false,

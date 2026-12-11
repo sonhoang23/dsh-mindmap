@@ -29,18 +29,18 @@ function appearance(v:Record<string,unknown>):v is Record<string,unknown>&Relati
   return ['solid','dashed','dotted'].includes(String(v.style))&&['none','one','both'].includes(String(v.arrow))&&
     typeof v.color==='string'&&/^#[0-9a-f]{6}$/i.test(v.color)&&typeof v.label==='string'&&v.label.length<=120&&!/[\u0000-\u001f\u007f]/.test(v.label)
 }
-function decode(raw:unknown):RelationGraph{
+export function decodeRelationGraph(raw:unknown):RelationGraph{
   if(!obj(raw)||raw.version!==1||typeof raw.snapshot!=='string'||!/^\d+:\d+:\d+$/.test(raw.snapshot)||!obj(raw.anchors)||!Array.isArray(raw.edges)||raw.edges.length>500||Object.keys(raw.anchors).length>1000)throw Error('Dữ liệu liên kết không hợp lệ hoặc chưa hỗ trợ.')
   const anchors:Record<string,Anchor>={},anchorNodes=new Set<string>()
   for(const [id,a] of Object.entries(raw.anchors)){
-    if(!/^a[1-9]\d{0,8}$/.test(id)||!obj(a)||typeof a.node!=='string'||!/^(?:root|[a-z0-9]{7})$/.test(a.node)||!Array.isArray(a.path)||a.path.length>100||!a.path.every(n=>Number.isSafeInteger(n)&&n>=0)||typeof a.label!=='string'||a.label.length>10000)throw Error('Định danh liên kết không hợp lệ.')
+    if(!validId(id,'a')||!obj(a)||typeof a.node!=='string'||!/^(?:root|[a-z0-9]{7})$/.test(a.node)||!Array.isArray(a.path)||a.path.length>100||!a.path.every(n=>Number.isSafeInteger(n)&&n>=0)||typeof a.label!=='string'||a.label.length>10000)throw Error('Định danh liên kết không hợp lệ.')
     if(anchorNodes.has(a.node))throw Error('Node liên kết có định danh trùng.')
     anchorNodes.add(a.node)
     anchors[id]={node:a.node,path:a.path as number[],label:a.label}
   }
   const ids=new Set<string>(),pairs=new Set<string>(),edges:RelationEdge[]=[]
   for(const e of raw.edges){
-    if(!obj(e)||!appearance(e)||typeof e.id!=='string'||!/^e[1-9]\d{0,8}$/.test(e.id)||ids.has(e.id)||typeof e.from!=='string'||typeof e.to!=='string'||!Object.hasOwn(anchors,e.from)||!Object.hasOwn(anchors,e.to)||e.from===e.to||pairs.has(e.from+':'+e.to))throw Error('Liên kết không hợp lệ hoặc bị trùng.')
+    if(!obj(e)||!appearance(e)||typeof e.id!=='string'||!validId(e.id,'e')||ids.has(e.id)||typeof e.from!=='string'||typeof e.to!=='string'||!Object.hasOwn(anchors,e.from)||!Object.hasOwn(anchors,e.to)||e.from===e.to||pairs.has(e.from+':'+e.to))throw Error('Liên kết không hợp lệ hoặc bị trùng.')
     ids.add(e.id);pairs.add(e.from+':'+e.to)
     edges.push({id:e.id,from:e.from,to:e.to,style:e.style,arrow:e.arrow,color:e.color,label:e.label})
   }
@@ -104,8 +104,8 @@ function changeCompact(map:NodeSourceMap,command:RelationCommand,state:RelationS
   const aliases=aliasesOf(map),patches:{at:number;text:string}[]=[]
   const ensure=(n:SourceNode)=>{
     if(n.alias)return n.alias
-    let i=1,id='node-'+i
-    while(aliases.has(id))id='node-'+(++i)
+    let id='node-'+newRelationId('a').slice(2)
+    while(aliases.has(id))id='node-'+newRelationId('a').slice(2)
     aliases.set(id,n);patches.push({at:n.label!.end,text:' {#'+id+'}'})
     return id
   }
@@ -129,16 +129,23 @@ export function readRelations(source:string,map?:NodeSourceMap):RelationState{
       return {format:'compact',links:compactEdges(compact,map)}
     }
     if(raw===undefined)return {links:[]}
-    const graph=decode(raw)
+    const graph=decodeRelationGraph(raw)
     if(!map||graph.snapshot!==relationSnapshot(map)||Object.values(graph.anchors).some(a=>!match(a,map.byId.get(a.node))))return {graph,links:[],warning:'Cấu trúc Markdown đã đổi. Liên kết tạm ẩn để tránh trỏ nhầm; hoàn tác hoặc xác nhận xóa và tạo lại.'}
     return {format:'legacy',graph,links:graph.edges.map(e=>({...e,source:graph.anchors[e.from]!.node,target:graph.anchors[e.to]!.node}))}
   }catch(e){return {links:[],warning:e instanceof Error?e.message:String(e)}}
 }
-const next=(prefix:string,ids:string[])=>prefix+String(Math.max(0,...ids.map(id=>Number(id.slice(1))))+1)
+export function newRelationId(prefix:'a'|'e'):string{
+  const bytes=new Uint8Array(16);crypto.getRandomValues(bytes)
+  bytes[6]=(bytes[6]!&15)|64;bytes[8]=(bytes[8]!&63)|128
+  const s=Array.from(bytes,b=>b.toString(16).padStart(2,'0')).join('')
+  return prefix+'-'+s.slice(0,8)+'-'+s.slice(8,12)+'-'+s.slice(12,16)+'-'+s.slice(16,20)+'-'+s.slice(20)
+}
+const validId=(id:string,prefix:'a'|'e')=>id.startsWith(prefix)&&(/^[1-9][0-9]{0,8}$/.test(id.slice(1))||/^-[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/.test(id.slice(1)))
+const next=(prefix:'a'|'e',ids:string[])=>{let id=newRelationId(prefix);while(ids.includes(id))id=newRelationId(prefix);return id}
 function persist(source:string,graph:RelationGraph):string{
   const used=new Set(graph.edges.flatMap(e=>[e.from,e.to]))
   const clean={...graph,anchors:Object.fromEntries(Object.entries(graph.anchors).filter(([id])=>used.has(id)))}
-  return writeRelationMetadata(source,clean.edges.length?decode(clean):undefined)
+  return writeRelationMetadata(source,clean.edges.length?decodeRelationGraph(clean):undefined)
 }
 export function changeRelation(map:NodeSourceMap,command:RelationCommand):string{
   const state=readRelations(map.source,map)

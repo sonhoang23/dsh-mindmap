@@ -20,5 +20,5 @@ export function detectMindmap(path: string, head: Uint8Array): boolean {
  * This is reliable even when its initial viewer selection has no sniff bytes.
  */
 export function shouldAutoOpenMindmap(path: string, content: string): boolean {
-  return isMarkdownPath(path) && isMindmapMarkdown(content)
+  return isMarkdownPath(path) && (/\.mindmap\.(?:md|markdown)$/i.test(path)||isMindmapMarkdown(content))
 }

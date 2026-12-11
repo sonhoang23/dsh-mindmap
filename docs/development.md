@@ -93,3 +93,6 @@ Limits: 500 relations per document; 120 characters per edge label; curve routing
 
 ### P07 compact relation acceptance
 Open examples/connected-mindmap.mindmap.md natively then with Better Sidebar. Verify three incoming solid edges and dashed feedback, hidden IDs, graph layout, fold/zoom, exports, raw label change preserving IDs, visual rename/move/delete and copy, visual relation editing with untagged nodes, undo/redo, save/export and reopening. Check duplicate/missing IDs, escaped/code literals, CRLF, mixed format rejection, legacy map behavior. No live result implied by CI.
+
+## Storage acceptance (P08–P13)
+Open a clean compound Markdown in Better Sidebar; create a relation and change layout, verify unchanged MD and one JSON. Reopen and compare. Edit content via GUI and raw editor, check UUID stability on visual rename/move, stale-link warning on ambiguous raw edits. Test both file conflicts, interrupted writes, explicit migration, unrelated frontmatter, Native manual JSON import/export, mobile and ordinary Markdown routing. Test menu create/copy without overwriting destination. No automatic paired rename/move/delete or file hiding; no atomic filesystem transaction. CI simulates versioned I/O but real host acceptance remains pending.

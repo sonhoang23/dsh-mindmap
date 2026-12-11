@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased — Clean Markdown + JSON sidecar (P08–P13)
+
+- Add automatic relation UUIDs, clean Markdown projection, versioned companion JSON, guarded paired persistence and staged recovery. Explicit legacy migration, native pair import/export, Better Sidebar create/copy actions. Atomic host rename/move/delete unavailable; live acceptance pending.
+
 ## Unreleased — Human & AI-friendly relations (P07)
 
 - Support compact YAML `relations` with explicit terminal node aliases, scalar/grouped sources and optional appearance fields; hide markers through Markmap public parser plugins. Maintain legacy format, compact visual editing and safe rename/move/delete/copy semantics. Add sample and regressions; live host acceptance pending.
