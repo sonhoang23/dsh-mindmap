@@ -110,3 +110,12 @@ Owner approved scoped relation IDs/metadata in Markdown. See [Connected Mindmap 
 - Logs: repo has no `logs/` directory or root `*.log`. Storage checkpoint retains prior `Không thể lưu cấu hình: File đã thay đổi..` report; P13 source/tests already address timestamp-only false conflicts, and `versioned-save.test.ts` passed. No current DSH plugin runtime logs or current-HEAD GitHub Actions logs were accessible.
 - Live UI verification unavailable: Windows CUA helper failed on `System.Runtime, Version=8.0.0.0` assembly mismatch. DI-A10 keyboard/screen-reader acceptance and mobile DI-A07/A09 remain LIVE_PENDING; no release claim.
 - Next: verify DI-A10 and mobile/device flows in live DSH; inspect current CI logs after authenticated Git fetch is available.
+
+## 2026-12-11 — DI8 searchable move destinations
+
+- User asked to discover and implement a worthwhile feature/improvement. Review found the keyboard move picker had long option lists and duplicate labels showed no path context. DI8 adds case-insensitive search by label/ancestor path and numbered sibling labels when paths collide; keeps existing validated `moveBranchTo`, relation remap and one-step undo. Implementation commit: `1efcebc`.
+- Re-review caught potential quadratic duplicate-label counting. Precompute labels/ordinals across sibling groups in O(nodes + edges); add regression for 250 identical siblings and repeated full paths.
+- `pnpm run check`: PASS — 142/142 tests across 23 files, typecheck, build and client bundle audit. Windows Node v24.22.3 engine smoke: 101 nodes parse 34.4ms / five edits 86.08ms; 1001 nodes parse 95.43ms / five edits 225.09ms. Not live UI latency.
+- Repo logs: no `logs/` directory or root `*.log`; no current DSH runtime logs/CI run logs available. GitHub API confirmed upstream `main` at 5d816e0, already ancestor of local main; Git transport fetch previously failed for missing credentials.
+- CUA capabilities are available, but browser integration is false and selecting Edge timed out; no live UI/screen-reader/mobile verification. DI-A11 remains LIVE_PENDING.
+- Next: test searchable picker on large maps with duplicate labels in live DSH, including mobile focus/keyboard and screen reader; refresh CI/live evidence before release.
