@@ -15,3 +15,6 @@ Use public Layout API; retain structural parent constraints and add directed rel
 Opt-in top-level relations sequence with explicit terminal {#id} on ATX headings or single-line list labels; scalar or array from, single to, default style/arrow/color/label. Public parser plugin strips markers from display while keeping exact source positions. Existing dshRelations v1 remains supported; mixed keys rejected. Compact edits stay compact, newly connected untagged nodes get generated aliases. Duplicate/copy strips cloned IDs; cut/move preserves identity. No inferred links for duplicate/missing IDs; raw edits with unique retained aliases remain valid. Tests and native/integrated acceptance required.
 
 P08–P13 storage redesign supersedes earlier no-sidecar decision; see [plan](../mindmap-storage/PLAN.md).
+
+## P14 — direct interaction UX
+Owner approved ports, connection drag, inline result creation, multi-select, edge toolbar and endpoint drag. See [direct UX plan](DIRECT-UX.md). Native/Better Sidebar persistence unchanged.
