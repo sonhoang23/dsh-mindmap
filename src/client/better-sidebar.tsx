@@ -2,6 +2,7 @@
 import { createElement as h, useEffect, useState, useCallback,useRef } from 'react'
 import { sidecarPath,companionCandidates,preparePairCopy,hasInlineMindmap,parseSidecar,sourceFingerprint,splitMindmap,serializeSidecar,selectSidecar,hydrateSidecar } from './sidecar.ts'
 import { scanPairNames } from './pair-scan.ts'
+import {planBatchMigration,executeBatchMigration,migrationBackup,migrationPathKey,matchingMindmapCompanion} from './batch-migration.ts'
 import type { PairListing } from './pair-scan.ts'
 import { PairStore,migratePair,recoverEmptySidecar,restoreSidecarBackup } from './sidecar-store.ts'
 import { LegacyStore,verifyText } from './versioned-save.ts'
@@ -12,6 +13,9 @@ import { isMarkdownPath, shouldAutoOpenMindmap } from './detect.ts'
 import { MindmapPanel } from './preview.tsx'
 import type { MindmapPanelProps } from './preview.tsx'
 const TAB = 'dsh-mindmap:file'
+// Mounted editors only; do not reach into the host's private tab store.
+const mountedMindmaps=new Map<string,number>()
+const isMindmapOpen=(path:string)=>mountedMindmaps.has(migrationPathKey(path))
 function fileName(path: string): string { return path.split(/[\\/]/).pop() ?? path }
 function markmapIcon() { return h('span', { role: 'img', 'aria-label': 'Mindmap' }, '🧠') }
 interface Scope { sessionId: string; cwd?: string }
@@ -147,6 +151,7 @@ interface SidebarProps {
 }
 type LoadedPair={store?:PairStore;legacyStore?:LegacyStore;legacy:boolean;md:VersionedText;side?:VersionedText;io:PairIO}
 function SidebarMindmap({ path, scope, service, content, mtimeMs,onToolbarState }: SidebarProps) {
+  useEffect(()=>{const key=migrationPathKey(path);mountedMindmaps.set(key,(mountedMindmaps.get(key)??0)+1);return()=>{const n=(mountedMindmaps.get(key)??1)-1;if(n)mountedMindmaps.set(key,n);else mountedMindmaps.delete(key)}},[path])
   const [loaded,setLoaded]=useState<LoadedPair>()
   const [error,setError]=useState('')
   const [storeWarning,setStoreWarning]=useState('')
@@ -269,9 +274,22 @@ export function registerSidebar(service: BetterSidebarService): () => void {
     // sniff. Claim .md by extension, then delegate non-Markmap files
     // to the original Markdown viewer with its original viewerId.
     // This preserves the original editor, toolbar and save behavior.
-    const smartViewer = (props: FileViewerProps) => {
-      if (!props.largeFile && props.content !== undefined && shouldAutoOpenMindmap(props.path, props.content)) {
-        return viewer(props)
+    const SmartViewer = (props: FileViewerProps) => {
+      const explicit=!props.largeFile&&props.content!==undefined&&shouldAutoOpenMindmap(props.path,props.content)
+      const probe=!explicit&&!props.largeFile&&props.content!==undefined&&isMarkdownPath(props.path)
+      const [checked,setChecked]=useState<{path:string;content:string;match:boolean}>()
+      useEffect(()=>{
+        if(!probe||props.content===undefined)return
+        const controller=new AbortController(),content=props.content,path=props.path
+        void readCompanion(service,props.scope,sidecarPath(path),controller.signal).then(side=>{
+          if(!controller.signal.aborted)setChecked({path,content,match:!!side&&matchingMindmapCompanion(content,side.content)})
+        }).catch(()=>{if(!controller.signal.aborted)setChecked({path,content,match:false})})
+        return()=>controller.abort()
+      },[probe,props.path,props.content,props.scope.sessionId,props.scope.cwd])
+      if(explicit)return viewer(props)
+      if(probe){
+        if(!checked||checked.path!==props.path||checked.content!==props.content)return h('p',{role:'status'},'Đang kiểm tra cấu hình Mindmap…')
+        if(checked.match)return viewer(props)
       }
       const fallback = service.getFileViewers().find(item =>
         item.id === 'markdown' && service.isViewerEnabled(item.id),
@@ -305,7 +323,7 @@ export function registerSidebar(service: BetterSidebarService): () => void {
         priority: 100,
         exts: ['md', 'markdown'],
         fetchStrategy: 'fsRead',
-        component: smartViewer,
+        component: SmartViewer,
       }))
 
       // Lower priority than the built-in Markdown viewer: only a deliberate
@@ -463,6 +481,32 @@ export function registerSidebar(service: BetterSidebarService): () => void {
           open(target,row.sessionId)
         }
       }))
+    let batchRunning=false
+    disposers.push(service.registerFileAction({
+      id:'dsh-mindmap:migrate-folder',label:'Chuyển đổi Mindmap cũ sang MD + JSON',order:49,dirs:true,
+      when:row=>row.isDir&&Boolean(row.sessionId),
+      run:async row=>{
+        if(!row.sessionId||batchRunning)return
+        if(!window.confirm('Quét Mindmap cũ trong thư mục này và các thư mục con? Hãy lưu và đóng các tab đang chỉnh sửa. Chưa ghi file ở bước quét.'))return
+        batchRunning=true
+        try{
+          const scope={sessionId:row.sessionId},io=(path:string)=>pairIO(service,scope,path)
+          const plan=await planBatchMigration(row.path,async path=>{
+            const response=await fetch(service.hostRouteUrl('sidebar/api/fs.tree'),{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify(routePayload(scope,path))})
+            return readEnvelope<PairListing>(response)
+          },isMindmapOpen)
+          const notes=[plan.incomplete?'Phạm vi quét chưa đầy đủ; chỉ xử lý danh sách dưới đây.':'Đã quét phạm vi cho phép.',plan.skipped.length+' mục bỏ qua.',...plan.skipped.slice(0,5).map(x=>x.path+': '+x.reason)]
+          if(!plan.ready.length){window.alert(['Không có Mindmap cũ đủ điều kiện.',...notes].join('\n'));return}
+          if(!window.confirm(['Có '+plan.ready.length+' Mindmap đủ điều kiện chuyển đổi:',...plan.ready.map(x=>x.path),...notes,'Tải bản sao lưu nội dung gốc trước khi tiếp tục?'].join('\n')))return
+          const url=URL.createObjectURL(new Blob([migrationBackup(plan)],{type:'application/json;charset=utf-8'}))
+          const a=document.createElement('a');a.href=url;a.download='dsh-mindmap-legacy-backup-'+Date.now()+'.json'
+          document.body.appendChild(a);a.click();a.remove();window.setTimeout(()=>URL.revokeObjectURL(url),60000)
+          if(!window.confirm('Kiểm tra đã tải và giữ file sao lưu JSON chứa nội dung Markdown gốc của '+plan.ready.length+' file. Xác nhận chuyển đổi các file đã liệt kê? Không ghi đè JSON hiện có.'))return
+          const result=await executeBatchMigration(plan,io,isMindmapOpen)
+          window.alert(['Đã chuyển đổi '+result.converted.length+'/'+plan.ready.length+' Mindmap.',...result.converted,result.failed?'Dừng tại '+result.failed.path+': '+result.failed.reason:'',result.failed?'Giữ bản sao lưu; kiểm tra cặp file lỗi trước khi thử lại.':'',result.remaining.length?'Chưa xử lý '+result.remaining.length+' file còn lại.':'','Mở lại các file để kiểm tra.'].filter(Boolean).join('\n'))
+        }finally{batchRunning=false}
+      }
+    }))
     disposers.push(service.registerTabAction({
         id: 'dsh-mindmap:view-tab',
         label: 'Mindmap',

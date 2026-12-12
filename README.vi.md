@@ -182,3 +182,7 @@ Fit tính cả đường nối và nhãn đang hiển thị; xếp hạng graph 
 ### Hội tụ thông minh (P20)
 
 Trong Tree, node kết quả của nhiều nguồn tự bố trí ở tầng tiếp theo; cấu trúc Markdown không đổi. Các đường cùng kiểu dùng chung trục vuông góc khi không vướng node; đường khác kiểu hoặc bị cản vẫn vẽ riêng. Two-sided và Org chart giữ bố cục riêng. Xem [P20](docs/projects/connected-mindmap/P20.md) về giới hạn và nghiệm thu.
+
+### Chuyển đổi hàng loạt Mindmap cũ (P21)
+
+Trong Better Sidebar, lưu và đóng tab đang chỉnh sửa, mở menu thư mục rồi chọn **Chuyển đổi Mindmap cũ sang MD + JSON**. Xem trước tối đa 40 file mỗi lượt (gồm thư mục con), tải và kiểm tra bản sao JSON chứa nguyên văn Markdown gốc, sau đó xác nhận. Bỏ qua file đã có JSON, tên cặp không rõ, Mindmap đang mở, liên kết lỗi và symlink; dừng ở lỗi ghi đầu tiên. Không chuyển Markdown thông thường không có dấu nhận diện. File `.md` đã tách cấu hình mở lại dưới dạng Mindmap nếu JSON hợp lệ và khớp nội dung. Native Files vẫn chỉ đọc.

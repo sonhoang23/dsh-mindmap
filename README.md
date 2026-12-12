@@ -186,3 +186,7 @@ Fit includes visible relation curves and labels; graph ranking uses an initial t
 ### Smart convergence (P20)
 
 Tree layout automatically places a visible multi-source result after its sources while keeping the Markdown hierarchy. Compatible arrows share an orthogonal trunk when unobstructed; other styles and obstructed routes retain independent paths. Two-sided and Org chart keep their own layouts. See [P20](docs/projects/connected-mindmap/P20.md) for limitations and acceptance status.
+
+### Batch migration of legacy Mindmaps (P21)
+
+In Better Sidebar, save and close editing tabs, then open a folder's context menu and choose **Chuyển đổi Mindmap cũ sang MD + JSON**. Preview up to 40 eligible files per scan (including subfolders), download and verify the single JSON backup of original decoded Markdown, then confirm. Existing companions, ambiguous paths, active Mindmaps, malformed relations and symlinks are skipped; the first write failure stops the batch. No ordinary unmarked Markdown is converted. Plain `.md` files reopen as Mindmaps when a valid matching companion is present. Native Files remain read-only; use manual Open as Mindmap if necessary. See the storage checkpoint for limitations.

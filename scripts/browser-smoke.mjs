@@ -127,6 +127,19 @@ async function testIntegrated(browser,url){
     assert(messages.some(m=>m.includes('orphan.mindmap.json')&&m.includes('lazy.mindmap.md')),'scan found both name issues')
     assert.equal(writes.length,scanWrites,'scan never writes')
     console.log('Browser simulated Better Sidebar pair copy, backup restoration and read-only subtree scan passed')
+    // Batch conversion runs through registered folder action, including actual backup download.
+    const legacy='---\nmarkmap: true\n---\n# Legacy\n## Item\n'
+    disk.set('/workspace/legacy/a.md',{content:legacy,mtimeMs:++tick})
+    disk.set('/workspace/legacy/sub/b.mindmap.md',{content:legacy,mtimeMs:++tick})
+    disk.set('/workspace/legacy/ordinary.md',{content:'# Ordinary\n',mtimeMs:++tick})
+    const [backup]=await Promise.all([page.waitForEvent('download'),action('migrate-folder','/workspace/legacy',true)])
+    const backupData=JSON.parse(await readFile(await backup.path(),'utf8'))
+    assert.equal(backupData.files.length,2);assert.equal(backupData.files[0].content,legacy)
+    assert.equal(state('/workspace/legacy/a.md').content,'# Legacy\n## Item\n')
+    assert.equal(JSON.parse(state('/workspace/legacy/a.md.mindmap.json').content).version,1)
+    assert.equal(state('/workspace/legacy/ordinary.md').content,'# Ordinary\n')
+    assert(!state('/workspace/legacy/ordinary.md.mindmap.json'))
+    console.log('P21 batch migration with downloaded backup and nested legacy maps passed')
     // Reopen from disk, then mutate the actual backing MD behind a dirty draft.
     await page.evaluate(({content,mtimeMs})=>window.mountIntegrated(content,mtimeMs,2),saved)
     await page.waitForFunction(()=>document.querySelector('markmap-view')?.markdown?.includes('Saved via host'))
