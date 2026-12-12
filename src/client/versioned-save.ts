@@ -14,10 +14,27 @@ export function verifyText(baseline:VersionedText,actual:VersionedText,label:str
   if(!Number.isFinite(actual.mtimeMs))throw Error(label+' không có phiên bản ghi an toàn.')
   return actual
 }
+/** Better Sidebar v0.32.1 restores the majority EOL style of the first
+ * 4096 decoded characters on write. Match only that exact transformation,
+ * never normalize the disk baseline before a CAS check. */
+export function restoredWriteText(previous:string,requested:string):string{
+  const sample=previous.slice(0,4096),crlf=sample.split('\r\n').length-1,lf=sample.split('\n').length-1
+  return crlf>lf-crlf?requested.replace(/\r\n/g,'\n').replace(/\n/g,'\r\n'):requested
+}
+async function confirmWrite(io:TextIO,previous:VersionedText,content:string,stamp:number,label:string):Promise<VersionedText>{
+  const actual=await io.read()
+  if(actual.content===content)return verifyText({content,mtimeMs:stamp},actual,label)
+  // Only accept an exact host-restored payload with the acknowledged write
+  // token. A foreign edit (even another EOL-only change) remains a conflict.
+  if(actual.mtimeMs===stamp&&actual.content===restoredWriteText(previous.content,content))
+    return verifyText({content:actual.content,mtimeMs:stamp},actual,label)
+  throw Error(label+' có nội dung thay đổi bên ngoài sau khi ghi; nạp lại trước khi lưu.')
+}
 export async function writeVerified(io:TextIO,baseline:VersionedText,content:string,label:string):Promise<VersionedText>{
   const actual=verifyText(baseline,await io.read(),label)
   if(actual.content===content)return actual
-  try{return {content,mtimeMs:await io.write(content,actual.mtimeMs)}}
+  let stamp:number
+  try{stamp=await io.write(content,actual.mtimeMs)}
   catch(error){
     // Retry one CAS failure only with a full reread. A concurrently modified
     // file is never overwritten. Unrelated errors are propagated unchanged.
@@ -25,8 +42,10 @@ export async function writeVerified(io:TextIO,baseline:VersionedText,content:str
     const fresh=await io.read()
     if(fresh.content===content)return fresh // prior write already visible
     verifyText(baseline,fresh,label)
-    return {content,mtimeMs:await io.write(content,fresh.mtimeMs)}
+    const retryStamp=await io.write(content,fresh.mtimeMs)
+    return confirmWrite(io,fresh,content,retryStamp,label)
   }
+  return confirmWrite(io,actual,content,stamp,label)
 }
 /** Per-open-document baseline, shared by explicit save and autosave.
  * Never use the initial host prop after a successful local write. */

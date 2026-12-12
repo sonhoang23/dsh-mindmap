@@ -2,7 +2,7 @@ import { hasInlineMindmap,hydrateSidecar,parseSidecar,selectSidecar,serializeSid
 import type { SidecarRecord } from './sidecar.ts'
 import { patchMarkdownState } from './mindmap-state.ts'
 import type { StatePatch } from './mindmap-state.ts'
-import { verifyText,writeVerified } from './versioned-save.ts'
+import { verifyText,writeVerified,restoredWriteText } from './versioned-save.ts'
 import type { VersionedText } from './versioned-save.ts'
 export type { VersionedText } from './versioned-save.ts'
 export type PairIO={
@@ -24,11 +24,12 @@ async function checkSide(io:PairIO,expected:VersionedText){
 /** Compact only the exact staged JSON. A failed cleanup is acknowledged
  * only after proving the staged or final record still exists on disk. */
 async function finishStage(io:PairIO,staged:VersionedText,finalText:string):Promise<{side:VersionedText;pending:boolean}>{
-  try{await writeVerified({read:()=>readSide(io),write:(text,mtime)=>io.writeSidecar(text,mtime)},staged,finalText,'JSON')}
+  let confirmed:VersionedText|undefined
+  try{confirmed=await writeVerified({read:()=>readSide(io),write:(text,mtime)=>io.writeSidecar(text,mtime)},staged,finalText,'JSON')}
   catch{/* Verify the actual outcome below, including uncertain responses. */}
   const actual=await readSide(io)
   if(!Number.isFinite(actual.mtimeMs))throw Error('JSON không có phiên bản ghi an toàn.')
-  if(actual.content===finalText)return {side:actual,pending:false}
+  if(actual.content===finalText||(confirmed&&actual.content===confirmed.content&&confirmed.content===restoredWriteText(staged.content,finalText)))return {side:actual,pending:false}
   if(actual.content===staged.content)return {side:actual,pending:true}
   throw Error('JSON có nội dung thay đổi bên ngoài; Markdown có thể đã ghi, hãy giữ bản nháp và nạp lại.')
 }

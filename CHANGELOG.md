@@ -188,3 +188,5 @@ A successful build and unit tests do not substitute for a manual DSH Web accepta
 
 - Automatically place convergent target subtrees beyond visible source nodes in Tree mode; preserve underlying Markdown and unrelated branch positions.
 - Share compatible orthogonal convergence paths across live display, selection, Fit and exports; retain independent fallback routes. Add regression coverage; live DSH acceptance and generated bundle refresh pending.
+
+- Fix false Windows CRLF save conflicts by verifying the exact host-restored write payload and acknowledged token, retaining strict checks for external changes to MD/JSON.

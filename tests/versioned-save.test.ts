@@ -48,3 +48,25 @@ describe('versioned legacy persistence',()=>{
     expect(n.read().content).toContain('## External')
   })
 })
+
+describe('host EOL write acknowledgement',()=>{
+  it('accepts exact CRLF restoration after a successful write and keeps the actual disk baseline',async()=>{
+    let disk={content:'# Root\r\n## A\r\n',mtimeMs:1}
+    const io={read:async()=>({...disk}),write:async(content:string,expected:number)=>{
+      expect(expected).toBe(disk.mtimeMs)
+      disk={content:content.replace(/\r\n/g,'\n').replace(/\n/g,'\r\n'),mtimeMs:expected+1};return disk.mtimeMs
+    }}
+    const next=await writeVerified(io,{...disk},'# Root\n## B\n','Markdown')
+    expect(next).toEqual(disk)
+    expect(next.content).toBe('# Root\r\n## B\r\n')
+    await writeVerified(io,next,'# Root\n## C\n','Markdown')
+    expect(disk.content).toContain('## C\r\n')
+  })
+  it('rejects a real post-write edit or unacknowledged EOL change',async()=>{
+    for(const foreign of ['# Root\r\n## Foreign\r\n','# Root\r\n## B\r\n']){
+      let disk={content:'# Root\r\n## A\r\n',mtimeMs:1}
+      const io={read:async()=>({...disk}),write:async()=>{disk={content:foreign,mtimeMs:3};return 2}}
+      await expect(writeVerified(io,{...disk},'# Root\n## B\n','Markdown')).rejects.toThrow('thay đổi')
+    }
+  })
+})

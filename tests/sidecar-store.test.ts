@@ -222,3 +222,32 @@ describe('P16 pair journal verification and cross-folder copy',()=>{
     expect(preparePairCopy(raw).markdown).toBe(raw)
   })
 })
+
+it('P20 Windows: saves a convergent result and another edit when host restores CRLF on MD and JSON',async()=>{
+  const {connectNodes}=await import('../src/client/direct-relations.ts')
+  const {restoredWriteText}=await import('../src/client/versioned-save.ts')
+  const m=memory('# Root\r\n## A\r\n## B\r\n## C\r\n')
+  const write=m.io.writeMarkdown
+  m.io.writeMarkdown=async(content,expected)=>write(restoredWriteText(m.md().content,content),expected)
+  const writeJSON=m.io.writeSidecar
+  m.io.writeSidecar=async(content,expected)=>writeJSON(content.replace(/\r\n/g,'\n').replace(/\n/g,'\r\n'),expected)
+  // A pre-existing CRLF companion is typical of a Windows checkout.
+  const first=new PairStore(m.io,m.md())
+  // Create the initial companion using ordinary IO, then simulate a CRLF checkout.
+  m.io.writeSidecar=writeJSON
+  await first.persist({markmap:{layout:'tree'}},1)
+  const initialSide=m.side()!
+  await writeJSON(initialSide.content.replace(/\n/g,'\r\n'),initialSide.mtimeMs)
+  m.io.writeSidecar=async(content,expected)=>writeJSON(restoredWriteText(m.side()!.content,content),expected)
+  const store=new PairStore(m.io,m.md(),m.side()),map=buildNodeSourceMap(store.content,0)
+  const frame=connectNodes(map,{sources:map.nodes.slice(1).map(n=>n.ref.id),label:'Result'},[])
+  // Mixed LF draft is accepted only if the host restores the exact expected content.
+  const draft=frame.source.replace(/\r\n/g,'\n')
+  const stamp=await store.save(draft,1)
+  expect(m.md().content).toContain('## Result\r\n')
+  expect(store.matchesDisk(m.md(),m.side())).toBe(true)
+  expect(parseSidecar(m.side()!.content).pending).toBeUndefined()
+  await store.persist({reading:{viewport:[1,2,3]}},stamp)
+  const reopened=new PairStore(m.io,m.md(),m.side())
+  expect(readRelations(reopened.content,buildNodeSourceMap(reopened.content,0)).links).toHaveLength(3)
+})
