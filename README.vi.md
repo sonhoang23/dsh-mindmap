@@ -176,3 +176,5 @@ Better Sidebar tạo đủ cặp tệp, kiểm tra tệp đi kèm và cho phép 
 Fit tính cả đường nối và nhãn đang hiển thị; xếp hạng graph dùng thứ tự topo ban đầu và kiểm tra chu trình bằng chỉ số. Định tuyến theo heuristic; chưa nghiệm thu thiết bị thực tế.
 
 - Chọn **Quét cặp Mindmap trong thư mục** để kiểm tra tên cặp tệp trong thư mục và thư mục con (giới hạn lượt quét, chỉ đọc tên, bỏ qua liên kết mềm, báo kết quả không đầy đủ). **Khôi phục JSON từ bản sao** chỉ khôi phục bản sao khớp MD vào JSON thiếu/rỗng, không ghi đè dữ liệu.
+
+- Sao chép sang thư mục khác: chọn **Chọn cặp Mindmap để sao chép** tại file nguồn, rồi **Dán cặp Mindmap** tại thư mục đích. Giữ nguyên cặp nguồn; từ chối cặp không khớp phiên bản. Không tự di chuyển/xóa hoặc thêm file cấu hình thứ ba.

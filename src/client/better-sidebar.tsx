@@ -1,6 +1,6 @@
 /** Optional Better Sidebar integration; native code does not depend on this service. */
 import { createElement as h, useEffect, useState, useCallback,useRef } from 'react'
-import { sidecarPath,companionCandidates,hasInlineMindmap,parseSidecar,sourceFingerprint,splitMindmap,serializeSidecar,selectSidecar,hydrateSidecar } from './sidecar.ts'
+import { sidecarPath,companionCandidates,preparePairCopy,hasInlineMindmap,parseSidecar,sourceFingerprint,splitMindmap,serializeSidecar,selectSidecar,hydrateSidecar } from './sidecar.ts'
 import { scanPairNames } from './pair-scan.ts'
 import type { PairListing } from './pair-scan.ts'
 import { PairStore,migratePair,recoverEmptySidecar,restoreSidecarBackup } from './sidecar-store.ts'
@@ -99,7 +99,7 @@ function joinPath(dir:string,name:string){return dir.replace(/[\\/]+$/,'')+'/'+n
 function requestedName(value:string):string{
   const trimmed=value.trim()
   if(!trimmed||trimmed==='.'||trimmed==='..'||/[\\/:*?"<>|]/.test(trimmed)||/[. ]$/.test(trimmed))throw Error('Tên file không hợp lệ.')
-  return /\.mindmap\.md$/i.test(trimmed)?trimmed:trimmed.replace(/\.(md|markdown)$/i,'')+'.mindmap.md'
+  return /\.mindmap\.(md|markdown)$/i.test(trimmed)?trimmed:trimmed.replace(/\.(md|markdown)$/i,'')+'.mindmap.md'
 }
 async function createEmpty(service:BetterSidebarService,scope:Scope,path:string):Promise<VersionedText>{
   const {dir,name}=splitPath(path)
@@ -136,10 +136,7 @@ async function createNewPair(service:BetterSidebarService,scope:Scope,destinatio
 async function copyMindmapPair(service:BetterSidebarService,scope:Scope,source:string,destination:string){
   const md=await readVersioned(service,scope,source)
   const json=await readCompanion(service,scope,sidecarPath(source))
-  if(hasInlineMindmap(md.content)&&json)throw Error('Cặp nguồn chưa được chuyển đổi hoàn tất. Mở Mindmap để kiểm tra.')
-  const pair=hasInlineMindmap(md.content)?splitMindmap(md.content):
-    json?splitMindmap(hydrateSidecar(md.content,selectSidecar(parseSidecar(json.content),md.content).record)):
-    splitMindmap(hydrateSidecar(md.content))
+  const pair=preparePairCopy(md.content,json?.content)
   verifyText(md,await readVersioned(service,scope,source),'Markdown')
   const latest=await readCompanion(service,scope,sidecarPath(source))
   if(latest?.content!==json?.content)throw Error('JSON nguồn đã thay đổi; thử lại sau khi kiểm tra.')
@@ -251,6 +248,8 @@ export function ManualMindmap(props: { path: string; scope: Scope; service: Bett
 
 export function registerSidebar(service: BetterSidebarService): () => void {
     const disposers: Array<() => void> = []
+    // Ephemeral, session-scoped selection; never a third workspace file.
+    const pairClipboard=new Map<string,string>()
     const viewer = (props: FileViewerProps) => {
       if (props.largeFile || props.content === undefined) {
         return h('p', { role: 'status' }, 'File này không thể mở thành sơ đồ (quá lớn hoặc không phải văn bản).')
@@ -438,6 +437,30 @@ export function registerSidebar(service: BetterSidebarService): () => void {
           const lines=report.issues.slice(0,25).map(i=>labels[i.kind]+': '+i.path)
           const omitted=report.issues.length-lines.length
           window.alert(['Đã kiểm tra '+report.directories+' thư mục, '+report.files+' file.',report.incomplete?'Kết quả KHÔNG đầy đủ: giới hạn quét, liên kết mềm hoặc lỗi đọc.':'Danh sách tên đầy đủ trong phạm vi quét.',report.skippedLinks?'Bỏ qua '+report.skippedLinks+' liên kết mềm/lỗi.':'',report.issues.length+' trường hợp cần kiểm tra thủ công.',...lines,omitted?'Còn '+omitted+' trường hợp chưa hiển thị; quét thư mục con.':'',...report.errors.slice(0,3),'Không xóa hoặc thay đổi file nào.'].filter(Boolean).join('\n'))
+        }
+      }))
+    disposers.push(service.registerFileAction({
+        id:'dsh-mindmap:copy-to-folder-source',label:'Chọn cặp Mindmap để sao chép',order:47,
+        when:row=>!row.isDir&&Boolean(row.sessionId)&&/\.mindmap\.(md|markdown)$/i.test(row.path),
+        run:row=>{
+          if(!row.sessionId)return
+          if(pairClipboard.size>=32&&!pairClipboard.has(row.sessionId))pairClipboard.delete(pairClipboard.keys().next().value!)
+          pairClipboard.set(row.sessionId,row.path)
+          window.alert('Đã chọn '+fileName(row.path)+'. Mở menu thư mục đích và chọn Dán cặp Mindmap. Chỉ sao chép bản đã lưu.')
+        }
+      }))
+      disposers.push(service.registerFileAction({
+        id:'dsh-mindmap:paste-pair',label:'Dán cặp Mindmap',order:48,dirs:true,
+        when:row=>row.isDir&&Boolean(row.sessionId)&&pairClipboard.has(row.sessionId!),
+        run:async row=>{
+          if(!row.sessionId)return
+          const source=pairClipboard.get(row.sessionId);if(!source)return
+          const value=window.prompt('Tên bản sao tại thư mục đích (giữ nguyên cặp nguồn)',fileName(source))
+          if(value===null)return
+          const target=joinPath(row.path,requestedName(value))
+          await copyMindmapPair(service,{sessionId:row.sessionId},source,target)
+          pairClipboard.delete(row.sessionId)
+          open(target,row.sessionId)
         }
       }))
     disposers.push(service.registerTabAction({

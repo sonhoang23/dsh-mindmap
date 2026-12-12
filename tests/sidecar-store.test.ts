@@ -1,7 +1,7 @@
 import {describe,expect,it} from 'vitest'
 import {PairStore,migratePair,recoverEmptySidecar,restoreSidecarBackup} from '../src/client/sidecar-store.ts'
 import type {PairIO,VersionedText} from '../src/client/sidecar-store.ts'
-import {editCleanMarkdown,parseSidecar,selectSidecar,sourceFingerprint,companionCandidates} from '../src/client/sidecar.ts'
+import {editCleanMarkdown,parseSidecar,selectSidecar,sourceFingerprint,companionCandidates,preparePairCopy} from '../src/client/sidecar.ts'
 import {buildNodeSourceMap} from '../src/client/node-source-map.ts'
 import {changeRelation,readRelations,relationDefaults} from '../src/client/relations.ts'
 
@@ -184,5 +184,41 @@ describe('P16 backup restoration',()=>{
     expect(companionCandidates('dir/A.md.mindmap.json')).toEqual(['dir/A.md.mindmap.md','dir/A.md'])
     expect(companionCandidates('dir/A.mindmap.markdown.mindmap.json')).toEqual(['dir/A.mindmap.markdown.mindmap.md','dir/A.mindmap.markdown'])
     expect(companionCandidates('dir/A.json')).toEqual([])
+  })
+})
+
+describe('P16 pair journal verification and cross-folder copy',()=>{
+  it('does not write Markdown when another writer replaces staged JSON',async()=>{
+    const m=memory(),store=new PairStore(m.io,m.md()),write=m.io.writeSidecar
+    m.io.writeSidecar=async(content,expected)=>{const stamp=await write(content,expected);m.externalSide();return stamp}
+    await expect(store.save(editCleanMarkdown(store.content,body+'## New\n'),1)).rejects.toThrow('thay đổi')
+    expect(m.md().content).toBe(body);expect(m.calls).not.toContain('md')
+    expect(m.side()!.content).toBe('{}')
+  })
+  it('does not acknowledge a changed JSON during Markdown write; retains old UI baseline',async()=>{
+    const m=memory(),store=new PairStore(m.io,m.md()),write=m.io.writeMarkdown
+    m.io.writeMarkdown=async(content,expected)=>{const stamp=await write(content,expected);m.externalSide();return stamp}
+    const old=store.content
+    await expect(store.save(editCleanMarkdown(old,body+'## New\n'),1)).rejects.toThrow('thay đổi')
+    expect(store.content).toBe(old);expect(store.mtimeMs).toBe(1)
+    expect(m.md().content).toContain('## New');expect(m.side()!.content).toBe('{}')
+  })
+  it('does not report a cleanup conflict as successful storage',async()=>{
+    const m=memory(),store=new PairStore(m.io,m.md()),write=m.io.writeSidecar
+    m.io.writeSidecar=async(content,expected)=>{
+      if(!parseSidecar(content).pending){m.externalSide();throw Error('cleanup conflict')}
+      return write(content,expected)
+    }
+    await expect(store.save(editCleanMarkdown(store.content,body+'## New\n'),1)).rejects.toThrow('thay đổi')
+    expect(m.side()!.content).toBe('{}');expect(store.mtimeMs).toBe(1)
+  })
+  it('copies matching JSON without changing the source text or UUIDs; refuses stale source',async()=>{
+    const m=memory(),store=new PairStore(m.io,m.md()),map=buildNodeSourceMap(store.content,0)
+    await store.save(changeRelation(map,{kind:'upsert',from:map.nodes[1]!.ref.id,to:map.nodes[2]!.ref.id,appearance:relationDefaults}),1)
+    const pair=preparePairCopy(m.md().content,m.side()!.content)
+    expect(pair.markdown).toBe(body);expect(pair.record).toEqual(parseSidecar(m.side()!.content).current)
+    expect(()=>preparePairCopy(body+'## Changed\n',m.side()!.content)).toThrow('không khớp')
+    const raw='---\ntitle: Example\n---\n# Root\n'
+    expect(preparePairCopy(raw).markdown).toBe(raw)
   })
 })

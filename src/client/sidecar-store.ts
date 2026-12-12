@@ -13,6 +13,25 @@ export type PairIO={
   writeSidecar(content:string,expected:number):Promise<number>
 }
 const equal=(a:VersionedText|undefined,b:VersionedText|undefined)=>a===undefined||b===undefined?a===b:a.content===b.content
+async function readSide(io:PairIO):Promise<VersionedText>{
+  const actual=await io.readSidecar()
+  if(!actual)throw Error('JSON đã bị xóa; nạp lại trước khi lưu.')
+  return actual
+}
+async function checkSide(io:PairIO,expected:VersionedText){
+  return verifyText(expected,await readSide(io),'JSON')
+}
+/** Compact only the exact staged JSON. A failed cleanup is acknowledged
+ * only after proving the staged or final record still exists on disk. */
+async function finishStage(io:PairIO,staged:VersionedText,finalText:string):Promise<{side:VersionedText;pending:boolean}>{
+  try{await writeVerified({read:()=>readSide(io),write:(text,mtime)=>io.writeSidecar(text,mtime)},staged,finalText,'JSON')}
+  catch{/* Verify the actual outcome below, including uncertain responses. */}
+  const actual=await readSide(io)
+  if(!Number.isFinite(actual.mtimeMs))throw Error('JSON không có phiên bản ghi an toàn.')
+  if(actual.content===finalText)return {side:actual,pending:false}
+  if(actual.content===staged.content)return {side:actual,pending:true}
+  throw Error('JSON có nội dung thay đổi bên ngoài; Markdown có thể đã ghi, hãy giữ bản nháp và nạp lại.')
+}
 /** One writer per mounted document. Check both versions on every transaction.
  * Two independent CAS writes cannot provide filesystem-wide atomicity: stage
  * both configs first, then write content, then compact the journal. */
@@ -68,16 +87,25 @@ export class PairStore{
       next.record.fingerprint=sourceFingerprint(next.markdown)
       const stage=stageSidecar(this.current,next.record)
       await this.writeSide(serializeSidecar(stage))
-      if(next.markdown!==this.md.content){
-        this.md=await writeVerified({read:()=>this.io.readMarkdown(),write:(text,mtime)=>this.io.writeMarkdown(text,mtime)},fresh.md,next.markdown,'Markdown')
-      }else this.md=verifyText(fresh.md,await this.io.readMarkdown(),'Markdown')
-      this.current=next.record;this.virtual=virtual
-      // A failed cleanup is recoverable: either record is selected by the
-      // content hash. Do not report data loss when both payloads are saved.
+      const staged=this.side!
+      // Do not write Markdown if another writer already replaced the journal.
+      // This is detection, not an atomic multi-file CAS.
+      const updated=next.markdown!==this.md.content?
+        await writeVerified({read:()=>this.io.readMarkdown(),write:async(text,mtime)=>{
+          await checkSide(this.io,staged)
+          return this.io.writeMarkdown(text,mtime)
+        }},fresh.md,next.markdown,'Markdown'):
+        verifyText(fresh.md,await this.io.readMarkdown(),'Markdown')
+      this.side=await checkSide(this.io,staged)
+      let warning:string|undefined
       if(stage.pending){
-        try{await this.writeSide(serializeSidecar({version:1,current:this.current}));this.warning=undefined}
-        catch{this.warning='Đã lưu nội dung và cấu hình; bản ghi chuyển tiếp còn trong JSON. Nạp lại trước khi ghi tiếp.'}
-      }else this.warning=undefined
+        const result=await finishStage(this.io,this.side,serializeSidecar({version:1,current:next.record}))
+        this.side=result.side
+        if(result.pending)warning='Đã lưu nội dung và cấu hình; bản ghi chuyển tiếp còn trong JSON. Nạp lại trước khi ghi tiếp.'
+      }
+      // Only publish the new UI baseline once both payloads were confirmed.
+      this.md=verifyText(updated,await this.io.readMarkdown(),'Markdown')
+      this.current=next.record;this.virtual=virtual;this.warning=warning
       return this.md.mtimeMs
     }finally{this.busy=false}
   }
@@ -101,10 +129,15 @@ export async function migratePair(io:PairIO,md:VersionedText,virtual:string,side
   }
   const base=freshSide??await io.createSidecar()
   if(!side&&base.content!=='')throw Error('Sidecar mới không trống.')
-  const stagedMtime=await io.writeSidecar(serializeSidecar(stageSidecar(previous,next.record)),base.mtimeMs)
-  await writeVerified({read:()=>io.readMarkdown(),write:(text,mtime)=>io.writeMarkdown(text,mtime)},fresh,next.markdown,'Markdown')
-  // Both contents are now durable. Failure here leaves a recoverable journal.
-  try{await io.writeSidecar(serializeSidecar({version:1,current:next.record}),stagedMtime)}catch{/* recovery on reopen */}
+  const stagedText=serializeSidecar(stageSidecar(previous,next.record))
+  const staged=await writeVerified({read:()=>readSide(io),write:(text,mtime)=>io.writeSidecar(text,mtime)},base,stagedText,'JSON')
+  const updated=await writeVerified({read:()=>io.readMarkdown(),write:async(text,mtime)=>{
+    await checkSide(io,staged)
+    return io.writeMarkdown(text,mtime)
+  }},fresh,next.markdown,'Markdown')
+  const verified=await checkSide(io,staged)
+  await finishStage(io,verified,serializeSidecar({version:1,current:next.record}))
+  verifyText(updated,await io.readMarkdown(),'Markdown')
 }
 
 /** Explicit, non-destructive repair of a zero-byte companion left by an

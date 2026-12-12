@@ -180,3 +180,5 @@ Better Sidebar can create a complete pair, inspect companion candidates and expl
 Fit includes visible relation curves and labels; graph ranking uses an initial topological fast path and indexed cycle walks. Routing is heuristic; actual browser/device acceptance remains pending.
 
 - Use **Quét cặp Mindmap trong thư mục** on a folder to scan pair names in that subtree (bounded, read-only, skips symlinks, reports partial scans). **Khôi phục JSON từ bản sao** restores a matching backup into a missing/empty companion; never overwrites nonempty JSON.
+
+- To copy a saved pair to another folder, select **Chọn cặp Mindmap để sao chép**, then **Dán cặp Mindmap** in the target folder. The source remains untouched; inconsistent source pairs are refused. No destructive move/delete or third workspace file.
