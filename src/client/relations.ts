@@ -12,7 +12,7 @@ type Anchor={node:string;path:number[];label:string}
 export type RelationGraph={version:1;snapshot:string;anchors:Record<string,Anchor>;edges:RelationEdge[]}
 export type ResolvedRelation=RelationEdge & {source:string;target:string}
 export type RelationState={graph?:RelationGraph;format?:'compact'|'legacy';links:ResolvedRelation[];warning?:string}
-export type RelationCommand={kind:'upsert';from:string;to:string;appearance:RelationAppearance;id?:string}|{kind:'delete';id:string}|{kind:'reset'}
+export type RelationCommand={kind:'upsert';from:string;to:string;appearance:RelationAppearance;id?:string}|{kind:'delete';id:string}|{kind:'reset'}|{kind:'recover';bindings:Record<string,string>}
 export const relationDefaults:RelationAppearance={style:'dashed',arrow:'one',color:'#d58a37',label:''}
 const obj=(v:unknown):v is Record<string,unknown>=>!!v&&typeof v==='object'&&!Array.isArray(v)
 const anchorOf=(n:SourceNode):Anchor=>({node:n.ref.id,path:[...n.path],label:n.rawLabel??''})
@@ -95,6 +95,7 @@ function persistCompact(source:string,links:readonly CompactEdge[]):string{
   return writeCompactRelationMetadata(source,[...groups.values()].map(g=>({...g,from:g.from.length===1?g.from[0]:g.from})))
 }
 function changeCompact(map:NodeSourceMap,command:RelationCommand,state:RelationState):string{
+  if(command.kind==='recover')throw Error('Khôi phục ID thủ công chỉ áp dụng cho định dạng UUID.')
   if(command.kind==='reset')return writeCompactRelationMetadata(map.source,[])
   if(state.warning)throw Error(state.warning)
   if(command.kind==='delete')return persistCompact(map.source,state.links.filter(e=>e.id!==command.id))
@@ -147,7 +148,29 @@ function persist(source:string,graph:RelationGraph):string{
   const clean={...graph,anchors:Object.fromEntries(Object.entries(graph.anchors).filter(([id])=>used.has(id)))}
   return writeRelationMetadata(source,clean.edges.length?decodeRelationGraph(clean):undefined)
 }
+/** Candidate suggestions are not proof of historic identity; require explicit confirmation. */
+export function recoveryCandidates(map:NodeSourceMap,graph:RelationGraph):Record<string,string>{
+  const counts=new Map<string,number>()
+  for(const n of map.nodes)if(n.label)counts.set(n.rawLabel??'',(counts.get(n.rawLabel??'')??0)+1)
+  return Object.fromEntries(Object.entries(graph.anchors).flatMap(([id,a])=>{
+    const n=map.byId.get(a.node)
+    return match(a,n)&&counts.get(a.label)===1?[[id,n!.ref.id]]:[]
+  }))
+}
+export function recoverRelations(map:NodeSourceMap,bindings:Record<string,string>):string{
+  const state=readRelations(map.source,map),graph=state.graph
+  if(!graph||!state.warning||usesCompactRelations(map.source))throw Error('Không có dữ liệu UUID cần khôi phục.')
+  const anchors:RelationGraph['anchors']={},seen=new Set<string>()
+  for(const id of Object.keys(graph.anchors)){
+    const n=map.byId.get(bindings[id]??'')
+    if(!n?.label||seen.has(n.ref.id))throw Error('Chọn một node khác nhau cho từng đầu mút cũ.')
+    seen.add(n.ref.id);anchors[id]=anchorOf(n)
+  }
+  if(Object.keys(bindings).length!==Object.keys(anchors).length)throw Error('Danh sách đầu mút đã thay đổi.')
+  return persist(map.source,{...graph,anchors,snapshot:relationSnapshot(map)})
+}
 export function changeRelation(map:NodeSourceMap,command:RelationCommand):string{
+  if(command.kind==='recover')return recoverRelations(map,command.bindings)
   const state=readRelations(map.source,map)
   if(usesCompactRelations(map.source)){
     if(command.kind==='reset'&&readRelationMetadata(map.source)!==undefined)throw Error('Xóa thủ công một trong hai định dạng YAML trước.')

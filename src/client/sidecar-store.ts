@@ -32,6 +32,7 @@ export class PairStore{
     if(selected?.changed)this.warning='Markdown đã thay đổi bên ngoài; kiểm tra liên kết và vị trí đọc trước khi lưu.'
   }
   get content(){return this.virtual}
+  matchesDisk(md:VersionedText,side?:VersionedText){return equal(md,this.md)&&equal(side,this.side)}
   get mtimeMs(){return this.md.mtimeMs}
   private async verify(expected:number){
     if(expected!==this.md.mtimeMs)throw Error('Phiên bản bản nháp đã thay đổi; nạp lại trước khi lưu.')

@@ -75,6 +75,7 @@ export interface MindmapPanelProps {
   onOpenLocal?: () => void
   onNewLocal?: () => void
   onDirtyChange?: (dirty: boolean) => void
+  onEditorStatus?: (status:{dirty:boolean;editing:boolean;saving:boolean;saveState:'idle'|'saving'|'saved'|'failed';editable:boolean})=>void
   sidecarMode?:boolean
   storageWarning?:string
   onImportSidecar?:()=>void
@@ -430,6 +431,7 @@ export function MindmapPanel(props: MindmapPanelProps) {
   }, [])
   useEffect(() => { schedule() }, [dirty, saving, autoPersist, editing])
   useEffect(() => { props.onDirtyChange?.(dirty) }, [dirty, props.onDirtyChange])
+  useLayoutEffect(()=>{props.onEditorStatus?.({dirty,editing:editing||view==='markdown',saving,saveState:saving?'saving':stateStatus==='error'?'failed':stateStatus==='saved'?'saved':'idle',editable:Boolean(onSave&&baseline!==undefined)})},[dirty,editing,view,saving,stateStatus,onSave,baseline,props.onEditorStatus])
 
   // Successful actions should not leave persistent notices over the map.
   // Keep errors and actionable warnings until the user dismisses them.
@@ -915,7 +917,7 @@ export function MindmapPanel(props: MindmapPanelProps) {
       history.context(editContext())
       const frame:EditFrame={...history.current,source}
       history.commit(frame);applyEditFrame(frame,false)
-      if(graphLayout){layoutFitRequest.current={path,epoch:mapEpoch};camera.current=undefined;queueState({reading:{viewport:null}})}
+      // Preserve current zoom/pan; layout updates still run normally.
       return true
     }catch(error){setFeedback('Không thể sửa liên kết: '+String(error));return false}
   }
@@ -970,7 +972,7 @@ export function MindmapPanel(props: MindmapPanelProps) {
       if(frame.source===map.source){selectEditorNode(frame.selected,true);return true}
       history.commit(frame);applyEditFrame(frame,true)
       setShowRelations(true)
-      if(graphLayout){layoutFitRequest.current={path,epoch:mapEpoch};camera.current=undefined;queueState({reading:{viewport:null}})}
+      // Preserve current zoom/pan; layout updates still run normally.
       setFeedback('Đã nối '+request.sources.length+' node.');return true
     }catch(error){setFeedback('Không thể nối: '+String(error));return false}
   }
@@ -986,7 +988,7 @@ export function MindmapPanel(props: MindmapPanelProps) {
       const next=buildNodeSourceMap(source,history.revision)
       const from=gesture.end==='source'?target:edge.source,to=gesture.end==='target'?target:edge.target
       chooseDirectEdge(readRelations(source,next).links.find(e=>e.source===from&&e.target===to)?.id)
-      if(graphLayout){layoutFitRequest.current={path,epoch:mapEpoch};camera.current=undefined;queueState({reading:{viewport:null}})}
+      // Preserve current zoom/pan; layout updates still run normally.
       return true
     }catch(error){setFeedback('Không thể đổi đầu nối: '+String(error));return false}
   }
@@ -1648,7 +1650,7 @@ export function MindmapPanel(props: MindmapPanelProps) {
       view==='mindmap'&&showRelations&&relations.links.length?h(RelationOverlay,{elementRef:mapRef,generation:path+':'+mapEpoch,links:relations.links,editing,onSelect:openDirectEdge}):null,
       editing&&view==='mindmap'&&!relationPanel?h(DirectRelationUI,{elementRef:mapRef,generation:path+':'+mapEpoch,map:editorMap,selected:selectedId,sources:multiIds.length?multiIds:selectedId?[selectedId]:[],edge:relations.links.find(e=>e.id===directEdge),compact,busy:saving,warning:relations.warning,
         onBegin:beginConnection,onDropTarget:connectionTarget,onConnect:(gesture,rev,target)=>gesture.kind==='connect'?commitConnection({sources:gesture.sources,target},rev):commitEndpoint(gesture,rev,target),onCreate:(sources,rev,label)=>commitConnection({sources,label},rev),onUpdate:updateDirectEdge,onDelete:deleteDirectEdge,onAdvanced:id=>openRelations(id||undefined),onCancel:()=>chooseDirectEdge(),onFocusCanvas:()=>mapRef.current?.focus({preventScroll:true}),onForm:active=>{directForm.current=active}}):null,
-      view==='mindmap'&&relations.warning?h('div',{className:'dsh-mindmap-feedback dsh-mindmap-error',role:'status'},relations.warning):null,
+      view==='mindmap'&&relations.warning?h('div',{className:'dsh-mindmap-feedback dsh-mindmap-error',role:'status'},relations.warning,editing?button('Khôi phục',()=>openRelations(),undefined,saving):null):null,
       editing&&view==='mindmap'&&relationPanel?h(RelationEditor,{map:editorMap,state:relations,selected:selectedId,edgeId:relationEdge,busy:saving,onClose:()=>{setRelationPanel(false);setRelationEdge(undefined)},onEdge:setRelationEdge,onCommit:runRelationCommand}):null,
       editing && view==='mindmap' && selectedId ? h('div',{ref:highlightRef,className:'dsh-mm-node-highlight','aria-hidden':true}) : null,
       view === 'markdown' ? h('textarea', {
