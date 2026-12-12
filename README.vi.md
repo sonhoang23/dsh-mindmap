@@ -172,3 +172,5 @@ Kéo cổng xanh ra vùng trống, nhập tên kết quả. Một nguồn tạo 
 
 ### Vòng đời cặp tệp
 Better Sidebar tạo đủ cặp tệp, kiểm tra tệp đi kèm và cho phép khôi phục JSON rỗng có xác nhận. Không tự xóa file mồ côi hoặc ghi đè cấu hình có dữ liệu. Đổi tên, di chuyển và xóa cả hai tệp thủ công cho tới khi API host hỗ trợ.
+
+Fit tính cả đường nối và nhãn đang hiển thị; xếp hạng graph bỏ qua kiểm tra chu trình dư thừa đối với cạnh đi thuận thứ tự topo. Định tuyến theo heuristic; chưa nghiệm thu thiết bị thực tế.

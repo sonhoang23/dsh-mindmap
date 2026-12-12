@@ -28,7 +28,7 @@ import type { ConnectionDrop } from './direct-relation-ui.tsx'
 import { connectNodes,retargetRelation,toggleSelected,changeGroup,edgePanDelta } from './direct-relations.ts'
 import type { ConnectRequest,ConnectionGesture,GroupAction } from './direct-relations.ts'
 import type { RelationAppearance } from './relations.ts'
-import { withRelations } from './relation-geometry.ts'
+import { withRelations,visibleRelationBounds,fitBounds } from './relation-geometry.ts'
 import { connectedLayout } from './relation-layout.ts'
 import { buildNodeSourceMap } from './node-source-map.ts'
 import type { NodeRef } from './node-source-map.ts'
@@ -561,6 +561,17 @@ export function MindmapPanel(props: MindmapPanelProps) {
   }, [compact, view, mobilePreferences.autoHide, path, focusMode])
   useEffect(() => () => window.clearTimeout(readingTimer.current), [path, mapEpoch, view])
 
+  const fitVisibleMap=(mm:MapEngine)=>{
+    if(!showRelations||!relations.links.length||!mm.result){mm.fit();return}
+    const bounds=visibleRelationBounds(mm.result,relations.links),base=mm.result.bounds
+    if(bounds.x===base.x&&bounds.y===base.y&&bounds.width===base.width&&bounds.height===base.height){mm.fit();return}
+    const {width,height}=mm.element.getBoundingClientRect(),t=mm.transform
+    const target=fitBounds(bounds,width,height,mm.options.fitPadding??24,Math.min(mm.options.fitMaxScale??1,mm.options.maxScale??Infinity))
+    if(!target||!Number.isFinite(t.k)||t.k<=0){mm.fit();return}
+    mm.zoomTo(t.translate((target.x-t.x)/t.k,(target.y-t.y)/t.k).scale(target.k/t.k),false)
+  }
+  const fitVisibleRef=useRef(fitVisibleMap)
+  fitVisibleRef.current=fitVisibleMap
   const frameReading = (mm: MapEngine) => {
     window.clearTimeout(readingTimer.current)
     const level = readingFoldLevel(mm.tree, initialLevel !== 'document')
@@ -657,7 +668,7 @@ export function MindmapPanel(props: MindmapPanelProps) {
         // when the initially hidden panel becomes measurable.
         restoreCamera(mm, camera.current)
       } else if (compact && mobilePreferences.mode === 'reading' && reading.current.collapsed === undefined) frameReading(mm)
-      else mm.fit()
+      else fitVisibleMap(mm)
     }
     if (refit) {
       layoutFitRequest.current = undefined
@@ -667,7 +678,7 @@ export function MindmapPanel(props: MindmapPanelProps) {
       // setOptions computes the final layout synchronously. fit() uses those
       // bounds and its zoom events persist the new camera, including animated fit.
       // Existing folds remain intact; if the panel is hidden Markmap defers Fit.
-      mm.fit()
+      fitVisibleMap(mm)
     } else if (request) layoutFitRequest.current = undefined
   }, [view, draft, preferences, layout, graphLayout, showStructural, nodeWidth, autoWidth, initialLevel, path, mapEpoch])
 
@@ -871,7 +882,7 @@ export function MindmapPanel(props: MindmapPanelProps) {
         const settled = { width: element.clientWidth, height: element.clientHeight }
         if (!shouldRefitView(fittedSize, settled) || !element.mm) return
         if (camera.current) restoreCamera(element.mm, camera.current)
-        else element.mm.fit()
+        else fitVisibleRef.current(element.mm)
         fittedSize = settled
       }, 200)
     })
@@ -1340,7 +1351,7 @@ export function MindmapPanel(props: MindmapPanelProps) {
     if (!mm) return
     window.clearTimeout(readingTimer.current)
     if (mode === 'reading') frameReading(mm)
-    else mm.fit()
+    else fitVisibleMap(mm)
   }
   const changeLayout = (value: string) => {
     if (value === (graphLayout?'graph':layout)) return
@@ -1588,7 +1599,8 @@ export function MindmapPanel(props: MindmapPanelProps) {
     }
     window.clearTimeout(readingTimer.current)
     interacted.current = true
-    mm[action]()
+    if(action==='fit')fitVisibleMap(mm)
+    else mm[action]()
     setMobileMenuOpen(false)
   }
 

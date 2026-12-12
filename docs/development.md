@@ -89,7 +89,7 @@ Use a map with four root children and nested leaves. In native Files with Better
 
 Connected graph experimental: enable from layout selector with at least two incoming one-way edges; target ranks after sources, reverse feedback remains visible but does not create a cycle constraint. Switch back to Tree/Two-sided/Org chart, check Fit and save/reload. Graph flag is stored separately from portable Markmap layout. Above 1500 visible nodes or 128 ranks fallback is Tree. Overlap-free edge routing is not promised.
 
-Limits: 500 relations per document; 120 characters per edge label; curve routing uses simple endpoint ports and reciprocal bend offsets rather than global obstacle avoidance. Fit uses the Markmap tree bounds; exported image bounds include relation curves and labels. Native host/browser PNG output requires live verification.
+Limits: 500 relations per document; 120 characters per edge label; curve routing uses simple endpoint ports and reciprocal bend offsets rather than global obstacle avoidance. Explicit Fit includes visible relation curves/labels using the same bounds as image export; falls back to Markmap Fit where no extra bounds or no measurable viewport. Renderer limits and actual device framing remain to be verified. Native host/browser PNG output requires live verification.
 
 ### P07 compact relation acceptance
 Open examples/connected-mindmap.mindmap.md natively then with Better Sidebar. Verify three incoming solid edges and dashed feedback, hidden IDs, graph layout, fold/zoom, exports, raw label change preserving IDs, visual rename/move/delete and copy, visual relation editing with untagged nodes, undo/redo, save/export and reopening. Check duplicate/missing IDs, escaped/code literals, CRLF, mixed format rejection, legacy map behavior. No live result implied by CI.
@@ -110,3 +110,5 @@ New Mindmap creates both files; scoped menu inspection reports candidate compani
 
 ## Browser smoke
 CI runs `scripts/browser-smoke.mjs` against the generated client with an isolated Chromium and a simulated public native document-registration fixture. It is not a running DSH host or a physical device. See P16–P19 for outstanding live checks.
+
+P18 graph rank tests measure 100/1000/1500 nodes against a reference insertion-order algorithm. Forward edges use a topological fast path; backwards edges still require cycle checks. Clear-gap routing is a local heuristic, not an obstacle router.

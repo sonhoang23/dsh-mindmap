@@ -17,25 +17,41 @@ export function graphRanks(ids:readonly string[],structural:readonly Constraint[
     set.add(b);incoming.set(b,incoming.get(b)!+1)
   }
   for(const e of structural)add(e.source,e.target)
+  const topological=()=>{
+    const remaining=new Map(incoming),ready=ids.filter(id=>remaining.get(id)===0)
+    for(let i=0;i<ready.length;i++)for(const b of next.get(ready[i]!)!){
+      const degree=remaining.get(b)!-1;remaining.set(b,degree)
+      if(degree===0)ready.push(b)
+    }
+    return ready
+  }
+  let order=topological()
+  if(order.length!==ids.length)return new Map()
+  let position=new Map(order.map((id,i)=>[id,i]))
   const reaches=(start:string,target:string)=>{
     const seen=new Set<string>(),stack=[start]
     while(stack.length){const n=stack.pop()!;if(n===target)return true;if(seen.has(n))continue;seen.add(n);for(const v of next.get(n)??[])stack.push(v)}
     return false
   }
   for(const e of relations){
-    if(e.arrow!=='one'||!next.has(e.source)||!next.has(e.target)||reaches(e.target,e.source))continue
-    add(e.source,e.target)
-  }
-  const ranks=new Map(ids.map(id=>[id,0])),ready=ids.filter(id=>incoming.get(id)===0)
-  for(let i=0;i<ready.length;i++){
-    const a=ready[i]!
-    for(const b of next.get(a)!){
-      ranks.set(b,Math.max(ranks.get(b)!,ranks.get(a)!+1))
-      const degree=incoming.get(b)!-1;incoming.set(b,degree)
-      if(degree===0)ready.push(b)
+    const a=e.source,b=e.target,targets=next.get(a)
+    if(e.arrow!=='one'||!targets||!next.has(b)||a===b||targets.has(b))continue
+    // A forward edge in the current topological order cannot form a cycle.
+    // Only backwards edges need a reachability walk; rebuild order only if
+    // such an edge is actually accepted.
+    const backward=position.get(a)!>=position.get(b)!
+    if(backward&&reaches(b,a))continue
+    add(a,b)
+    if(backward){
+      order=topological()
+      if(order.length!==ids.length)return new Map()
+      position=new Map(order.map((id,i)=>[id,i]))
     }
   }
-  return ready.length===ids.length?ranks:new Map()
+  const ranks=new Map(ids.map(id=>[id,0]))
+  for(const a of order)for(const b of next.get(a)!)
+    ranks.set(b,Math.max(ranks.get(b)!,ranks.get(a)!+1))
+  return ranks
 }
 /** Two deterministic barycentric sweeps cluster related nodes in nearby
  * ranks. This is a heuristic, not an optimal obstacle-routing solver. */

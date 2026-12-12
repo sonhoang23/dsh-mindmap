@@ -170,3 +170,6 @@ A successful build and unit tests do not substitute for a manual DSH Web accepta
 ### Unreleased — P16
 - Complete new pairs; scoped companion/orphan inspection and confirmed zero-byte repair, retaining nonempty JSON.
 - Guard browser close while unsaved and detect Markdown changes during config-only write. Live host acceptance remains pending.
+
+### Unreleased — P18
+- Visible relation-aware Fit and clear-gap curve routing; deterministic topological fast path and bounded benchmark. CI and device acceptance pending.

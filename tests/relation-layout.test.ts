@@ -41,3 +41,37 @@ it('orders related columns deterministically and persists independent reading fi
  expect(readDocumentState(source).reading).toMatchObject({hideRelations:true,hideStructural:true})
  expect(readDocumentState(patchMarkdownState(source,{reading:{hideStructural:null}})).reading.hideStructural).toBeUndefined()
 })
+
+describe('P18 bounded graph rank benchmark',()=>{
+  // Reference insertion order/cycle semantics from the pre-optimization
+  // implementation, independently checked against the fast path.
+  function reference(ids:string[],structural:{source:string;target:string}[],relations:ReturnType<typeof link>[]){
+    const next=new Map(ids.map(id=>[id,new Set<string>()]))
+    const add=(a:string,b:string)=>{if(a!==b&&next.has(a)&&next.has(b))next.get(a)!.add(b)}
+    const reaches=(a:string,b:string)=>{
+      const visited=new Set<string>(),stack=[a]
+      while(stack.length){const id=stack.pop()!;if(id===b)return true;if(visited.has(id))continue;visited.add(id);for(const child of next.get(id)??[])stack.push(child)}
+      return false
+    }
+    structural.forEach(e=>add(e.source,e.target))
+    relations.forEach(e=>{if(e.arrow==='one'&&!reaches(e.target,e.source))add(e.source,e.target)})
+    const ranks=new Map(ids.map(id=>[id,0]))
+    for(let pass=0;pass<ids.length;pass++){
+      let changed=false
+      for(const a of ids)for(const b of next.get(a)!)if(ranks.get(b)!<ranks.get(a)!+1){ranks.set(b,ranks.get(a)!+1);changed=true}
+      if(!changed)break
+    }
+    return ranks
+  }
+  for(const count of [100,1000,1500]){
+    it('preserves deterministic DAG ranks for '+count+' nodes',()=>{
+      const ids=Array.from({length:count},(_,i)=>String(i))
+      const structural=ids.slice(1).map((target,i)=>({source:String(Math.floor(i/4)),target}))
+      const links=Array.from({length:Math.min(count*2,500)},(_,i)=>link(String(i),String((i*23+17)%count),String((i*71+39)%count))).map(e=>({...e,arrow:'one' as const}))
+      const start=performance.now(),expected=reference(ids,structural,links),middle=performance.now(),actual=graphRanks(ids,structural,links),end=performance.now()
+      expect(actual).toEqual(expected)
+      expect(graphRanks(ids,structural,links)).toEqual(actual)
+      console.info('P18 graph rank benchmark',JSON.stringify({nodes:count,relations:links.length,referenceMs:+(middle-start).toFixed(2),optimizedMs:+(end-middle).toFixed(2),node:process.version,platform:process.platform}))
+    })
+  }
+})

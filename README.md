@@ -176,3 +176,5 @@ Drag a selected node/group's blue port into blank space and type the result. A s
 
 ### Pair lifecycle
 Better Sidebar can create a complete pair, inspect companion candidates and explicitly repair an empty JSON. It never auto-deletes orphan files or overwrites nonempty configuration. Rename/move/delete both files manually until supported host lifecycle APIs are verified.
+
+Fit includes visible relation curves and labels; graph ranking skips cycle walks for topologically forward edges. Routing is heuristic; actual browser/device acceptance remains pending.
