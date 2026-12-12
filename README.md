@@ -59,11 +59,11 @@ The map opens automatically. Use DSH's document viewer menu to switch back to Ma
 
 ### Viewer customization
 
-Open **Tùy chỉnh** on desktop or **⋯** on compact panels to choose width, layout, themes, palettes, spacing and Fit/Zoom settings. Changing layout automatically fits the new drawing without unfolding branches; the old viewport is invalidated. Supported choices are restored from the Markdown frontmatter; selecting a default removes that managed setting. Opening Level applies on the next open/reload (root depth 0), unless an exact saved fold snapshot takes precedence. The regular Level action folds immediately. Both image exports use the effective light/dark appearance at download time. Large PNGs are automatically scaled to fit a bounded canvas and retried at lower resolution on known canvas failures; use SVG for lossless zoom. See [acceptance checks](./docs/development.md#viewer-options-acceptance).
+Open **Tùy chỉnh** on desktop or **⋯** on compact panels to choose width, layout, themes, palettes, spacing and Fit/Zoom settings. Changing layout automatically fits the new drawing without unfolding branches; the old viewport is invalidated. Supported choices are restored from the JSON companion (or legacy inline frontmatter); selecting a default removes that managed setting. Opening Level applies on the next open/reload (root depth 0), unless an exact saved fold snapshot takes precedence. The regular Level action folds immediately. Both image exports use the effective light/dark appearance at download time. Large PNGs are automatically scaled to fit a bounded canvas and retried at lower resolution on known canvas failures; use SVG for lossless zoom. See [acceptance checks](./docs/development.md#viewer-options-acceptance).
 
 ### Persistent reading state (unreleased)
 
-With a writable Better Sidebar file, changes to appearance, viewport and folded branches are saved directly to Markdown frontmatter (debounced; no sidecar or per-file browser storage). The viewer reopens at the last **successfully saved** position. Native document previews and local Studio are read-only for the original file; **MD ↓ / Export Markdown** includes current settings so you can manually replace the source copy. Automatic writes pause during unsaved Markdown editing and reject stale file versions.
+With a writable Better Sidebar file, appearance, viewport and folded branches are saved to the matching JSON companion (legacy inline format remains supported). Native document previews and Studio cannot write the original file; export the Markdown + JSON pair and import the matching configuration when reopening. Automatic writes pause during unsaved editing and reject stale versions.
 
 ```yaml
 ---
@@ -164,11 +164,11 @@ New `*.mindmap.md` files need no frontmatter or IDs. Better Sidebar loads/create
 
 - Settings → Tách cấu hình sang JSON: explicit legacy migration, backup download request and confirmation. No automatic conversion. Ordinary `foo.md` uses `foo.md.mindmap.json` and manual View as Mindmap after migration.
 - Native/Studio: user-selected JSON import and pair export only; no unauthorized direct writes or companion lookup.
-- Better Sidebar directory action creates clean MD; compound-file copy action copies both documents without changing source. JSON is lazy. Atomic paired rename/move/delete and host lifecycle hooks are unavailable/unverified: handle both files explicitly; no automatic hiding or deletion.
+- Better Sidebar directory action creates the complete pair; existing clean Markdown may create JSON lazily on first save. Compound-file copy preserves both documents without changing the source. Atomic paired rename/move/delete and host lifecycle hooks are unavailable/unverified: handle both files explicitly; no automatic hiding or deletion.
 - Independent writes stage `current` and `pending` configuration records; select the matching Markdown fingerprint on reopen and refuse ambiguous versions. Retain and back up interrupted files. Desktop/mobile host acceptance remains pending.
 
 ### Direct connections (P14)
-In edit mode, select a node and drag its blue port onto another node. Drop onto empty canvas and enter a label to create a root child with the relation. Ctrl/Command/Shift-click adds/removes sources; on touch, long-press or use the multi-select toolbar button, then tap sources. Drag a port on the selected group to create all incoming links as one undo step. Click a relation for inline formatting/delete; orange handles retarget either endpoint. Use the old relation form via ⛓ or advanced menu for keyboard accessibility. At low zoom one or two ports are shown to avoid overlapping touch targets. Native edit toolbar exports the Markdown + JSON pair in sidecar mode. The branch drag handle still moves structural nodes. Save/export uses existing sidecar/legacy behavior. Real browser and mobile acceptance is pending.
+In edit mode, select a node and drag its blue port onto another node. Drop onto empty canvas and enter a label to create a root child with the relation. Ctrl/Command/Shift-click adds/removes sources; on touch, long-press or use the multi-select toolbar button, then tap sources. Drag a port on the selected group to create all incoming links as one undo step. Click a relation for inline formatting/delete; orange handles retarget either endpoint. Use the old relation form via ⛓ or advanced menu for keyboard accessibility. At low zoom one or two ports are shown to avoid overlapping touch targets. Native edit toolbar exports the Markdown + JSON pair in sidecar mode. The branch drag handle still moves structural nodes. Save/export uses existing sidecar/legacy behavior. Chromium fixture coverage exists; actual DSH and physical mobile acceptance remain pending.
 
 ### P15 — usability and reliability
 
@@ -177,7 +177,7 @@ Drag a selected node/group's blue port into blank space and type the result. A s
 ### Pair lifecycle
 Better Sidebar can create a complete pair, inspect companion candidates and explicitly repair an empty JSON. It never auto-deletes orphan files or overwrites nonempty configuration. Rename/move/delete both files manually until supported host lifecycle APIs are verified.
 
-Fit includes visible relation curves and labels; graph ranking uses an initial topological fast path and indexed cycle walks. Routing is heuristic; actual browser/device acceptance remains pending.
+Fit includes visible relation curves and labels; graph ranking uses an initial topological fast path and indexed cycle walks. Routing is heuristic; Chromium graph Fit is verified; actual device acceptance remains pending.
 
 - Use **Quét cặp Mindmap trong thư mục** on a folder to scan pair names in that subtree (bounded, read-only, skips symlinks, reports partial scans). **Khôi phục JSON từ bản sao** restores a matching backup into a missing/empty companion; never overwrites nonempty JSON.
 

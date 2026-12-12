@@ -59,11 +59,11 @@ Native đọc nội dung qua trình xem tài liệu đã xác thực của DSH, 
 
 ### Tùy chỉnh hiển thị
 
-Mở **Tùy chỉnh** trên máy tính hoặc **⋯** trên panel nhỏ để đổi width, layout, theme, chế độ màu, bảng màu nhánh, khoảng cách và Fit/Zoom. Đổi bố cục tự căn vừa màn hình, giữ nguyên các nhánh đang gập và bỏ viewport cũ không còn phù hợp. Các lựa chọn được khôi phục từ frontmatter; chọn mặc định sẽ bỏ trường được quản lý tương ứng. Level khi mở áp dụng lần mở/nạp tiếp theo (gốc depth 0), trừ khi có trạng thái đóng/mở nhánh đã lưu; nút Level vẫn gập ngay. SVG và PNG dùng cùng chế độ sáng/tối tại thời điểm xuất. PNG lớn tự giảm độ phân giải để phù hợp với canvas và thử lại khi gặp lỗi canvas đã biết; dùng SVG để phóng to không mất nét. Xem [kiểm thử nghiệm thu](./docs/development.md#viewer-options-acceptance).
+Mở **Tùy chỉnh** trên máy tính hoặc **⋯** trên panel nhỏ để đổi width, layout, theme, chế độ màu, bảng màu nhánh, khoảng cách và Fit/Zoom. Đổi bố cục tự căn vừa màn hình, giữ nguyên các nhánh đang gập và bỏ viewport cũ không còn phù hợp. Các lựa chọn được khôi phục từ JSON đi kèm (hoặc frontmatter inline cũ); chọn mặc định sẽ bỏ trường được quản lý tương ứng. Level khi mở áp dụng lần mở/nạp tiếp theo (gốc depth 0), trừ khi có trạng thái đóng/mở nhánh đã lưu; nút Level vẫn gập ngay. SVG và PNG dùng cùng chế độ sáng/tối tại thời điểm xuất. PNG lớn tự giảm độ phân giải để phù hợp với canvas và thử lại khi gặp lỗi canvas đã biết; dùng SVG để phóng to không mất nét. Xem [kiểm thử nghiệm thu](./docs/development.md#viewer-options-acceptance).
 
 ### Ghi nhớ trạng thái đọc (chưa phát hành)
 
-Với file Better Sidebar có quyền ghi, Mindmap tự lưu cấu hình hiển thị, zoom/vị trí đọc và các nhánh đóng/mở trực tiếp vào YAML frontmatter. Khi mở lại, khôi phục trạng thái **đã ghi thành công gần nhất**. Native Document và Studio local hiện chỉ đọc file gốc; dùng **MD ↓ / Xuất Markdown** để tải bản có cấu hình rồi thay thế file nếu muốn. Tạm dừng tự lưu khi có bản nháp chưa lưu, từ chối ghi nếu phiên bản file đã thay đổi. Không tạo file phụ hay lưu trạng thái riêng từng file trên trình duyệt.
+Với file Better Sidebar có quyền ghi, Mindmap lưu cấu hình hiển thị, zoom/vị trí đọc và nhánh đóng/mở vào JSON đi kèm; vẫn hỗ trợ định dạng inline cũ. Native Document và Studio local chỉ đọc file gốc; xuất cặp Markdown + JSON, nhập cấu hình tương ứng khi mở lại. Tạm dừng tự lưu khi có bản nháp chưa lưu, từ chối ghi khi phiên bản thay đổi.
 
 ```yaml
 ---
@@ -160,7 +160,7 @@ File mới `*.mindmap.md` không cần frontmatter hoặc ID. Trong Better Sideb
 
 - `Tùy chỉnh → Tách cấu hình sang JSON`: chuyển đổi file inline cũ có xác nhận và yêu cầu tải sao lưu; không tự chuyển đổi. Nếu file thường `foo.md`, JSON là `foo.md.mindmap.json`; dùng View as Mindmap để mở lại (không chiếm trình đọc MD thông thường).
 - Native/Studio chỉ đọc file gốc: nhập JSON được người dùng chọn và xuất cặp MD + JSON; không có ghi trực tiếp hoặc tự dò file qua API riêng.
-- Better Sidebar: menu thư mục Tạo Mindmap tạo MD thuần; menu file compound Sao chép cặp Mindmap sao chép cả nội dung và cấu hình, không sửa bản nguồn. JSON được tạo khi cần; không có API đồng bộ atomic rename/move/delete hoặc hook lifecycle công khai. Hãy thao tác cả hai file bằng công cụ host; không tự ẩn hoặc xóa file.
+- Better Sidebar: menu thư mục Tạo Mindmap tạo đủ cặp MD + JSON; MD thuần đã tồn tại có thể tạo JSON khi lưu lần đầu. Menu Sao chép cặp Mindmap giữ nguyên bản nguồn; không có API đồng bộ atomic rename/move/delete hoặc hook lifecycle công khai. Hãy thao tác cả hai file bằng công cụ host; không tự ẩn hoặc xóa file.
 - Hai lần ghi không nguyên tử. JSON có thể giữ `current` và `pending` để khôi phục theo fingerprint của MD; không tự ghi đè khi không khớp hoặc mất quyền. Không xóa JSON dang dở nếu chưa sao lưu. Cần nghiệm thu host desktop/mobile thực tế.
 
 ### Nối node trực tiếp (P14)
