@@ -13,5 +13,5 @@ P15.10: automated checks and live DSH desktop/mobile acceptance independently re
 | P15.05 | Source and tests pass | ee09737 / 48919079145; 6071701 / 48919399735; group operations and marquee |
 | P15.06–08 | Source and tests pass | 6fc41a5 / 48919589223; auto-pan, fan-out, column ordering, filters and compact toolbar |
 | P15.09 | Source and tests pass | 26c0bb3 / 48919828922; batch graph, pair reopen, 168/168 checks |
-| P15.10 | LIVE_PENDING | final automated run and real Native/Better Sidebar desktop/mobile acceptance separate |
+| P15.10 | LIVE_PENDING | Final CI 48920067941 passed; real Native/Better Sidebar desktop/mobile acceptance remains pending |
 No free-coordinate placement, no optimal obstacle router, no automatic rebind of ambiguous historic IDs, no automatic migration. Confirm all stale endpoints before restoring; no third persistent file.
