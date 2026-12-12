@@ -90,3 +90,17 @@ describe('sidecar timestamp regression',()=>{
     expect(m.md().content).toBe(body)
   })
 })
+
+it('reopens convergence with clean Markdown and stable UUIDs',async()=>{
+  const {connectNodes}=await import('../src/client/direct-relations.ts')
+  const m=memory('# Root\n## A\n## B\n## C\n'),store=new PairStore(m.io,m.md())
+  const map=buildNodeSourceMap(store.content,0)
+  const frame=connectNodes(map,{sources:map.nodes.slice(1).map(n=>n.ref.id),label:'Result'},[])
+  const edges=readRelations(frame.source,buildNodeSourceMap(frame.source,0)).links
+  await store.save(frame.source,1)
+  expect(m.md().content).toContain('## Result')
+  expect(m.md().content).not.toMatch(/dshRelations|markmap:|\{#/)
+  expect(store.matchesDisk(m.md(),m.side())).toBe(true)
+  const reopened=new PairStore(m.io,m.md(),m.side())
+  expect(readRelations(reopened.content,buildNodeSourceMap(reopened.content,0)).links).toEqual(edges)
+})

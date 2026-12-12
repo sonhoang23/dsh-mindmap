@@ -1,6 +1,6 @@
 import {describe,it,expect} from 'vitest'
 import {buildNodeSourceMap} from '../src/client/node-source-map.ts'
-import {connectNodes,retargetRelation,toggleSelected,connectionPorts,gestureMoved} from '../src/client/direct-relations.ts'
+import {connectNodes,retargetRelation,toggleSelected,connectionPorts,gestureMoved,changeGroup,selectedBranches} from '../src/client/direct-relations.ts'
 import {readRelations} from '../src/client/relations.ts'
 import {EditHistory} from '../src/client/edit-history.ts'
 import {hydrateSidecar,splitMindmap} from '../src/client/sidecar.ts'
@@ -103,5 +103,27 @@ describe('P15 result placement with real-world Markdown',()=>{
     expect(links).toHaveLength(4)
     expect(links.find(e=>e.id===edge.id)).toMatchObject({from:edge.from,to:edge.to})
     expect(frame.source).toContain('A note.')
+  })
+})
+
+describe('P15 atomic group commands',()=>{
+  it('duplicates and deletes distinct selected branches in one undo frame',()=>{
+    const m=map(),ids=sources(m)
+    const copy=changeGroup(m,ids,'duplicate',[])
+    expect(map(copy.source).nodes.length).toBe(m.nodes.length+3)
+    const del=changeGroup(m,ids,'delete',[])
+    expect(map(del.source).nodes.map(n=>n.rawLabel)).toEqual(['Root','D'])
+    const h=new EditHistory({source:m.source,folded:[]});h.commit(del);expect(h.undo()?.source).toBe(m.source)
+  })
+  it('moves selected branches together and prevents moving into themselves',()=>{
+    const m=map(),ids=sources(m),d=by(m,'D')
+    const next=map(changeGroup(m,ids,'move',[],d).source)
+    expect(next.byId.get(by(next,'D'))?.children).toHaveLength(3)
+    expect(()=>changeGroup(m,ids,'move',[],ids[0])).toThrow()
+  })
+  it('normalizes overlapping branch selections',()=>{
+    const m=map(hydrateSidecar('# Root\n## A\n### A1\n## B\n'))
+    expect(selectedBranches(m,[by(m,'A'),by(m,'A1'),by(m,'B')])).toEqual([by(m,'A'),by(m,'B')])
+    expect(()=>selectedBranches(m,[m.rootId])).toThrow()
   })
 })

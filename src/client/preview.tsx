@@ -24,8 +24,8 @@ import { RelationOverlay } from './relation-overlay.tsx'
 import { RelationEditor } from './relation-editor.tsx'
 import { DirectRelationUI } from './direct-relation-ui.tsx'
 import type { ConnectionDrop } from './direct-relation-ui.tsx'
-import { connectNodes,retargetRelation,toggleSelected } from './direct-relations.ts'
-import type { ConnectRequest,ConnectionGesture } from './direct-relations.ts'
+import { connectNodes,retargetRelation,toggleSelected,changeGroup } from './direct-relations.ts'
+import type { ConnectRequest,ConnectionGesture,GroupAction } from './direct-relations.ts'
 import type { RelationAppearance } from './relations.ts'
 import { withRelations } from './relation-geometry.ts'
 import { connectedLayout } from './relation-layout.ts'
@@ -258,8 +258,12 @@ export function MindmapPanel(props: MindmapPanelProps) {
   const multiModeRef=useRef(false)
   const [multiIds,setMultiIds]=useState<string[]>([])
   const multiRef=useRef<string[]>([])
-  const changeMulti=(ids:string[],mode=multiModeRef.current)=>{multiRef.current=ids;setMultiIds(ids);multiModeRef.current=mode;setMultiMode(mode)}
+  const changeMulti=(ids:string[],mode=multiModeRef.current)=>{multiRef.current=ids;setMultiIds(ids);multiModeRef.current=mode;setMultiMode(mode);if(!ids.length)chooseGroupTarget()}
   const directForm=useRef(false)
+  const [groupTarget,setGroupTarget]=useState<'connect'|'move'|undefined>()
+  const groupTargetRef=useRef<'connect'|'move'|undefined>()
+  const chooseGroupTarget=(mode?:'connect'|'move')=>{groupTargetRef.current=mode;setGroupTarget(mode)}
+  const groupTargetAction=useRef<(id:string)=>void>(()=>{})
   const directKeyAction=useRef<(id:string)=>void>(()=>{})
   const [editorRequest, setEditorRequest] = useState<EditorRequest | undefined>()
   const [selectedLink, setSelectedLink] = useState<string | undefined>()
@@ -732,6 +736,7 @@ export function MindmapPanel(props: MindmapPanelProps) {
       if (item?.kind === 'toggle' || item?.kind === 'action') return
       if (item?.kind === 'node' || item?.kind === 'link') {
         e.preventDefault(); e.stopPropagation()
+        if(!context&&item.nodeId&&groupTargetRef.current){groupTargetAction.current(item.nodeId);return}
         if(!context&&item.nodeId&&(e.ctrlKey||e.metaKey||e.shiftKey||multiModeRef.current)){selectMultiple(item.nodeId);return}
         if(!selectEditorNode(item.nodeId))return
         if (item.kind === 'link') setSelectedLink(item.href)
@@ -749,7 +754,7 @@ export function MindmapPanel(props: MindmapPanelProps) {
     const key = (e:KeyboardEvent) => {
       if(e.target!==el && e.composedPath().some(n=>n instanceof HTMLElement && /^(INPUT|TEXTAREA|SELECT|BUTTON)$/.test(n.tagName)))return
       if(directEdgeRef.current&&(e.key==='Delete'||e.key==='Backspace')){e.preventDefault();e.stopPropagation();directKeyAction.current(directEdgeRef.current);return}
-      if(e.key==='Escape'&&(directEdgeRef.current||multiModeRef.current||multiRef.current.length>1)){e.preventDefault();e.stopPropagation();chooseDirectEdge();changeMulti([],false);return}
+      if(e.key==='Escape'&&(directEdgeRef.current||multiModeRef.current||multiRef.current.length>1||groupTargetRef.current)){e.preventDefault();e.stopPropagation();chooseDirectEdge();changeMulti([],false);return}
       const action=editorShortcut(e,Boolean(history.current.selected))
       if(!action)return
       e.preventDefault();e.stopPropagation()
@@ -975,6 +980,23 @@ export function MindmapPanel(props: MindmapPanelProps) {
       // Preserve current zoom/pan; layout updates still run normally.
       setFeedback('Đã nối '+request.sources.length+' node.');return true
     }catch(error){setFeedback('Không thể nối: '+String(error));return false}
+  }
+  const runGroup=(action:GroupAction,target?:string)=>{
+    try{
+      if(directForm.current||dragSession.current)return false
+      const map=directSnapshot(history.revision),ids=[...multiRef.current]
+      if(action==='delete'&&!window.confirm('Xóa '+ids.length+' node đã chọn và nhánh con? Có thể hoàn tác.'))return false
+      history.context(editContext())
+      const frame=changeGroup(map,ids,action,history.current.folded,target)
+      if(frame.source!==map.source){history.commit(frame);applyEditFrame(frame)}
+      chooseGroupTarget()
+      setFeedback('Đã cập nhật nhóm node.');return true
+    }catch(error){setFeedback('Không thể thao tác nhóm: '+String(error));return false}
+  }
+  groupTargetAction.current=id=>{
+    const mode=groupTargetRef.current
+    if(mode==='connect'){if(commitConnection({sources:[...multiRef.current],target:id},history.revision))chooseGroupTarget()}
+    else if(mode==='move')runGroup('move',id)
   }
   const commitEndpoint=(gesture:Extract<ConnectionGesture,{kind:'endpoint'}>,rev:number,target:string)=>{
     try{
@@ -1675,7 +1697,7 @@ export function MindmapPanel(props: MindmapPanelProps) {
             mapControl('⤢', 'Vừa màn hình', 'fit'),
           )
         : null,
-      editing && view==='mindmap' ? h(NodeEditorUI, { map:editorMap, selected:multiIds.length>1||directEdge?undefined:selectedId, busy:saving, dirty, compact, geometry,multiMode,multiCount:multiIds.length,onToggleMulti:toggleMultiMode, writable:Boolean(onSave && baseline!==undefined), canUndo:history.canUndo,canRedo:history.canRedo,request:editorRequest,
+      editing && view==='mindmap' ? h(NodeEditorUI, { map:editorMap, selected:multiIds.length>1||directEdge?undefined:selectedId, busy:saving, dirty, compact, geometry,multiMode,multiCount:multiIds.length,onToggleMulti:toggleMultiMode,groupTarget,onGroupTarget:chooseGroupTarget,onGroupAction:runGroup, writable:Boolean(onSave && baseline!==undefined), canUndo:history.canUndo,canRedo:history.canRedo,request:editorRequest,
       onSelect:(id?:string)=>selectEditorNode(id,true),onCommand:runNodeCommand,onHistory:historyAction,onSave:()=>{void save()},onExport:()=>props.sidecarMode?exportPair('both'):exportMarkdown,exportPair:Boolean(props.sidecarMode),onExit:toggleEditor,
       clipboard:branchClipboard?{mode:branchClipboard.mode,label:branchClipboard.branch.tree.node.rawLabel??'Nhánh',stale:branchClipboard.mode==='cut'&&(branchClipboard.cutRevision!==revision||branchClipboard.cutSource!==draft)}:undefined,
       onCapture:captureEditorBranch,onAdvanced:runAdvancedCommand,onClearClipboard:()=>setBranchClipboard(undefined),onFormActive:(active:boolean,finish?:()=>boolean)=>{formActive.current=active;finishForm.current=finish},onFocusCanvas:()=>mapRef.current?.focus({preventScroll:true}),

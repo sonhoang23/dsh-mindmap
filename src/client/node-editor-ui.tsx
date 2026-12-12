@@ -19,6 +19,7 @@ interface Props {
   onOpenLink?:()=>void
   onRelations():void
   multiMode?:boolean;multiCount?:number;onToggleMulti?():void
+  groupTarget?:'connect'|'move';onGroupTarget?(mode?:'connect'|'move'):void;onGroupAction?(action:'duplicate'|'delete'):void
   clipboard?:{mode:'copy'|'cut';label:string;stale:boolean}
   onCapture(ref:NodeRef,mode:'copy'|'cut'):boolean
   onAdvanced(ref:NodeRef,action:AdvancedAction):boolean
@@ -162,6 +163,14 @@ export function NodeEditorUI(p:Props) {
       p.onToggleMulti?btn(p.multiMode||(p.multiCount??0)>1?'✓ '+(p.multiCount??0):'⊞','Chọn nhiều node để hội tụ',()=>{if(!inputRef.current||finish())p.onToggleMulti?.()},p.busy,{'aria-pressed':Boolean(p.multiMode)}):null,
       btn('☷','Chọn node bằng danh sách',()=>{setMore(false);setPicker(v=>!v)},p.busy),
       !p.compact&&!node?h('small',null,p.multiMode?'Chọn nhiều · kéo cổng để hội tụ':'Ctrl/Shift chọn nhiều · kéo cổng để nối'):null),
+    (p.multiCount??0)>1?h('div',{className:'dsh-mm-direct-toolbar',style:boxStyle(placeOverlay(view,toolbarAnchor,p.compact?312:320,p.compact?100:84,'toolbar')),role:'group','aria-label':'Thao tác nhóm',},
+      h('div',{style:{display:'flex',flexWrap:'wrap',gap:3,width:'100%',alignItems:'center'}},
+        h('strong',null,p.groupTarget?(p.groupTarget==='connect'?'Chọn đích nối':'Chọn cha mới'):(p.multiCount+' node')),
+        btn('Nối','Chọn node đích để nối',()=>p.onGroupTarget?.('connect'),p.busy,{'aria-pressed':p.groupTarget==='connect'}),
+        btn('Chuyển','Chọn node cha mới',()=>p.onGroupTarget?.('move'),p.busy,{'aria-pressed':p.groupTarget==='move'}),
+        btn('Nhân bản','Nhân bản các nhánh',()=>p.onGroupAction?.('duplicate'),p.busy),
+        btn('Xóa','Xóa các nhánh đã chọn',()=>p.onGroupAction?.('delete'),p.busy),
+        btn('×','Bỏ chọn nhóm',()=>p.onToggleMulti?.(),p.busy))):null,
     picker?h('div',{ref:menuRef,className:'dsh-mm-direct-menu dsh-mm-picker',role:'group','aria-label':'Danh sách node'},
       h('label',null,'Chọn node',h('select',{value:node?.ref.id??'',onChange:(e:{target:{value:string}})=>{p.onSelect(e.target.value||undefined);setPicker(false);p.onFocusCanvas()},disabled:p.busy||!p.map},
         h('option',{value:''},'Chọn node'),

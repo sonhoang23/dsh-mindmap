@@ -1,6 +1,7 @@
 import { buildNodeSourceMap } from './node-source-map.ts'
 import type { NodeSourceMap } from './node-source-map.ts'
-import { executeNodeCommand } from './node-editor.ts'
+import { executeNodeCommand,prefixMatches } from './node-editor.ts'
+import { advancedNodeCommand,moveBranchTo } from './advanced-node-editor.ts'
 import { changeRelation,readRelations,remapRelations,relationDefaults } from './relations.ts'
 import type { RelationAppearance } from './relations.ts'
 import { frameForCommand } from './edit-history.ts'
@@ -90,4 +91,40 @@ export function retargetRelation(map:NodeSourceMap,id:string,end:'source'|'targe
   const from=end==='source'?node:edge.source,to=end==='target'?node:edge.target
   const {style,arrow,color,label}=edge
   return changeRelation(map,{kind:'upsert',id,from,to,appearance:{style,arrow,color,label}})
+}
+
+export type GroupAction='duplicate'|'delete'|'move'
+/** Nested selected descendants are already included in their selected branch. */
+export function selectedBranches(map:NodeSourceMap,ids:readonly string[]):string[]{
+  const unique=new Set(ids)
+  if(!unique.size||[...unique].some(id=>!map.byId.get(id)?.label||id===map.rootId))throw Error('Chọn các nhánh Markdown hợp lệ, không gồm gốc.')
+  return map.nodes.filter(n=>unique.has(n.ref.id)&&!map.nodes.some(a=>unique.has(a.ref.id)&&a.path.length<n.path.length&&prefixMatches(n.path,a.path))).map(n=>n.ref.id)
+}
+export function changeGroup(map:NodeSourceMap,ids:readonly string[],action:GroupAction,folded:readonly string[],destination?:string):EditFrame{
+  let todo=selectedBranches(map,ids),current=map,frame:EditFrame={source:map.source,folded}
+  let target=destination
+  if(readRelations(map.source,map).warning)throw Error('Khôi phục liên kết trước khi thay đổi nhóm.')
+  if(action==='move'){
+    const d=map.byId.get(target??'')
+    if(!d?.label||todo.some(id=>prefixMatches(d.path,map.byId.get(id)!.path)))throw Error('Đích di chuyển không được nằm trong nhóm nhánh.')
+  }
+  // Each step runs the same guarded command as single-node editing. No
+  // intermediate state reaches history; any failure aborts the whole group.
+  while(todo.length){
+    const id=todo.shift()!,node=current.byId.get(id)
+    if(!node)throw Error('Không xác định được nhánh sau khi chỉnh sửa.')
+    const result=action==='delete'?executeNodeCommand(current,current.source,current.revision,node.ref,{kind:'deleteSubtree'}):
+      action==='duplicate'?advancedNodeCommand(current,current.source,current.revision,node.ref,'duplicate'):
+      moveBranchTo(current,current.source,current.revision,node.ref,current.byId.get(target!)!.ref,'child')
+    if(!result.ok)throw Error(result.message)
+    if(!result.patches.length)continue
+    frame=frameForCommand(result,frame.folded)
+    frame.source=remapRelations(current,result)
+    const remap=result.remap
+    if(!remap)throw Error('Không xác định được định danh sau khi chỉnh sửa nhóm.')
+    todo=todo.map(old=>{const next=remap.get(old);if(!next)throw Error('Không xác định được nhánh còn lại.');return next})
+    if(target){target=remap.get(target);if(!target)throw Error('Không xác định được node đích.')}
+    current=buildNodeSourceMap(frame.source,current.revision+1)
+  }
+  return frame
 }
