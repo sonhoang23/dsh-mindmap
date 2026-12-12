@@ -6,7 +6,7 @@ permissions:
   contents: write
 jobs:
   bundle:
-    if: github.ref == 'refs/heads/build/p19-bundle-9e8d628' && github.event.head_commit.message == 'ci(P19): isolated one-time generated bundle refresh, not merged into main'
+    if: github.ref == 'refs/heads/build/p19-bundle-9e8d628'
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
