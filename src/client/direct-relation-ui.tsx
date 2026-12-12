@@ -63,6 +63,7 @@ export function DirectRelationUI(p:Props){
   const [label,setLabel]=useState('')
   const [error,setError]=useState('')
   const text=useRef<HTMLInputElement|null>(null),composing=useRef(false)
+  const confirmTouch=useRef<{id:number;x:number;y:number}|undefined>()
   const sourceKey=p.sources.join('|')
   const edgeKey=p.edge?JSON.stringify(p.edge):''
   useEffect(()=>{
@@ -183,6 +184,10 @@ export function DirectRelationUI(p:Props){
     newNode&&newBox?h('form',{className:'dsh-mm-connect-new',style:box(newBox),'aria-label':'Tạo node kết quả',onSubmit:(e:React.FormEvent)=>{e.preventDefault();submit()}},
       h('strong',null,newNode.sources.length>1?'Hội tụ '+newNode.sources.length+' node':'Tạo node kết quả'),
       h('input',{ref:text,value:label,placeholder:'Nhập nội dung node mới','aria-label':'Nội dung node mới',disabled:p.busy,onChange:(e:{target:{value:string}})=>setLabel(e.target.value),onCompositionStart:()=>{composing.current=true},onCompositionEnd:()=>{composing.current=false},onKeyDown:(e:React.KeyboardEvent)=>{if(e.key==='Enter'){e.preventDefault();e.stopPropagation();if(!e.nativeEvent.isComposing&&!composing.current)submit()}}}),
-      h('div',{className:'dsh-mm-edge-actions'},h('button',{type:'button',onClick:cancelNew},'Hủy'),h('button',{type:'button',disabled:p.busy,onClick:submit},'✓ Tạo')),
+      h('div',{className:'dsh-mm-edge-actions'},h('button',{type:'button',onClick:cancelNew},'Hủy'),h('button',{type:'button',disabled:p.busy,onClick:submit,
+        onPointerDown:(e:React.PointerEvent<HTMLButtonElement>)=>{if(e.pointerType==='touch'&&e.isPrimary){confirmTouch.current={id:e.pointerId,x:e.clientX,y:e.clientY};e.preventDefault();e.stopPropagation()}},
+        onPointerCancel:()=>{confirmTouch.current=undefined},
+        onPointerUp:(e:React.PointerEvent<HTMLButtonElement>)=>{const start=confirmTouch.current;confirmTouch.current=undefined;if(!start||start.id!==e.pointerId||Math.hypot(e.clientX-start.x,e.clientY-start.y)>12)return;const b=e.currentTarget.getBoundingClientRect();if(e.clientX<b.left||e.clientX>b.right||e.clientY<b.top||e.clientY>b.bottom)return;e.preventDefault();e.stopPropagation();submit()}
+      },'✓ Tạo')),
       error?h('small',{role:'alert'},error):null):null)
 }
