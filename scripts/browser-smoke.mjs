@@ -89,7 +89,7 @@ async function testIntegrated(browser,url){
       const root=ReactDOM.createRoot(document.getElementById('root'))
       window.toolbarStatus=[]
       window.fixtureAction=(id,row)=>actions[id].run({...row,sessionId:'browser',root:'/workspace',fail:m=>{throw Error(m)}})
-      window.mountIntegrated=(body,mtimeMs,generation)=>root.render(React.createElement(viewer.component,{key:generation,path,content:body,mtimeMs,scope:{sessionId:'browser'},onToolbarState:s=>window.toolbarStatus.push(s)}))
+      window.mountIntegrated=(body,mtimeMs,generation,filePath=path)=>root.render(React.createElement(viewer.component,{key:generation,path:filePath,content:body,mtimeMs,scope:{sessionId:'browser'},onToolbarState:s=>window.toolbarStatus.push(s)}))
       window.mountIntegrated(initial,1,1)
     },{path,initial})
     await page.waitForFunction(()=>document.querySelector('markmap-view')?.mm?.result?.layout?.byId?.size===3)
@@ -139,7 +139,18 @@ async function testIntegrated(browser,url){
     assert.equal(JSON.parse(state('/workspace/legacy/a.md.mindmap.json').content).version,1)
     assert.equal(state('/workspace/legacy/ordinary.md').content,'# Ordinary\n')
     assert(!state('/workspace/legacy/ordinary.md.mindmap.json'))
-    console.log('P21 batch migration with downloaded backup and nested legacy maps passed')
+    const migrated=state('/workspace/legacy/a.md')
+    await page.evaluate(({content,mtimeMs})=>window.mountIntegrated(content,mtimeMs,'legacy','/workspace/legacy/a.md'),migrated)
+    await page.waitForFunction(()=>document.querySelector('markmap-view')?.markdown?.includes('# Legacy'))
+    await page.getByRole('button',{name:'Markdown',exact:true}).click()
+    await editor.fill(migrated.content+'## Local legacy draft\n')
+    const foreign={content:migrated.content+'## External\n',mtimeMs:++tick}
+    disk.set('/workspace/legacy/a.md',foreign)
+    await page.evaluate(({content,mtimeMs})=>window.mountIntegrated(content,mtimeMs,'legacy','/workspace/legacy/a.md'),foreign)
+    await page.waitForFunction(()=>document.querySelector('textarea[aria-label="Chỉnh sửa Markdown"]')?.value?.includes('Local legacy draft'))
+    // Restore the test fixture without mutating the real user workspace.
+    disk.set('/workspace/legacy/a.md',migrated)
+    console.log('P21 batch migration, downloaded backup, plain Markdown reopen and draft protection passed')
     // Reopen from disk, then mutate the actual backing MD behind a dirty draft.
     await page.evaluate(({content,mtimeMs})=>window.mountIntegrated(content,mtimeMs,2),saved)
     await page.waitForFunction(()=>document.querySelector('markmap-view')?.markdown?.includes('Saved via host'))

@@ -275,22 +275,28 @@ export function registerSidebar(service: BetterSidebarService): () => void {
     // to the original Markdown viewer with its original viewerId.
     // This preserves the original editor, toolbar and save behavior.
     const SmartViewer = (props: FileViewerProps) => {
+      const identity=JSON.stringify([props.scope.sessionId,props.scope.cwd,props.path])
       const explicit=!props.largeFile&&props.content!==undefined&&shouldAutoOpenMindmap(props.path,props.content)
-      const probe=!explicit&&!props.largeFile&&props.content!==undefined&&isMarkdownPath(props.path)
-      const [checked,setChecked]=useState<{path:string;content:string;match:boolean}>()
+      // Once a mounted viewer has opted into Mindmap, retain its identity on
+      // host content updates. SidebarMindmap owns the dirty/reload conflict
+      // guard; switching back to Markdown during an edit would discard it.
+      const recognized=useRef<{identity:string;match:boolean}>({identity,match:false})
+      if(recognized.current.identity!==identity)recognized.current={identity,match:false}
+      if(explicit)recognized.current.match=true
+      const [checked,setChecked]=useState<{identity:string;match:boolean}>()
+      const known=checked?.identity===identity
+      if(known&&checked.match)recognized.current.match=true
+      const probe=!recognized.current.match&&!known&&!props.largeFile&&props.content!==undefined&&isMarkdownPath(props.path)
       useEffect(()=>{
         if(!probe||props.content===undefined)return
         const controller=new AbortController(),content=props.content,path=props.path
         void readCompanion(service,props.scope,sidecarPath(path),controller.signal).then(side=>{
-          if(!controller.signal.aborted)setChecked({path,content,match:!!side&&matchingMindmapCompanion(content,side.content)})
-        }).catch(()=>{if(!controller.signal.aborted)setChecked({path,content,match:false})})
+          if(!controller.signal.aborted)setChecked({identity,match:!!side&&matchingMindmapCompanion(content,side.content)})
+        }).catch(()=>{if(!controller.signal.aborted)setChecked({identity,match:false})})
         return()=>controller.abort()
-      },[probe,props.path,props.content,props.scope.sessionId,props.scope.cwd])
-      if(explicit)return viewer(props)
-      if(probe){
-        if(!checked||checked.path!==props.path||checked.content!==props.content)return h('p',{role:'status'},'Đang kiểm tra cấu hình Mindmap…')
-        if(checked.match)return viewer(props)
-      }
+      },[probe,identity,props.content])
+      if(recognized.current.match)return viewer(props)
+      if(probe)return h('p',{role:'status'},'Đang kiểm tra cấu hình Mindmap…')
       const fallback = service.getFileViewers().find(item =>
         item.id === 'markdown' && service.isViewerEnabled(item.id),
       ) ?? service.getFileViewers().find(item =>
