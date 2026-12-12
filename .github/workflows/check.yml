@@ -12,7 +12,7 @@ permissions:
 
 jobs:
   check:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
       - uses: pnpm/action-setup@v4
@@ -24,6 +24,14 @@ jobs:
           cache: pnpm
       - run: pnpm install --frozen-lockfile
       - run: pnpm run check
+      - name: Retain verified generated client for review
+        uses: actions/upload-artifact@v4
+        with:
+          name: dsh-mindmap-built-lib-${{ github.sha }}
+          path: lib/
+          if-no-files-found: error
+          retention-days: 14
+
       - name: Install isolated browser-test dependencies
         run: |
           npm install --prefix "$RUNNER_TEMP/mindmap-browser" --no-save --no-package-lock playwright@1.51.1 react@18.2.0 react-dom@18.2.0
@@ -32,10 +40,3 @@ jobs:
         env:
           MINDMAP_BROWSER_DEPS: ${{ runner.temp }}/mindmap-browser
         run: node scripts/browser-smoke.mjs
-      - name: Retain verified generated client for review
-        uses: actions/upload-artifact@v4
-        with:
-          name: dsh-mindmap-built-lib-${{ github.sha }}
-          path: lib/
-          if-no-files-found: error
-          retention-days: 14
