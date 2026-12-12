@@ -102,3 +102,7 @@ Latest: CI 48924834489 reached successful mobile touch result creation with one 
 2026-12-12T03:26:34.1838967Z Browser simulated Better Sidebar pair copy, backup restoration and read-only subtree scan passed
 2026-12-12T03:26:36.0508490Z Browser simulated Better Sidebar save, reopen and conflict draft protection passed
 No physical-device acceptance or stable release; paired destructive lifecycle remains blocked.
+
+## P20 — user-reported convergence layout
+
+See [P20](P20.md). Baseline c59116e, CI 48925132881 success. Hybrid Tree layout, compatible orthogonal trunk, shared geometry and regression tests authored; exact CI, generated bundle and live acceptance pending. No release.

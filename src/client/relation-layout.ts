@@ -118,3 +118,56 @@ export function connectedLayout(links:readonly ResolvedRelation[]):Layout{
     return {...base,bounds:{x:0,y:minY,width:right,height:maxY-minY}}
   }}
 }
+
+/** P20: only relocate the convergent target subtree; ordinary tree branches
+ * retain their coordinates. Structural parent identity remains untouched. */
+export function hybridLayout(links:readonly ResolvedRelation[],moved=new Set<string>()):Layout{
+  return {name:'dsh-hybrid-convergence',layout(root,options){
+    moved.clear()
+    const base=treeLayout.layout(root,options)
+    if(base.nodes.length>maxGraphNodes)return base
+    const groups=new Map<string,Set<string>>()
+    for(const e of links){
+      if(e.arrow!=='one'||!base.byId.has(e.source)||!base.byId.has(e.target))continue
+      const ids=groups.get(e.target)??new Set<string>();ids.add(e.source);groups.set(e.target,ids)
+    }
+    const candidates=[...groups].filter(([,ids])=>ids.size>1)
+    if(!candidates.length)return base
+    const structural=base.nodes.flatMap(n=>n.parent?[{source:n.parent.node.id,target:n.node.id}]:[])
+    const ranks=graphRanks(base.nodes.map(n=>n.node.id),structural,links)
+    candidates.sort(([a],[b])=>(ranks.get(a)??0)-(ranks.get(b)??0))
+    const children=new Map<string,typeof base.nodes>()
+    for(const n of base.nodes)if(n.parent){const id=n.parent.node.id,list=children.get(id)??[];list.push(n);children.set(id,list)}
+    const gap=Math.max(80,options.levelGap??80)
+    const pad=12
+    for(const [target,ids] of candidates){
+      const node=base.byId.get(target)!
+      if(!node.parent||!ranks.has(target)||[...ids].some(id=>(ranks.get(id)??0)>=ranks.get(target)!))continue
+      const branch=[node]
+      for(let i=0;i<branch.length;i++)branch.push(...(children.get(branch[i]!.node.id)??[]))
+      const members=new Set(branch.map(n=>n.node.id))
+      if([...ids].some(id=>members.has(id)))continue
+      const sources=[...ids].map(id=>base.byId.get(id)!.rect)
+      const center=sources.reduce((sum,r)=>sum+r.y+r.height/2,0)/sources.length
+      const right=Math.max(...sources.map(r=>r.x+r.width))
+      const dy=center-node.rect.y-node.rect.height/2
+      let dx=Math.max(0,right+gap-node.rect.x)
+      // Reserve a clear column for the translated subtree, without moving
+      // unrelated branches or touching the underlying Markdown hierarchy.
+      for(const n of base.nodes){
+        if(members.has(n.node.id))continue
+        for(const b of branch){
+          const top=b.rect.y+dy,bottom=top+b.rect.height
+          if(top<n.rect.y+n.rect.height+pad&&bottom>n.rect.y-pad)
+            dx=Math.max(dx,n.rect.x+n.rect.width+pad-b.rect.x)
+        }
+      }
+      for(const b of branch)b.rect={...b.rect,x:b.rect.x+dx,y:b.rect.y+dy}
+      moved.add(target)
+    }
+    if(!moved.size)return base
+    let x=Infinity,y=Infinity,right=-Infinity,bottom=-Infinity
+    for(const n of base.nodes){const r=n.rect;x=Math.min(x,r.x);y=Math.min(y,r.y);right=Math.max(right,r.x+r.width);bottom=Math.max(bottom,r.y+r.height)}
+    return {...base,bounds:{x,y,width:right-x,height:bottom-y}}
+  }}
+}

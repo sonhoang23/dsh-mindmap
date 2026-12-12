@@ -29,7 +29,7 @@ import { connectNodes,retargetRelation,toggleSelected,changeGroup,edgePanDelta }
 import type { ConnectRequest,ConnectionGesture,GroupAction } from './direct-relations.ts'
 import type { RelationAppearance } from './relations.ts'
 import { withRelations,visibleRelationBounds,fitBounds } from './relation-geometry.ts'
-import { connectedLayout } from './relation-layout.ts'
+import { connectedLayout,hybridLayout } from './relation-layout.ts'
 import { buildNodeSourceMap } from './node-source-map.ts'
 import type { NodeRef } from './node-source-map.ts'
 import { executeNodeCommand } from './node-editor.ts'
@@ -638,8 +638,10 @@ export function MindmapPanel(props: MindmapPanelProps) {
     const wasRestoring = restoring.current
     if (refit) restoring.current = true
     const theme=resolved.options.theme??classicTheme
-    const options=showStructural?resolved.options:{...resolved.options,theme:{...theme,edge:{...theme.edge,render:()=>[]}}}
-    try { mm.setOptions(graphLayout?{...options,layout:connectedLayout(relations.links)}:options) }
+    const moved=new Set<string>()
+    const hybrid=!graphLayout&&showRelations&&relations.links.length>0&&(!resolved.options.layout||resolved.options.layout.name==='tree')
+    const options=showStructural&&!hybrid?resolved.options:{...resolved.options,theme:{...theme,edge:{...theme.edge,render:(...args:Parameters<typeof theme.edge.render>)=>!showStructural||moved.has(args[2].target.id)?[]:theme.edge.render(...args)}}}
+    try { mm.setOptions(graphLayout?{...options,layout:connectedLayout(relations.links)}:hybrid?{...options,layout:hybridLayout(relations.links,moved)}:options) }
     finally { restoring.current = wasRestoring }
     setWarnings(visibleWarnings([...(element.warnings ?? []), ...resolved.warnings]))
     if (frame) {
@@ -681,7 +683,7 @@ export function MindmapPanel(props: MindmapPanelProps) {
       // Existing folds remain intact; if the panel is hidden Markmap defers Fit.
       fitVisibleMap(mm)
     } else if (request) layoutFitRequest.current = undefined
-  }, [view, draft, preferences, layout, graphLayout, showStructural, nodeWidth, autoWidth, initialLevel, path, mapEpoch])
+  }, [view, draft, preferences, layout, graphLayout, showStructural, showRelations, nodeWidth, autoWidth, initialLevel, path, mapEpoch])
 
 
   // Subscribe to the public renderer events (not private SVG DOM state).
