@@ -31,6 +31,7 @@ try{
   for(const mobile of [false,true]){
     const context=await browser.newContext({viewport:mobile?{width:390,height:844}:{width:1200,height:800},hasTouch:mobile,isMobile:mobile,acceptDownloads:true})
     const page=await context.newPage()
+    page.setDefaultTimeout(12000)
     const errors=[]
     page.on('pageerror',e=>errors.push(e.message))
     await page.goto('http://127.0.0.1:'+server.address().port)
@@ -69,17 +70,76 @@ try{
     }
     await select(0)
     await page.getByRole('group',{name:'Thao tác node đang chọn'}).waitFor()
+    // Exercise the actual inline editor on both desktop and touch viewport.
+    if(mobile)await page.getByRole('button',{name:'Sửa tên (F2)',exact:true}).tap()
+    else{await canvas.focus();await page.keyboard.press('F2')}
+    const label=page.locator('.dsh-mm-inline textarea')
+    await label.waitFor()
+    await label.fill('Alpha edited')
+    if(mobile)await page.getByRole('button',{name:'Áp dụng',exact:true}).tap()
+    else await label.press('Enter')
+    await page.waitForFunction(()=>document.querySelector('markmap-view')?.markdown?.includes('Alpha edited'))
+    assert.equal(await page.getByRole('button',{name:'Lưu Mindmap',exact:true}).count(),0)
     if(!mobile){
-      // Scope F2 to the canvas; keyboard CRUD uses the same direct editor.
-      await canvas.focus()
-      await page.keyboard.press('F2')
-      const label=page.locator('.dsh-mm-inline textarea')
-      await label.waitFor()
-      await label.fill('Alpha edited')
+      // Create a sibling, remove it, undo and redo the deletion.
+      await page.getByRole('button',{name:'Thêm cùng cấp (Enter)',exact:true}).click()
+      await label.fill('Temporary sibling')
       await label.press('Enter')
-      await page.waitForFunction(()=>document.querySelector('markmap-view')?.markdown?.includes('Alpha edited'))
-      // Native browser context has no source-write permission.
-      assert.equal(await page.getByRole('button',{name:'Lưu Mindmap',exact:true}).count(),0)
+      await page.waitForFunction(()=>document.querySelector('markmap-view')?.markdown?.includes('Temporary sibling'))
+      await page.getByRole('button',{name:'Xóa node (Delete)',exact:true}).click()
+      await page.waitForFunction(()=>!document.querySelector('markmap-view')?.markdown?.includes('Temporary sibling'))
+      await page.getByRole('button',{name:'Hoàn tác',exact:true}).click()
+      await page.waitForFunction(()=>document.querySelector('markmap-view')?.markdown?.includes('Temporary sibling'))
+      await page.getByRole('button',{name:'Làm lại',exact:true}).click()
+      await page.waitForFunction(()=>!document.querySelector('markmap-view')?.markdown?.includes('Temporary sibling'))
+      // Select three branches and perform the real pointer drag to blank canvas.
+      await select(0)
+      await page.getByRole('button',{name:'Chọn nhiều node để hội tụ',exact:true}).click()
+      await select(1);await select(2)
+      const port=page.getByRole('button',{name:'Kéo để hội tụ 3 node',exact:true}).first()
+      await port.waitFor()
+      const from=await port.boundingBox()
+      const to=await page.evaluate(()=>{
+        const el=document.querySelector('markmap-view'),mm=el.mm,b=el.getBoundingClientRect()
+        for(const y of [.35,.65,.5,.8])for(const x of [.2,.8,.3,.7,.5]){
+          const point={x:b.left+x*b.width,y:b.top+y*b.height}
+          if(document.elementFromPoint(point.x,point.y)===el&&!mm.hitAt(...mm.layoutPoint(point.x,point.y)))return point
+        }
+        return null
+      })
+      assert(from&&to,'find visible port and blank destination')
+      await page.mouse.move(from.x+from.width/2,from.y+from.height/2)
+      await page.mouse.down()
+      await page.mouse.move(to.x,to.y,{steps:12})
+      await page.mouse.up()
+      const result=page.getByRole('textbox',{name:'Nội dung node mới',exact:true})
+      await result.waitFor()
+      await result.fill('Result from three')
+      await result.press('Enter')
+      await page.waitForFunction(()=>document.querySelector('markmap-view')?.markdown?.includes('Result from three'))
+      const edges=page.locator('.dsh-mm-relation-overlay > g > g')
+      await page.waitForFunction(()=>document.querySelectorAll('.dsh-mm-relation-overlay > g > g').length===3)
+      assert.equal(await edges.count(),3)
+      await page.getByRole('button',{name:'Hoàn tác',exact:true}).click()
+      await page.waitForFunction(()=>!document.querySelector('markmap-view')?.markdown?.includes('Result from three'))
+      await page.getByRole('button',{name:'Làm lại',exact:true}).click()
+      await page.waitForFunction(()=>document.querySelectorAll('.dsh-mm-relation-overlay > g > g').length===3)
+      // Check actual downloaded copies, not internal virtual frontmatter.
+      const downloads=[]
+      const received=new Promise((resolve,reject)=>{
+        const timeout=setTimeout(()=>reject(Error('Expected two pair downloads, received '+downloads.length)),12000)
+        page.on('download',d=>{downloads.push(d);if(downloads.length===2){clearTimeout(timeout);resolve()}})
+      })
+      await page.getByRole('button',{name:'Xuất bản sao Markdown và JSON',exact:true}).click()
+      await received
+      const md=downloads.find(d=>d.suggestedFilename().endsWith('.md'))
+      const json=downloads.find(d=>d.suggestedFilename().endsWith('.json'))
+      assert(md&&json,'both pair files downloaded')
+      const exported=await readFile(await md.path(),'utf8')
+      assert(exported.includes('Result from three')&&!exported.includes('dshRelations:'),'clean Markdown export')
+      const record=JSON.parse(await readFile(await json.path(),'utf8'))
+      assert.equal(record.current.graph.edges.length,3)
+      console.log('Browser desktop CRUD, undo/redo, pointer convergence, and two-file export passed')
     }
     assert.deepEqual(errors,[],'uncaught browser errors')
     console.log('Browser '+(mobile?'mobile touch viewport':'desktop')+' native fixture passed')

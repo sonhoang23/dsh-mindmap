@@ -9,49 +9,60 @@ export const maxGraphNodes=1500
  * only when they cannot create a cycle. Feedback remains visible but is not a
  * positioning constraint; undirected/bidirectional links do not imply order. */
 export function graphRanks(ids:readonly string[],structural:readonly Constraint[],relations:readonly ResolvedRelation[]):Map<string,number>{
-  const next=new Map(ids.map(id=>[id,new Set<string>()]))
-  const incoming=new Map(ids.map(id=>[id,0]))
-  const add=(a:string,b:string)=>{
-    const set=next.get(a)
-    if(!set||!next.has(b)||a===b||set.has(b))return
-    set.add(b);incoming.set(b,incoming.get(b)!+1)
+  const index=new Map(ids.map((id,i)=>[id,i]))
+  if(index.size!==ids.length)return new Map()
+  const next=ids.map(()=>new Set<number>()),incoming=new Int32Array(ids.length)
+  const add=(a:number,b:number)=>{
+    if(a===b||next[a]!.has(b))return false
+    next[a]!.add(b);incoming[b]=incoming[b]!+1;return true
   }
-  for(const e of structural)add(e.source,e.target)
-  const topological=()=>{
-    const remaining=new Map(incoming),ready=ids.filter(id=>remaining.get(id)===0)
-    for(let i=0;i<ready.length;i++)for(const b of next.get(ready[i]!)!){
-      const degree=remaining.get(b)!-1;remaining.set(b,degree)
-      if(degree===0)ready.push(b)
-    }
+  for(const e of structural){const a=index.get(e.source),b=index.get(e.target);if(a!==undefined&&b!==undefined)add(a,b)}
+  const order=()=>{
+    const degree=incoming.slice(),ready:number[]=[]
+    for(let i=0;i<ids.length;i++)if(degree[i]===0)ready.push(i)
+    for(let i=0;i<ready.length;i++)for(const b of next[ready[i]!]!){degree[b]=degree[b]!-1;if(degree[b]===0)ready.push(b)}
     return ready
   }
-  let order=topological()
-  if(order.length!==ids.length)return new Map()
-  let position=new Map(order.map((id,i)=>[id,i]))
-  const reaches=(start:string,target:string)=>{
-    const seen=new Set<string>(),stack=[start]
-    while(stack.length){const n=stack.pop()!;if(n===target)return true;if(seen.has(n))continue;seen.add(n);for(const v of next.get(n)??[])stack.push(v)}
+  const structuralOrder=order()
+  if(structuralOrder.length!==ids.length)return new Map()
+  const positions=new Int32Array(ids.length)
+  structuralOrder.forEach((id,i)=>{positions[id]=i})
+  let ordered=true
+  // Reuse a generation-stamped visited array and stack instead of allocating
+  // a Set/string walk for every accepted constraint.
+  const seen=new Uint32Array(ids.length),stack:number[]=[]
+  let generation=0
+  const reaches=(start:number,target:number)=>{
+    if(start===target)return true
+    if(!next[start]!.size)return false
+    generation++
+    if(generation>0xffffffff){seen.fill(0);generation=1}
+    stack.length=0;stack.push(start);seen[start]=generation
+    while(stack.length){
+      const n=stack.pop()!
+      for(const v of next[n]!){
+        if(v===target)return true
+        if(seen[v]!==generation){seen[v]=generation;stack.push(v)}
+      }
+    }
     return false
   }
   for(const e of relations){
-    const a=e.source,b=e.target,targets=next.get(a)
-    if(e.arrow!=='one'||!targets||!next.has(b)||a===b||targets.has(b))continue
-    // A forward edge in the current topological order cannot form a cycle.
-    // Only backwards edges need a reachability walk; rebuild order only if
-    // such an edge is actually accepted.
-    const backward=position.get(a)!>=position.get(b)!
-    if(backward&&reaches(b,a))continue
+    if(e.arrow!=='one')continue
+    const a=index.get(e.source),b=index.get(e.target)
+    if(a===undefined||b===undefined||a===b||next[a]!.has(b))continue
+    const forward=ordered&&positions[a]!<positions[b]!
+    if(!forward&&reaches(b,a))continue
     add(a,b)
-    if(backward){
-      order=topological()
-      if(order.length!==ids.length)return new Map()
-      position=new Map(order.map((id,i)=>[id,i]))
-    }
+    // A backwards accepted constraint invalidates the fast path. Do not
+    // rebuild the complete order per edge; use bounded walks until final rank.
+    if(!forward)ordered=false
   }
-  const ranks=new Map(ids.map(id=>[id,0]))
-  for(const a of order)for(const b of next.get(a)!)
-    ranks.set(b,Math.max(ranks.get(b)!,ranks.get(a)!+1))
-  return ranks
+  const finalOrder=ordered?structuralOrder:order()
+  if(finalOrder.length!==ids.length)return new Map()
+  const ranks=new Int32Array(ids.length)
+  for(const a of finalOrder)for(const b of next[a]!)ranks[b]=Math.max(ranks[b]!,ranks[a]!+1)
+  return new Map(ids.map((id,i)=>[id,ranks[i]!]))
 }
 /** Two deterministic barycentric sweeps cluster related nodes in nearby
  * ranks. This is a heuristic, not an optimal obstacle-routing solver. */

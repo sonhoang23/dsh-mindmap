@@ -68,10 +68,17 @@ describe('P18 bounded graph rank benchmark',()=>{
       const ids=Array.from({length:count},(_,i)=>String(i))
       const structural=ids.slice(1).map((target,i)=>({source:String(Math.floor(i/4)),target}))
       const links=Array.from({length:Math.min(count*2,500)},(_,i)=>link(String(i),String((i*23+17)%count),String((i*71+39)%count))).map(e=>({...e,arrow:'one' as const}))
-      const start=performance.now(),expected=reference(ids,structural,links),middle=performance.now(),actual=graphRanks(ids,structural,links),end=performance.now()
+      const expected=reference(ids,structural,links),actual=graphRanks(ids,structural,links)
       expect(actual).toEqual(expected)
       expect(graphRanks(ids,structural,links)).toEqual(actual)
-      console.info('P18 graph rank benchmark',JSON.stringify({nodes:count,relations:links.length,referenceMs:+(middle-start).toFixed(2),optimizedMs:+(end-middle).toFixed(2),node:process.version,platform:process.platform}))
+      const refTimes:number[]=[],newTimes:number[]=[]
+      for(let i=0;i<5;i++){
+        const start=performance.now();reference(ids,structural,links);const middle=performance.now()
+        graphRanks(ids,structural,links);const end=performance.now()
+        refTimes.push(middle-start);newTimes.push(end-middle)
+      }
+      const median=(v:number[])=>+v.sort((a,b)=>a-b)[2]!.toFixed(2)
+      console.info('P18 graph rank benchmark',JSON.stringify({nodes:count,relations:links.length,referenceMs:median(refTimes),optimizedMs:median(newTimes),node:process.version,platform:process.platform}))
     })
   }
 })

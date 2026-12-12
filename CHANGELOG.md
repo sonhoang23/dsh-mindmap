@@ -173,3 +173,5 @@ A successful build and unit tests do not substitute for a manual DSH Web accepta
 
 ### Unreleased — P18
 - Visible relation-aware Fit and clear-gap curve routing; deterministic topological fast path and bounded benchmark. CI and device acceptance pending.
+
+- Benchmark-driven correction: avoid rebuilding the complete topological order for each backwards edge. Extended browser checks remain pending.

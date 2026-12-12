@@ -111,4 +111,4 @@ New Mindmap creates both files; scoped menu inspection reports candidate compani
 ## Browser smoke
 CI runs `scripts/browser-smoke.mjs` against the generated client with an isolated Chromium and a simulated public native document-registration fixture. It is not a running DSH host or a physical device. See P16–P19 for outstanding live checks.
 
-P18 graph rank tests measure 100/1000/1500 nodes against a reference insertion-order algorithm. Forward edges use a topological fast path; backwards edges still require cycle checks. Clear-gap routing is a local heuristic, not an obstacle router.
+P18 graph rank tests measure 100/1000/1500 nodes against a reference insertion-order algorithm. Forward edges use the initial topological fast path until invalidated; indexed generation-stamped reachability avoids rebuilding the complete order for each accepted backwards edge. Clear-gap routing is a local heuristic, not an obstacle router.
