@@ -113,6 +113,7 @@ const CSS = [
   '.dsh-mindmap-editor {position:absolute;inset:0;display:block;width:100%;height:100%;min-height:0;box-sizing:border-box;resize:none;border:0;outline:0;padding:16px;background:transparent;color:inherit;font:13px/1.6 ui-monospace,SFMono-Regular,Consolas,monospace;}',
   '.dsh-mindmap-body {position:relative;flex:1 1 0;min-width:0;min-height:0;overflow:hidden;}',
   '.dsh-mindmap-feedback {position:absolute;z-index:10;top:8px;right:8px;display:flex;align-items:flex-start;gap:6px;box-sizing:border-box;width:max-content;max-width:min(360px,calc(100% - 16px));max-height:calc(100% - 16px);padding:6px 8px 6px 12px;overflow:auto;overflow-wrap:anywhere;border:1px solid var(--dsw-alias-border-subtle,#8887);border-radius:8px;background:var(--dsw-alias-bg-layer-1,var(--dsw-alias-bg-base,#fff));color:var(--dsw-alias-text-primary,inherit);font-size:12px;line-height:1.45;box-shadow:0 2px 10px #0003;}',
+  '.dsh-mindmap-feedback.dsh-mindmap-storage-notice {pointer-events:none;z-index:5;}',
   '.dsh-mindmap-feedback span {min-width:0;align-self:center;}',
   '.dsh-mindmap-feedback button {flex:none;min-height:32px;min-width:32px;font-size:18px;line-height:1;padding:0;}',
   '.dsh-mindmap-error {color:var(--dsw-alias-state-error-primary,#c33);}',
@@ -451,7 +452,7 @@ export function MindmapPanel(props: MindmapPanelProps) {
   },[dirty,saving,editing,stateStatus])
   useEffect(() => { schedule() }, [dirty, saving, autoPersist, editing])
   useEffect(() => { props.onDirtyChange?.(dirty) }, [dirty, props.onDirtyChange])
-  useLayoutEffect(()=>{props.onEditorStatus?.({dirty:dirty||hasPending(),editing:editing||view==='markdown',saving,saveState:saving?'saving':stateStatus==='error'?'failed':stateStatus==='saved'?'saved':'idle',editable:Boolean(onSave&&baseline!==undefined)})},[dirty,editing,view,saving,stateStatus,Boolean(onSave&&baseline!==undefined),props.onEditorStatus])
+  useLayoutEffect(()=>{props.onEditorStatus?.({dirty:dirty||hasPending(),editing:editing||view==='markdown',saving,saveState:saving?'saving':stateStatus==='error'?'failed':stateStatus==='saved'?'saved':'idle',editable:Boolean(onSave&&baseline!==undefined)})},[dirty,hasPending(),editing,view,saving,stateStatus,Boolean(onSave&&baseline!==undefined),props.onEditorStatus])
 
   // Successful actions should not leave persistent notices over the map.
   // Keep errors and actionable warnings until the user dismisses them.
@@ -1416,7 +1417,7 @@ export function MindmapPanel(props: MindmapPanelProps) {
     h('p',{className:'dsh-mindmap-settings-note'},props.sidecarMode?'Nội dung Markdown thuần · cấu hình JSON đi kèm.':'Định dạng cấu hình inline cũ.'),
     button('Xuất cặp MD + JSON',()=>exportPair('both'),undefined,saving),
     button('Xuất JSON cấu hình',()=>exportPair('json'),undefined,saving),
-    props.onImportSidecar?button('Nhập JSON cấu hình',()=>localAction(props.onImportSidecar),undefined,saving):null,
+    props.onImportSidecar?button('Nhập JSON cấu hình',()=>localAction(props.onImportSidecar,true),undefined,saving):null,
     props.onMigrate?button('Tách cấu hình sang JSON',()=>{void migrateStorage()},undefined,saving||dirty):null,
     h('label',null,h('input',{type:'checkbox',checked:showRelations,onChange:(e:{target:{checked:boolean}})=>{setShowRelations(e.target.checked);if(!e.target.checked)chooseDirectEdge();queueState({reading:{hideRelations:e.target.checked?null:true}})}}),'Hiện quan hệ logic'),
     h('label',null,h('input',{type:'checkbox',checked:showStructural,onChange:(e:{target:{checked:boolean}})=>{setShowStructural(e.target.checked);queueState({reading:{hideStructural:e.target.checked?null:true}})}}),'Hiện đường phân cấp'),
@@ -1549,7 +1550,7 @@ export function MindmapPanel(props: MindmapPanelProps) {
       if(prepared.warning)throw Error(prepared.warning)
       const pair=splitMindmap(prepared.source)
       const name=path.split(/[\\/]/).pop()??'mindmap.mindmap.md'
-      const mdName=props.sidecarMode||/\\.mindmap\\.md$/i.test(name)?name:fileStem(path)+'.mindmap.md'
+      const mdName=props.sidecarMode||/\.mindmap\.(md|markdown)$/i.test(name)?name:fileStem(path)+'.mindmap.md'
       if(kind!=='json')download(new Blob([pair.markdown],{type:'text/markdown;charset=utf-8'}),mdName)
       if(kind!=='md')download(new Blob([serializeSidecar({version:1,current:pair.record})],{type:'application/json;charset=utf-8'}),sidecarPath(mdName))
       setFeedback(kind==='both'?'Đã yêu cầu tải hai file. Nếu trình duyệt chặn file thứ hai, chọn Xuất JSON cấu hình.':kind==='md'?'Đã yêu cầu tải Markdown thuần. Xuất thêm JSON để giữ liên kết.':'Đã yêu cầu tải JSON cấu hình.')
@@ -1586,9 +1587,9 @@ export function MindmapPanel(props: MindmapPanelProps) {
       setFeedback('Đã tải bản nháp Markdown gốc, chưa gộp cấu hình: ' + (error instanceof Error ? error.message : String(error)))
     }
   }
-  const localAction = (action?: () => void) => {
-    if(directForm.current||!allowLeaveForm())return
-    if (latest.current.dirty && !window.confirm('Bản nháp đã thay đổi. Tiếp tục và bỏ bản nháp?')) return
+  const localAction = (action?: () => void,deferConfirmation=false) => {
+    if(directForm.current||writing.current||!allowLeaveForm())return
+    if (!deferConfirmation&&(latest.current.dirty||hasPending()) && !window.confirm('Bản nháp hoặc cấu hình chưa lưu. Tiếp tục và bỏ thay đổi?')) return
     action?.()
   }
   const mapAction = (action: 'fit' | 'zoomIn' | 'zoomOut' | 'expandAll') => {
@@ -1680,6 +1681,7 @@ export function MindmapPanel(props: MindmapPanelProps) {
       button('Mindmap', () => switchView('mindmap'), view === 'mindmap'),
       button('Markdown', () => switchView('markdown'), view === 'markdown'),
       view === 'mindmap' ? button(editing ? 'Đọc' : 'Chỉnh sửa node', toggleEditor, editing, saving) : null,
+      view === 'mindmap' ? mapControl('Fit', 'Vừa màn hình (cả đường nối)', 'fit') : null,
       layoutSelect(),
       nodeWidthSelect(),
       !compact ? h('div', { className: 'dsh-mindmap-mobile-menu', ref: mobileMenuRef },
@@ -1710,7 +1712,7 @@ export function MindmapPanel(props: MindmapPanelProps) {
       h('ul', null, ...warnings.map(warning => h('li', { key: warning }, warning))),
     ) : null,
     h('div', { className: 'dsh-mindmap-body' },
-      props.storageWarning?h('div',{className:'dsh-mindmap-feedback',role:'status'},props.storageWarning):null,
+      props.storageWarning?h('div',{className:'dsh-mindmap-feedback dsh-mindmap-storage-notice',role:'status'},props.storageWarning):null,
       feedback ? h('div', { className: 'dsh-mindmap-feedback' + (feedback.startsWith('Không') ? ' dsh-mindmap-error' : '') },
         h('span', { role: 'status' }, feedback),
         h('button', { type: 'button', 'aria-label': 'Đóng thông báo', title: 'Đóng thông báo', onClick: () => setFeedback('') }, '×'),

@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased — P16–P19 lifecycle and verification
+
+- Explicit complete pair creation, cross-folder copy, bounded read-only subtree scan, matching backup restoration, journal readback and conflict-safe draft retention.
+- Relation-aware Fit, indexed graph ranking, expanded Chromium desktop/touch and simulated public host browser checks, nonpublishing package verification. Actual DSH/device acceptance and atomic paired rename/move/delete remain gated.
+- Explicit click/Enter activation for result creation with IME protection.
+
 ## Unreleased — P15 usability and reliability
 
 - Fix result-node creation for synthetic roots, multiple H1, nested lists, mixed syntax and nearest common ancestors. Add atomic group actions, marquee, auto-pan, improved graph ordering and endpoint fan-out, independent line filters, capability-aware CRUD and compact toolbars. Preserve drafts through host refresh, explicit UUID recovery and clean pair save/reopen. Add realistic fixture and regression coverage; actual host desktop/mobile acceptance remains pending.
@@ -175,3 +181,5 @@ A successful build and unit tests do not substitute for a manual DSH Web accepta
 - Visible relation-aware Fit and clear-gap curve routing; deterministic topological fast path and bounded benchmark. CI and device acceptance pending.
 
 - Benchmark-driven correction: avoid rebuilding the complete topological order for each backwards edge. Extended browser checks remain pending.
+
+- P16 follow-up: restore matching JSON backup into missing/empty companion; bounded read-only subtree pair-name inspection using documented fs.tree; report ambiguous/partial results. No automatic destructive lifecycle.

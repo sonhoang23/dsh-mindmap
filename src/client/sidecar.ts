@@ -91,3 +91,29 @@ export function editCleanMarkdown(virtual:string,markdown:string):string{
 export function stageSidecar(current:SidecarRecord,next:SidecarRecord):SidecarFile{
   return current.fingerprint===next.fingerprint?{version:1,current:next}:{version:1,current,pending:next}
 }
+
+/** Invert the naming convention without guessing a unique source. Compound
+ * .md and arbitrary .md/.markdown use different companion naming rules. */
+export function companionCandidates(jsonPath:string):string[]{
+  if(!/\.mindmap\.json$/i.test(jsonPath))return []
+  const stem=jsonPath.slice(0,-'.mindmap.json'.length)
+  const compound=jsonPath.slice(0,-'.json'.length)+'.md'
+  return [...new Set([compound,...(/\.(md|markdown)$/i.test(stem)?[stem]:[])])]
+}
+
+/** Copy only a consistent source pair. Preserve ordinary Markdown text
+ * exactly, including unrelated frontmatter; legacy metadata is split only
+ * when creating the new copy, never by modifying the source. */
+export function preparePairCopy(markdown:string,json?:string):MindmapPair{
+  if(hasInlineMindmap(markdown)){
+    if(json!==undefined)throw Error('Cặp nguồn chưa được chuyển đổi hoàn tất. Mở Mindmap để kiểm tra.')
+    return splitMindmap(markdown)
+  }
+  if(json!==undefined){
+    const selected=selectSidecar(parseSidecar(json),markdown)
+    if(selected.changed)throw Error('JSON nguồn không khớp Markdown; kiểm tra và lưu cặp nguồn trước khi sao chép.')
+    return {markdown,record:selected.record}
+  }
+  const record=splitMindmap(hydrateSidecar(markdown)).record
+  return {markdown,record:{...record,fingerprint:sourceFingerprint(markdown)}}
+}

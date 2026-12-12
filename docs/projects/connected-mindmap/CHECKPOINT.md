@@ -57,3 +57,48 @@ P18 initial CI 48921583144 passed 180/180 and desktop/touch baseline; benchmark 
 - P18: source 6c0b809106247bb838a3c4c710d758056f20d91b core check 180/180, 26 files, typecheck/build/audit. Median graph rank timings (Linux Node 24.22.3): 100/200 nodes/edges 1.24→0.35ms; 1000/500 6.20→1.03ms; 1500/500 8.11→1.92ms. Reference algorithm comparison only. Relation-aware Fit and curve geometry unit tests passed; actual UI framing and latency pending.
 - P19: generated lib from exact source 9e8d6284b25e3d9fd9940dfe810cd82ac03bca38 using isolated branch build/p19-bundle-9e8d628, [CI 48922222528](https://github.com/sonhoang23/dsh-mindmap/actions/runs/48922222528), generated commit 447a496a6f86068fda00f40a83dbe691fb30aff5. Verified all non-lib source blobs identical (except branch-only workflow), copied only lib blobs into main; main workflow permission unchanged. Keep v0.2.2, no stable release/tag. P19.02 blocked until host/device and full browser acceptance.
 - Next: reproduce three-source selection/port failure with per-step selection count and screen geometry; then verify convergence, pair export/import, touch drag and actual DSH acceptance. Record exact host/device and outcomes. See [P16-P19](P16-P19.md).
+
+Follow-up: CI 48922415952 diagnostic reports exactly two selected sources after marquee (three renderer children). Stabilize browser layout after animated Fit before measuring pointer coordinates; keep assertion for three sources. Add explicit fingerprint-matching backup restoration for missing/empty JSON and candidate-name correction; core/browser CI pending. No destructive lifecycle actions.
+
+Checked Better Sidebar v0.32.1 external-plugin-guide §6 and api.ts/fs-operations.ts: fs.tree is supported; fs.rename/fs.remove only operate on one path without CAS, host root containment removed. Add bounded selected-subtree name scan, no symlink traversal/content read/write. Automatic pair destructive lifecycle remains explicitly blocked. Core tests authored, CI pending.
+
+CI 48923253906 passed 184/184, desktop pointer marquee + three-edge convergence + CRUD + undo/redo + pair export; mobile touch rename. CI 48923428464 passed 188/188 including bounded scan. Add portable pair import/reopen, visible desktop Fit action, asynchronous import draft confirmation, and simulated Better Sidebar CAS save/reopen/conflict test. New CI pending. Native and integrated live host gates unchanged.
+
+P16 follow-up: safe session-local copy selection/paste to a chosen folder (copy only, no source deletion); reject inconsistent source pair and preserve clean MD exactly. Journal readback before content write and after cleanup detects concurrent JSON replacement and avoids false success, while retained exact staged records remain recoverable. Four regression tests authored. CI pending.
+
+CI 48923662604 passed 188 core tests and desktop convergence/export but new portable import test used the button's visual text instead of its accessible name; fix selector to 'Tùy chọn sơ đồ'. Also notify editor status when pending config changes in Native (no writable autosave), so valid import confirmation protects those changes. CI pending.
+
+CI 48923963701 passed full check (192/192) and browser desktop convergence/portable pair reopen+import/Fit, mobile touch rename, simulated Better Sidebar save/reopen/conflict draft preservation. Expand browser gate to actual touch port gesture, connected overlay framing, large map render observations, simulated public menu pair copy/restore/scan, config-only write and unload guard. Add nonpublishing package verification to CI. New checks pending.
+
+CI 48924215624: 192/192 core and package check passed; desktop pair reopen, relation overlay fit and render samples 101/1001/1501 nodes = 49/344/410 ms (single Linux Chromium observation) passed. Mobile CDP drag reached result form but submit/edge assertion timed out; add diagnostic, keep strict assertion. Integrated extended action fixture not reached. No live acceptance claim.
+
+
+P16–P19 follow-up: CI [48923963701](https://github.com/sonhoang23/dsh-mindmap/actions/runs/48923963701) passed 192/192 plus desktop pointer convergence/CRUD/undo/redo, portable pair export/reopen/import, Fit, simulated touch rename and simulated Better Sidebar CAS save/reopen/conflict draft retention. CI 48924215624 and 48924421542 passed core/package and desktop graph overlay Fit; render observations (101/1001/1501 nodes) 40/283/357 ms on the latter run, not device benchmarks. Extended mobile touch drag opened result form but confirmation did not submit; d1e9623 explicitly activates button/Enter, preserving IME guard. Extended verification and actual DSH/device acceptance remain separate. Bounded scan, safe pair copy and backup restoration are implemented; no atomic destructive lifecycle via public Better Sidebar v0.32.1 API. No stable release.
+
+
+Final follow-up: f5132f8 adds bounded primary-touch pointer-release activation to the result form; click and Enter remain supported. Generated lib verified by isolated CI [48924849323](https://github.com/sonhoang23/dsh-mindmap/actions/runs/48924849323), generated commit cca1d72704e46684c3ef51e109a290a75b9846df; every non-lib blob matches main except temporary build workflow. Only lib copied; main permissions unchanged. CI 48924834489 conclusion: failure. 2026-12-12T03:23:59.3991932Z       Tests  192 passed (192)
+2026-12-12T03:24:29.0809768Z Browser desktop CRUD, undo/redo, pointer convergence, and two-file export passed
+2026-12-12T03:24:29.2484306Z Browser portable pair reopen/import and desktop Fit passed
+2026-12-12T03:24:29.2820864Z Browser connected graph relation overlay fits viewport
+2026-12-12T03:24:29.3294853Z Browser render sample {"nodes":101,"ms":44}
+2026-12-12T03:24:29.6764311Z Browser render sample {"nodes":1001,"ms":348}
+2026-12-12T03:24:30.0923474Z Browser render sample {"nodes":1501,"ms":415}
+2026-12-12T03:24:30.0931614Z Browser desktop native fixture passed
+2026-12-12T03:24:43.8555285Z locator.tap: Timeout 12000ms exceeded.
+2026-12-12T03:24:43.8569077Z   name: 'TimeoutError'
+Actual DSH/physical device acceptance and atomic destructive lifecycle remain pending; no stable release.
+
+
+Latest: CI 48924834489 reached successful mobile touch result creation with one edge; Undo was blocked by passive storage notice. 4b6a08e fixes notice stacking/pointer interception. Generated lib verified by isolated CI [48925042721](https://github.com/sonhoang23/dsh-mindmap/actions/runs/48925042721), generated commit f43764473488a233750811e15c7221bacc32451a; non-lib source matches except temporary workflow. CI 48925023696 conclusion: success. 2026-12-12T03:25:59.8255385Z       Tests  192 passed (192)
+2026-12-12T03:26:30.7908245Z Browser desktop CRUD, undo/redo, pointer convergence, and two-file export passed
+2026-12-12T03:26:30.9591846Z Browser portable pair reopen/import and desktop Fit passed
+2026-12-12T03:26:31.0096015Z Browser connected graph relation overlay fits viewport
+2026-12-12T03:26:31.0648368Z Browser render sample {"nodes":101,"ms":54}
+2026-12-12T03:26:31.4500985Z Browser render sample {"nodes":1001,"ms":384}
+2026-12-12T03:26:31.9019878Z Browser render sample {"nodes":1501,"ms":453}
+2026-12-12T03:26:31.9041720Z Browser desktop native fixture passed
+2026-12-12T03:26:33.7336772Z Browser mobile touch port drag, create and undo passed
+2026-12-12T03:26:33.7337947Z Browser mobile touch viewport native fixture passed
+2026-12-12T03:26:34.1838967Z Browser simulated Better Sidebar pair copy, backup restoration and read-only subtree scan passed
+2026-12-12T03:26:36.0508490Z Browser simulated Better Sidebar save, reopen and conflict draft protection passed
+No physical-device acceptance or stable release; paired destructive lifecycle remains blocked.
