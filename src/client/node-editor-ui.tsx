@@ -19,6 +19,8 @@ interface Props {
   onOpenLink?:()=>void
   onRelations():void
   multiMode?:boolean;multiCount?:number;onToggleMulti?():void
+  marqueeMode?:boolean;onMarquee?():void;
+  groupTarget?:'connect'|'move';onGroupTarget?(mode?:'connect'|'move'):void;onGroupAction?(action:'duplicate'|'delete'):void
   clipboard?:{mode:'copy'|'cut';label:string;stale:boolean}
   onCapture(ref:NodeRef,mode:'copy'|'cut'):boolean
   onAdvanced(ref:NodeRef,action:AdvancedAction):boolean
@@ -27,6 +29,7 @@ interface Props {
   dragPreview?:DropPreview
   onDragStart(ref:NodeRef):boolean
   onDragMove(x:number,y:number):void
+  onPan?(x:number,y:number):boolean
   onDragEnd(cancelled:boolean,x?:number,y?:number):void
   onMove(from:NodeRef,to:NodeRef,position:DropPosition):boolean
 }
@@ -51,13 +54,17 @@ export function NodeEditorUI(p:Props) {
   const moveQueryRef=useRef<HTMLInputElement|null>(null)
   const composing=useRef(false)
   const suppressDragClick=useRef(false)
+  const live=useRef(p);live.current=p
+  const panFrame=useRef(0),panPoint=useRef<{x:number;y:number}|undefined>()
+  const stopPan=()=>{cancelAnimationFrame(panFrame.current);panFrame.current=0;panPoint.current=undefined}
+  const panTick=()=>{panFrame.current=0;const q=panPoint.current;if(!q||!dragPointer.current?.moved)return;if(live.current.onPan?.(q.x,q.y)){live.current.onDragMove(q.x,q.y);panFrame.current=requestAnimationFrame(panTick)}}
   const dragPointer=useRef<{id:number;startX:number;startY:number;handle:HTMLButtonElement;moved:boolean}|undefined>()
   const dragEnd=(cancelled:boolean,x?:number,y?:number)=>{
     const session=dragPointer.current
     if(!session)return
-    dragPointer.current=undefined
+    dragPointer.current=undefined;stopPan()
     if(!cancelled&&session.moved){suppressDragClick.current=true;window.setTimeout(()=>{suppressDragClick.current=false},0)}
-    p.onDragEnd(cancelled||!session.moved,x,y)
+    live.current.onDragEnd(cancelled||!session.moved,x,y)
     if(session.handle.hasPointerCapture(session.id))session.handle.releasePointerCapture(session.id)
     p.onFocusCanvas()
   }
@@ -68,6 +75,7 @@ export function NodeEditorUI(p:Props) {
   },[])
   const notes=more||input?.mode==='updateNotes' ? node&&p.map?editableNodeNotes(p.map,node.ref):undefined : undefined
   const editable=Boolean(node?.label)&&!p.busy
+  const canCreate=!p.busy&&Boolean(p.map?.gfm&&node&&(node.label||node.kind==='heading'&&node.ast&&node.source||node.kind==='root'&&node.ref.id===p.map.rootId))
   const root=node?.parentId===undefined
   const updateInput=(next?:InputState)=>{
     inputRef.current=next;setInput(next);setError('')
@@ -114,7 +122,7 @@ export function NodeEditorUI(p:Props) {
     setMore(false)
     if(action==='undo'||action==='redo'){p.onHistory(action);p.onFocusCanvas();return}
     if(action==='save'){if(p.writable)p.onSave();else p.onExport();return}
-    if(!node||!editable)return
+    if(!node||(!editable&&!(canCreate&&(action==='addChild'||action==='addSibling'))))return
     if(action==='copy'||action==='cut'){if(!root)p.onCapture(node.ref,action);p.onFocusCanvas();return}
     if(action==='paste'){if(p.clipboard&&!p.clipboard.stale)p.onAdvanced(node.ref,'pasteChild');p.onFocusCanvas();return}
     if(action==='moveUp'||action==='moveDown'||action==='promote'||action==='demote'||action==='duplicate'){
@@ -160,18 +168,27 @@ export function NodeEditorUI(p:Props) {
       btn((p.writable?'Lưu':p.exportPair?'Xuất cặp':'Xuất MD')+(p.dirty?' •':''),p.writable?'Lưu Mindmap':p.exportPair?'Xuất bản sao Markdown và JSON':'Xuất bản sao Markdown',()=>act('save'),p.busy||p.writable&&!p.dirty&&!input),
       btn('⛓','Liên kết node (chỉnh nâng cao)',()=>{if(!inputRef.current||finish())p.onRelations()},p.busy),
       p.onToggleMulti?btn(p.multiMode||(p.multiCount??0)>1?'✓ '+(p.multiCount??0):'⊞','Chọn nhiều node để hội tụ',()=>{if(!inputRef.current||finish())p.onToggleMulti?.()},p.busy,{'aria-pressed':Boolean(p.multiMode)}):null,
+      p.onMarquee?btn('▧','Kéo vùng chọn',()=>{if(!inputRef.current||finish())p.onMarquee?.()},p.busy,{'aria-pressed':Boolean(p.marqueeMode)}):null,
       btn('☷','Chọn node bằng danh sách',()=>{setMore(false);setPicker(v=>!v)},p.busy),
-      !p.compact&&!node?h('small',null,p.multiMode?'Chọn nhiều · kéo cổng để hội tụ':'Ctrl/Shift chọn nhiều · kéo cổng để nối'):null),
+      !p.compact&&!node?h('small',null,p.multiMode?'Kéo cổng để hội tụ':'Ctrl/Shift chọn nhiều'):null),
+    !p.marqueeMode&&(p.multiCount??0)>1?h('div',{className:'dsh-mm-direct-toolbar dsh-mm-group-toolbar',style:boxStyle(placeOverlay(view,toolbarAnchor,p.compact?312:320,p.compact?100:84,'toolbar')),role:'group','aria-label':'Thao tác nhóm',},
+      h('div',{style:{display:'flex',flexWrap:'wrap',gap:3,width:'100%',alignItems:'center'}},
+        h('strong',null,p.groupTarget?(p.groupTarget==='connect'?'Chọn đích nối':'Chọn cha mới'):(p.multiCount+' node')),
+        btn('Nối','Chọn node đích để nối',()=>p.onGroupTarget?.('connect'),p.busy,{'aria-pressed':p.groupTarget==='connect'}),
+        btn('Chuyển','Chọn node cha mới',()=>p.onGroupTarget?.('move'),p.busy,{'aria-pressed':p.groupTarget==='move'}),
+        btn('Nhân bản','Nhân bản các nhánh',()=>p.onGroupAction?.('duplicate'),p.busy),
+        btn('Xóa','Xóa các nhánh đã chọn',()=>p.onGroupAction?.('delete'),p.busy),
+        btn('×','Bỏ chọn nhóm',()=>p.onToggleMulti?.(),p.busy))):null,
     picker?h('div',{ref:menuRef,className:'dsh-mm-direct-menu dsh-mm-picker',role:'group','aria-label':'Danh sách node'},
       h('label',null,'Chọn node',h('select',{value:node?.ref.id??'',onChange:(e:{target:{value:string}})=>{p.onSelect(e.target.value||undefined);setPicker(false);p.onFocusCanvas()},disabled:p.busy||!p.map},
         h('option',{value:''},'Chọn node'),
         ...(p.map?.nodes.map(n=>h('option',{key:n.ref.id,value:n.ref.id},'　'.repeat(Math.min(10,n.path.length))+(n.rawLabel??n.kind+' (chỉ đọc)')))??[]))),
       btn('Đóng','Đóng danh sách',()=>setPicker(false))):null,
-    node&&!input&&(view.width>0||Boolean(dragPointer.current))?h('div',{className:'dsh-mm-direct-toolbar',style:boxStyle(toolbar),role:'group','aria-label':'Thao tác node đang chọn'},
+    !p.marqueeMode&&node&&!input&&(view.width>0||Boolean(dragPointer.current))?h('div',{className:'dsh-mm-direct-toolbar',style:boxStyle(toolbar),role:'group','aria-label':'Thao tác node đang chọn'},
       !visible?btn('◎','Đưa node vào vùng nhìn',()=>{p.onSelect(node.ref.id);p.onFocusCanvas()},p.busy):null,
       btn('✎','Sửa tên (F2)',()=>act('rename'),!editable),
-      btn('+','Thêm node con (Tab)',()=>act('addChild'),!editable,{className:'dsh-mm-add'}),
-      btn('≡+','Thêm cùng cấp (Enter)',()=>act('addSibling'),!editable||root),
+      btn('+','Thêm node con (Tab)',()=>act('addChild'),!canCreate,{className:'dsh-mm-add'}),
+      btn('≡+','Thêm cùng cấp (Enter)',()=>act('addSibling'),!canCreate||root),
       btn('−','Xóa node (Delete)',()=>act('deleteSubtree'),!editable||root),
       btn('⋯','Thao tác nâng cao',()=>act('more'),p.busy,{'aria-expanded':more}),
       btn('⠿','Kéo nhánh, hoặc chọn node đích để di chuyển bằng bàn phím',()=>{
@@ -192,7 +209,7 @@ export function NodeEditorUI(p:Props) {
           if(!drag||drag.id!==e.pointerId)return
           e.preventDefault();e.stopPropagation()
           if(Math.hypot(e.clientX-drag.startX,e.clientY-drag.startY)>8)drag.moved=true
-          if(drag.moved)p.onDragMove(e.clientX,e.clientY)
+          if(drag.moved){p.onDragMove(e.clientX,e.clientY);panPoint.current={x:e.clientX,y:e.clientY};if(!panFrame.current)panFrame.current=requestAnimationFrame(panTick)}
         },
         onPointerUp:(e:React.PointerEvent<HTMLButtonElement>)=>{if(dragPointer.current?.id===e.pointerId){e.preventDefault();e.stopPropagation();dragEnd(false,e.clientX,e.clientY)}},
         onPointerCancel:(e:React.PointerEvent<HTMLButtonElement>)=>{if(dragPointer.current?.id===e.pointerId)dragEnd(true)},

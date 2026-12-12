@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased — P15 usability and reliability
+
+- Fix result-node creation for synthetic roots, multiple H1, nested lists, mixed syntax and nearest common ancestors. Add atomic group actions, marquee, auto-pan, improved graph ordering and endpoint fan-out, independent line filters, capability-aware CRUD and compact toolbars. Preserve drafts through host refresh, explicit UUID recovery and clean pair save/reopen. Add realistic fixture and regression coverage; actual host desktop/mobile acceptance remains pending.
+
 ## Unreleased — P14 direct relation interaction
 
 - Drag connection ports to link nodes or create an inline result; modifier/touch multi-selection and atomic many-to-one commands. Contextual edge toolbar, retarget handles, low-zoom touch targets and cancel/revision guards. Preserve legacy menus, shared history, branch dragging and Markdown + JSON storage.
@@ -162,3 +166,12 @@ pnpm run check
 ```
 
 A successful build and unit tests do not substitute for a manual DSH Web acceptance run. For the current verification checklist see [development](./docs/development.md), and for historical failure modes see [troubleshooting](./docs/troubleshooting.md).
+
+### Unreleased — P16
+- Complete new pairs; scoped companion/orphan inspection and confirmed zero-byte repair, retaining nonempty JSON.
+- Guard browser close while unsaved and detect Markdown changes during config-only write. Live host acceptance remains pending.
+
+### Unreleased — P18
+- Visible relation-aware Fit and clear-gap curve routing; deterministic topological fast path and bounded benchmark. CI and device acceptance pending.
+
+- Benchmark-driven correction: avoid rebuilding the complete topological order for each backwards edge. Extended browser checks remain pending.

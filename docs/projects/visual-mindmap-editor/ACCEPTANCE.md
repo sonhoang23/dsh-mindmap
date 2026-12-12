@@ -67,3 +67,7 @@ DI6 automated evidence: CI 48274293036 passed 102/102; geometry tests now six, i
 DI7 automated evidence: local `pnpm run check` passed 137/137 tests, typecheck, build and bundle audit. No live screen-reader or DSH acceptance run; DI-A10 remains pending.
 
 DI8 automated evidence: local `pnpm run check` passed 141/141 tests across 23 files, typecheck, build and bundle audit. Focused tests cover repeated ancestor paths, duplicate sibling ordinals, case-insensitive search, self/descendant exclusion and stale refs. Live large-map and mobile acceptance for DI-A11 pending.
+
+## P17 browser evidence (not live DSH)
+- CI 48921390935 and 48921583144: actual Chromium built-client native registration fixture; desktop 1200x800 F2 rename and no source-write permission; 390x844 simulated touch selection. Passed baseline smoke. Not physical device acceptance.
+- CI 48921865025 and 48922145808: expanded desktop rename, sibling add/delete, undo/redo reached three-source selection; failed waiting for convergence port. Pair export and expanded mobile not reached. Full browser gate remains failing. Do not mark DI-A06/07/08, A13–16, A21/22 live complete. Add diagnostics and investigate selection/port before release.

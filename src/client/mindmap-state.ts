@@ -7,6 +7,8 @@ export type ReadingState = {
   level?: 'document' | 'all' | '1' | '2' | '3' | '4'
   mode?: 'overview' | 'reading'
   graphLayout?: true
+  hideRelations?:true
+  hideStructural?:true
 }
 export type StatePatch = {
   markmap?: Record<string, unknown>
@@ -15,7 +17,7 @@ export type StatePatch = {
 const STATE = 'dsh-mindmap'
 const APPEARANCE = new Set(['wrapWidth', 'layout', 'theme', 'colorScheme', 'color', 'colorDepth',
   'levelGap', 'siblingGap', 'fitPadding', 'fitMaxScale', 'minScale', 'maxScale'])
-const READING = new Set(['viewport', 'collapsed', 'level', 'mode', 'graphLayout'])
+const READING = new Set(['viewport', 'collapsed', 'level', 'mode', 'graphLayout','hideRelations','hideStructural'])
 const record = (v: unknown): Record<string, unknown> =>
   v && typeof v === 'object' && !Array.isArray(v) ? v as Record<string, unknown> : {}
 
@@ -60,6 +62,8 @@ export function readDocumentState(source: string): { markmap: Record<string, unk
     if (['document', 'all', '1', '2', '3', '4'].includes(level)) reading.level = level as ReadingState['level']
     if (raw.mode === 'reading' || raw.mode === 'overview') reading.mode = raw.mode
     if (raw.graphLayout === true) reading.graphLayout = true
+    if(raw.hideRelations===true)reading.hideRelations=true
+    if(raw.hideStructural===true)reading.hideStructural=true
     return { markmap: record(value.markmap), reading }
   } catch { return { markmap: {}, reading: {} } }
 }

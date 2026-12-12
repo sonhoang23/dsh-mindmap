@@ -1,4 +1,4 @@
-import { hydrateSidecar,parseSidecar,selectSidecar,serializeSidecar,sourceFingerprint,splitMindmap,stageSidecar } from './sidecar.ts'
+import { hasInlineMindmap,hydrateSidecar,parseSidecar,selectSidecar,serializeSidecar,sourceFingerprint,splitMindmap,stageSidecar } from './sidecar.ts'
 import type { SidecarRecord } from './sidecar.ts'
 import { patchMarkdownState } from './mindmap-state.ts'
 import type { StatePatch } from './mindmap-state.ts'
@@ -29,9 +29,11 @@ export class PairStore{
     const record=selected?.record
     this.current=record?{...record,fingerprint:sourceFingerprint(md.content),reading:selected?.changed?{...record.reading,viewport:undefined,collapsed:undefined}:record.reading}:splitMindmap(hydrateSidecar(md.content)).record
     this.virtual=hydrateSidecar(md.content,this.current)
+    if(side&&selected&&!selected.changed&&parseSidecar(side.content).pending)this.warning='JSON còn bản ghi chuyển tiếp; lần lưu hợp lệ tiếp theo sẽ hoàn tất.'
     if(selected?.changed)this.warning='Markdown đã thay đổi bên ngoài; kiểm tra liên kết và vị trí đọc trước khi lưu.'
   }
   get content(){return this.virtual}
+  matchesDisk(md:VersionedText,side?:VersionedText){return equal(md,this.md)&&equal(side,this.side)}
   get mtimeMs(){return this.md.mtimeMs}
   private async verify(expected:number){
     if(expected!==this.md.mtimeMs)throw Error('Phiên bản bản nháp đã thay đổi; nạp lại trước khi lưu.')
@@ -68,7 +70,7 @@ export class PairStore{
       await this.writeSide(serializeSidecar(stage))
       if(next.markdown!==this.md.content){
         this.md=await writeVerified({read:()=>this.io.readMarkdown(),write:(text,mtime)=>this.io.writeMarkdown(text,mtime)},fresh.md,next.markdown,'Markdown')
-      }else this.md=fresh.md
+      }else this.md=verifyText(fresh.md,await this.io.readMarkdown(),'Markdown')
       this.current=next.record;this.virtual=virtual
       // A failed cleanup is recoverable: either record is selected by the
       // content hash. Do not report data loss when both payloads are saved.
@@ -103,4 +105,21 @@ export async function migratePair(io:PairIO,md:VersionedText,virtual:string,side
   await writeVerified({read:()=>io.readMarkdown(),write:(text,mtime)=>io.writeMarkdown(text,mtime)},fresh,next.markdown,'Markdown')
   // Both contents are now durable. Failure here leaves a recoverable journal.
   try{await io.writeSidecar(serializeSidecar({version:1,current:next.record}),stagedMtime)}catch{/* recovery on reopen */}
+}
+
+/** Explicit, non-destructive repair of a zero-byte companion left by an
+ * interrupted exclusive create. Never reset malformed/non-empty JSON. */
+export async function recoverEmptySidecar(io:PairIO,md:VersionedText,side:VersionedText):Promise<void>{
+  if(side.content!=='')throw Error('JSON không trống; không tự khôi phục.')
+  if(!Number.isFinite(side.mtimeMs))throw Error('JSON không có phiên bản an toàn.')
+  const fresh=verifyText(md,await io.readMarkdown(),'Markdown')
+  const current=await io.readSidecar()
+  if(!current)throw Error('JSON đã bị xóa; nạp lại trước khi khôi phục.')
+  verifyText(side,current,'JSON')
+  if(hasInlineMindmap(fresh.content))throw Error('Markdown có cấu hình inline; cần khôi phục/chuyển đổi thủ công.')
+  const record=splitMindmap(hydrateSidecar(fresh.content)).record
+  await writeVerified({read:async()=>{const v=await io.readSidecar();if(!v)throw Error('JSON đã bị xóa.');return v},write:async(text,mtime)=>{
+    verifyText(fresh,await io.readMarkdown(),'Markdown')
+    return io.writeSidecar(text,mtime)
+  }},current,serializeSidecar({version:1,current:record}),'JSON')
 }

@@ -1,6 +1,6 @@
 import { createElement as h, useEffect, useState } from 'react'
 import type { ResolvedRelation } from './relations.ts'
-import { relationGeometry,curvePath,arrowPath,relationDash } from './relation-geometry.ts'
+import { relationGeometry,curvePath,arrowPath,relationDash,relationLanes } from './relation-geometry.ts'
 import type { Rect,RelationGeometry } from './relation-geometry.ts'
 
 type Engine={screenRect(id:string):Rect|undefined;transform:{x:number;y:number;k:number};element:HTMLElement|SVGElement;on(event:'zoom'|'fold',listener:()=>void):()=>void}
@@ -11,6 +11,7 @@ export function RelationOverlay(p:{elementRef:ElementRef;generation:string;links
   useEffect(()=>{
     const el=p.elementRef.current,mm=el?.mm
     if(!el||!mm||!p.links.length){setFrame({x:0,y:0,k:1,edges:[]});return}
+    const lanes=relationLanes(p.links)
     let raf=0,until=0
     const refresh=()=>{
       raf=0
@@ -26,7 +27,7 @@ export function RelationOverlay(p:{elementRef:ElementRef;generation:string;links
       }
       const edges=p.links.flatMap(edge=>{
         const a=world(edge.source),b=world(edge.target)
-        const geometry=a&&b?relationGeometry(a,b,edge):undefined
+        const geometry=a&&b?relationGeometry(a,b,edge,lanes.get(edge.id)):undefined
         return geometry?[{edge,geometry}]:[]
       })
       setFrame({x,y,k,edges})

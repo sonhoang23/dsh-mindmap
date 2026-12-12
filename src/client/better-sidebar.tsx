@@ -1,13 +1,14 @@
 /** Optional Better Sidebar integration; native code does not depend on this service. */
-import { createElement as h, useEffect, useState, useCallback } from 'react'
+import { createElement as h, useEffect, useState, useCallback,useRef } from 'react'
 import { sidecarPath,hasInlineMindmap,parseSidecar,sourceFingerprint,splitMindmap,serializeSidecar,selectSidecar,hydrateSidecar } from './sidecar.ts'
-import { PairStore,migratePair } from './sidecar-store.ts'
-import { LegacyStore } from './versioned-save.ts'
+import { PairStore,migratePair,recoverEmptySidecar } from './sidecar-store.ts'
+import { LegacyStore,verifyText } from './versioned-save.ts'
 import type { PairIO,VersionedText } from './sidecar-store.ts'
 import type { Context } from '@deepseek-ai/cordis'
 import type { BetterSidebarService, FileViewerProps, TabComponentProps } from 'dsh-better-sidebar'
 import { isMarkdownPath, shouldAutoOpenMindmap } from './detect.ts'
 import { MindmapPanel } from './preview.tsx'
+import type { MindmapPanelProps } from './preview.tsx'
 const TAB = 'dsh-mindmap:file'
 function fileName(path: string): string { return path.split(/[\\/]/).pop() ?? path }
 function markmapIcon() { return h('span', { role: 'img', 'aria-label': 'Mindmap' }, '🧠') }
@@ -137,28 +138,47 @@ async function copyMindmapPair(service:BetterSidebarService,scope:Scope,source:s
   const pair=hasInlineMindmap(md.content)?splitMindmap(md.content):
     json?splitMindmap(hydrateSidecar(md.content,selectSidecar(parseSidecar(json.content),md.content).record)):
     splitMindmap(hydrateSidecar(md.content))
+  verifyText(md,await readVersioned(service,scope,source),'Markdown')
+  const latest=await readCompanion(service,scope,sidecarPath(source))
+  if(latest?.content!==json?.content)throw Error('JSON nguồn đã thay đổi; thử lại sau khi kiểm tra.')
   await createNewPair(service,scope,destination,pair.markdown,serializeSidecar({version:1,current:pair.record}))
 }
 interface SidebarProps {
-  path: string; scope: Scope; service: BetterSidebarService; content: string; mtimeMs?: number; onReload?: () => void
+  path: string; scope: Scope; service: BetterSidebarService; content: string; mtimeMs?: number; onReload?: () => void; onToolbarState?:FileViewerProps['onToolbarState']
 }
 type LoadedPair={store?:PairStore;legacyStore?:LegacyStore;legacy:boolean;md:VersionedText;side?:VersionedText;io:PairIO}
-function SidebarMindmap({ path, scope, service, content, mtimeMs, onReload }: SidebarProps) {
+function SidebarMindmap({ path, scope, service, content, mtimeMs,onToolbarState }: SidebarProps) {
   const [loaded,setLoaded]=useState<LoadedPair>()
   const [error,setError]=useState('')
+  const [storeWarning,setStoreWarning]=useState('')
   const [reload,setReload]=useState(0)
   const [generation,setGeneration]=useState(0)
+  const active=useRef<LoadedPair|undefined>()
+  const status=useRef({dirty:false,editing:false,saving:false})
+  const explicit=useRef(false)
+  const lastReported=useRef('')
+  const report=useCallback<NonNullable<MindmapPanelProps['onEditorStatus']>>(s=>{
+    status.current=s
+    const value={modes:false,mode:s.editing?'edit' as const:'preview' as const,dirty:s.dirty||s.saving,editable:false,saveState:s.saveState}
+    const key=JSON.stringify(value)
+    if(lastReported.current!==key){lastReported.current=key;onToolbarState?.(value)}
+  },[onToolbarState])
   const openLink = useCallback(async (target: string) => {
     await readMarkdown(service, scope, target)
     service.openFile(scope, target)
   }, [service, scope.sessionId, scope.cwd])
   useEffect(()=>{
     const controller=new AbortController()
-    setLoaded(undefined);setError('')
+    const forced=explicit.current;explicit.current=false
+    if(!forced&&(status.current.dirty||status.current.editing||status.current.saving))return
+    setError('')
     void (async()=>{
       const io=pairIO(service,scope,path)
       const md=await readVersioned(service,scope,path,controller.signal)
       const side=await readCompanion(service,scope,sidecarPath(path),controller.signal)
+      if(controller.signal.aborted||status.current.dirty||(!forced&&(status.current.editing||status.current.saving)))return
+      const prior=active.current
+      if(!forced&&(prior?.store?.matchesDisk(md,side)||prior?.legacyStore&&prior.legacyStore.content===md.content&&!side))return
       const legacy=hasInlineMindmap(md.content)
       if(legacy&&side){
         const staged=parseSidecar(side.content)
@@ -166,14 +186,14 @@ function SidebarMindmap({ path, scope, service, content, mtimeMs, onReload }: Si
       }
       const store=legacy?undefined:new PairStore(io,md,side)
       const legacyStore=legacy&&!side?new LegacyStore({read:()=>io.readMarkdown(),write:(text,mtime)=>io.writeMarkdown(text,mtime)},md,async()=>{if(await io.readSidecar())throw Error('Có JSON đi kèm; nạp lại trước khi lưu hoặc chuyển đổi.')}):undefined
-      if(!controller.signal.aborted){setLoaded({store,legacyStore,legacy,md,side,io});setGeneration(v=>v+1)}
+      if(!controller.signal.aborted){const next={store,legacyStore,legacy,md,side,io};active.current=next;setStoreWarning(store?.warning??'');setLoaded(next);setGeneration(v=>v+1)}
     })().catch(e=>{if(!controller.signal.aborted)setError(e instanceof Error?e.message:String(e))})
     return()=>controller.abort()
   },[service,scope.sessionId,scope.cwd,path,content,mtimeMs,reload])
-  if(error)return h('div',{role:'alert'},h('p',null,'Không thể mở cặp Mindmap: '+error),h('button',{onClick:()=>setReload(v=>v+1)},'Thử lại'),h(MindmapPanel,{key:path+':readonly',path,content,onOpenLink:openLink}))
+  if(error&&!loaded)return h('div',{role:'alert'},h('p',null,'Không thể mở cặp Mindmap: '+error),h('button',{onClick:()=>setReload(v=>v+1)},'Thử lại'),h(MindmapPanel,{key:path+':readonly',path,content,onOpenLink:openLink}))
   if(!loaded)return h('p',{role:'status'},'Đang đọc Markdown và JSON…')
   const {store,legacyStore,md,side,io}=loaded
-  const reloadPair=()=>{setReload(v=>v+1);onReload?.()}
+  const reloadPair=()=>{explicit.current=true;setReload(v=>v+1)}
   const migrate=async(virtual:string,expected:number)=>{
     const current=legacyStore?{content:legacyStore.content,mtimeMs:legacyStore.mtimeMs}:md
     if(current.mtimeMs!==expected)throw Error('Phiên bản bản nháp đã thay đổi; nạp lại trước khi chuyển đổi.')
@@ -181,10 +201,10 @@ function SidebarMindmap({ path, scope, service, content, mtimeMs, onReload }: Si
     reloadPair()
   }
   return h(MindmapPanel,{key:path+':'+generation,path,content:store?.content??md.content,mtimeMs:store?.mtimeMs??md.mtimeMs,
-    sidecarMode:Boolean(store),storageWarning:store?.warning??(side&&!store?'Có chuyển đổi dang dở; chọn Tách cấu hình để tiếp tục.':undefined),
+    sidecarMode:Boolean(store),onEditorStatus:report,storageWarning:error||storeWarning||(side&&!store?'Có chuyển đổi dang dở; chọn Tách cấu hình để tiếp tục.':undefined),
     onReload:reloadPair,onOpenLink:openLink,
-    onSave:store?(draft,expected)=>store.save(draft,expected):legacyStore?(draft,expected)=>legacyStore.save(draft,expected):undefined,
-    onPersistState:store?(patch,expected)=>store.persist(patch,expected):legacyStore?(patch,expected)=>legacyStore.persist(patch,expected):undefined,
+    onSave:store?async(draft,expected)=>{const stamp=await store.save(draft,expected);setStoreWarning(store.warning??'');return stamp}:legacyStore?(draft,expected)=>legacyStore.save(draft,expected):undefined,
+    onPersistState:store?async(patch,expected)=>{const value=await store.persist(patch,expected);setStoreWarning(store.warning??'');return value}:legacyStore?(patch,expected)=>legacyStore.persist(patch,expected):undefined,
     onMigrate:store?undefined:migrate})
 }
 export function registerBetterSidebar(ctx: Context): void {
@@ -234,12 +254,12 @@ export function registerSidebar(service: BetterSidebarService): () => void {
         return h('p', { role: 'status' }, 'File này không thể mở thành sơ đồ (quá lớn hoặc không phải văn bản).')
       }
       return h(SidebarMindmap, {
-        key: props.path,
+        key: props.scope.sessionId+':'+props.path,
         path: props.path,
         scope: props.scope,
         service,
         content: props.content,
-        mtimeMs: props.mtimeMs,
+        mtimeMs: props.mtimeMs,onToolbarState:props.onToolbarState,
         ...(props.onReload ? { onReload: props.onReload } : {}),
       })
     }
@@ -335,7 +355,7 @@ export function registerSidebar(service: BetterSidebarService): () => void {
         id:'dsh-mindmap:new-pair',label:'Tạo Mindmap',order:41,dirs:true,
         when:row=>row.isDir&&Boolean(row.sessionId),
         run:async row=>{if(!row.sessionId)return;const value=window.prompt('Tên Mindmap mới','Mindmap');if(value===null)return
-          const path=joinPath(row.path,requestedName(value));await createNewPair(service,{sessionId:row.sessionId},path,'# Mindmap\n');open(path,row.sessionId)}
+          const path=joinPath(row.path,requestedName(value));const pair=splitMindmap(hydrateSidecar('# Mindmap\n'));await createNewPair(service,{sessionId:row.sessionId},path,pair.markdown,serializeSidecar({version:1,current:pair.record}));open(path,row.sessionId)}
       }))
       disposers.push(service.registerFileAction({
         id:'dsh-mindmap:copy-pair',label:'Sao chép cặp Mindmap',order:42,
@@ -344,7 +364,41 @@ export function registerSidebar(service: BetterSidebarService): () => void {
           const path=joinPath(splitPath(row.path).dir,requestedName(value));await copyMindmapPair(service,{sessionId:row.sessionId},row.path,path);open(path,row.sessionId)}
       }))
 
-      disposers.push(service.registerTabAction({
+      disposers.push(service.registerFileAction({
+        id:'dsh-mindmap:inspect-pair',label:'Kiểm tra / khôi phục JSON Mindmap',order:43,
+        when:row=>!row.isDir&&Boolean(row.sessionId)&&/\.mindmap\.md$/i.test(row.path),
+        run:async row=>{
+          if(!row.sessionId)return
+          const io=pairIO(service,{sessionId:row.sessionId},row.path)
+          const md=await io.readMarkdown(),side=await io.readSidecar()
+          if(!side){window.alert('Chưa có JSON đi kèm. Mindmap có thể tạo JSON khi lưu cấu hình; không thể phục hồi quan hệ đã mất nếu không có bản sao.');return}
+          if(side.content===''){
+            if(hasInlineMindmap(md.content)){window.alert('JSON rỗng nhưng Markdown có cấu hình cũ. Giữ cả hai và xử lý thủ công.');return}
+            if(window.confirm('JSON rỗng. Tạo lại cấu hình mặc định từ Markdown hiện tại? Không thể khôi phục quan hệ đã mất.')){
+              await recoverEmptySidecar(io,md,side)
+              window.alert('Đã tạo lại JSON. Mở lại Mindmap để kiểm tra.')
+            }
+            return
+          }
+          const file=parseSidecar(side.content),selected=selectSidecar(file,md.content)
+          window.alert(selected.changed?'Markdown và JSON khác phiên bản. Mở Mindmap để kiểm tra quan hệ; không tự ghép ID.':file.pending?'Cặp tệp khớp bản ghi chuyển tiếp. Mở Mindmap và lưu hợp lệ để hoàn tất.':'Markdown và JSON khớp phiên bản.')
+        }
+      }))
+      disposers.push(service.registerFileAction({
+        id:'dsh-mindmap:inspect-orphan',label:'Kiểm tra Markdown đi kèm',order:44,
+        when:row=>!row.isDir&&Boolean(row.sessionId)&&/\.mindmap\.json$/i.test(row.path),
+        run:async row=>{
+          if(!row.sessionId)return
+          const scope={sessionId:row.sessionId},stem=row.path.slice(0,-'.mindmap.json'.length)
+          // A plain Markdown companion and a compound suffix may be ambiguous.
+          const candidates=[stem+'.mindmap.md',...(/\.(md|markdown)$/i.test(stem)?[stem]:[])]
+          const matches:string[]=[]
+          for(const path of candidates)if(await readCompanion(service,scope,path))matches.push(path)
+          window.alert(matches.length?'Markdown có thể đi kèm:\n'+matches.join('\n')+'\nKhông tự ghép hoặc di chuyển file.':'Không tìm thấy Markdown đi kèm theo quy ước tên. Giữ JSON để phục hồi thủ công; không tự xóa.')
+        }
+      }))
+
+    disposers.push(service.registerTabAction({
         id: 'dsh-mindmap:view-tab',
         label: 'Mindmap',
         title: 'Mở file này trong Mindmap',

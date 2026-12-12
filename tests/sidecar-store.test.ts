@@ -1,5 +1,5 @@
 import {describe,expect,it} from 'vitest'
-import {PairStore,migratePair} from '../src/client/sidecar-store.ts'
+import {PairStore,migratePair,recoverEmptySidecar} from '../src/client/sidecar-store.ts'
 import type {PairIO,VersionedText} from '../src/client/sidecar-store.ts'
 import {editCleanMarkdown,parseSidecar,selectSidecar,sourceFingerprint} from '../src/client/sidecar.ts'
 import {buildNodeSourceMap} from '../src/client/node-source-map.ts'
@@ -89,4 +89,59 @@ describe('sidecar timestamp regression',()=>{
     expect(m.calls).not.toContain('md')
     expect(m.md().content).toBe(body)
   })
+})
+
+it('reopens convergence with clean Markdown and stable UUIDs',async()=>{
+  const {connectNodes}=await import('../src/client/direct-relations.ts')
+  const m=memory('# Root\n## A\n## B\n## C\n'),store=new PairStore(m.io,m.md())
+  const map=buildNodeSourceMap(store.content,0)
+  const frame=connectNodes(map,{sources:map.nodes.slice(1).map(n=>n.ref.id),label:'Result'},[])
+  const edges=readRelations(frame.source,buildNodeSourceMap(frame.source,0)).links
+  await store.save(frame.source,1)
+  expect(m.md().content).toContain('## Result')
+  expect(m.md().content).not.toMatch(/dshRelations|markmap:|\{#/)
+  expect(store.matchesDisk(m.md(),m.side())).toBe(true)
+  const reopened=new PairStore(m.io,m.md(),m.side())
+  expect(readRelations(reopened.content,buildNodeSourceMap(reopened.content,0)).links).toEqual(edges)
+})
+
+describe('P16 explicit interrupted-create repair',()=>{
+  it('repairs only an empty companion and leaves Markdown byte-for-byte intact',async()=>{
+    const m=memory(),side=await m.io.createSidecar()
+    await recoverEmptySidecar(m.io,m.md(),side)
+    expect(m.md().content).toBe(body)
+    expect(parseSidecar(m.side()!.content).current.fingerprint).toBe(sourceFingerprint(body))
+    expect(m.calls).toEqual(['create','json'])
+  })
+  it('refuses external Markdown or companion changes without a write',async()=>{
+    for(const change of ['externalMD','externalSide'] as const){
+      const m=memory(),md=m.md(),side=await m.io.createSidecar()
+      m[change]()
+      await expect(recoverEmptySidecar(m.io,md,side)).rejects.toThrow()
+      expect(m.calls).toEqual(['create'])
+    }
+  })
+  it('refuses legacy inline Markdown and nonempty JSON',async()=>{
+    const legacy=memory('---\nmarkmap: true\n---\n'+body)
+    const empty=await legacy.io.createSidecar()
+    await expect(recoverEmptySidecar(legacy.io,legacy.md(),empty)).rejects.toThrow()
+    const m=memory(),store=new PairStore(m.io,m.md())
+    await store.persist({markmap:{layout:'tree'}},1)
+    await expect(recoverEmptySidecar(m.io,m.md(),m.side()!)).rejects.toThrow()
+    expect(m.calls).toEqual(['create','json'])
+  })
+})
+
+it('does not acknowledge config-only save when Markdown changes during JSON write',async()=>{
+  const m=memory(),store=new PairStore(m.io,m.md())
+  const write=m.io.writeSidecar
+  m.io.writeSidecar=async(content,expected)=>{
+    const stamp=await write(content,expected)
+    m.externalMD()
+    return stamp
+  }
+  await expect(store.persist({markmap:{layout:'tree'}},1)).rejects.toThrow('thay đổi')
+  expect(m.md().content).toContain('external')
+  expect(m.calls).not.toContain('md')
+  expect(selectSidecar(parseSidecar(m.side()!.content),m.md().content).changed).toBe(true)
 })
