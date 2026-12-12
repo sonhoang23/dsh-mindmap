@@ -309,12 +309,12 @@ export function MindmapPanel(props: MindmapPanelProps) {
     const id=history.current.selected
     changeMulti(id?[id]:[],true);chooseDirectEdge()
   }
-  const selectMultiple=(id:string)=>{
+  const selectMultiple=(id:string,sticky=multiModeRef.current,ensureSelected=false)=>{
     if(directForm.current||formActive.current||writing.current||!editorMapRef.current?.byId.get(id)?.label)return false
     const current=multiRef.current.length?multiRef.current:history.current.selected?[history.current.selected]:[]
-    const ids=toggleSelected(current,id)
+    const ids=ensureSelected&&current.includes(id)?current:toggleSelected(current,id)
     if(!selectEditorNode(ids.includes(id)?id:ids.at(-1),false,true))return false
-    changeMulti(ids,true);return true
+    changeMulti(ids,sticky);return true
   }
   const toggleEditor = () => {
     if(directForm.current||!allowLeaveForm())return
@@ -715,9 +715,9 @@ export function MindmapPanel(props: MindmapPanelProps) {
       if (pointers.size > 1){tap=false;stopLong()}
       if(e.pointerType==='touch'&&pointers.size===1){
         const item=mm.hitAt(...mm.layoutPoint(e.clientX,e.clientY))
-        if(item?.kind==='node'||item?.kind==='link')longTimer=window.setTimeout(()=>{
-          if(tap&&pointers.size===1&&selectMultiple(item.nodeId)){longSelected=true;tap=false}
-        },500)
+        if((item?.kind==='node'||item?.kind==='link')&&item.nodeId){const id=item.nodeId;longTimer=window.setTimeout(()=>{
+          if(tap&&pointers.size===1&&selectMultiple(id,true,true)){longSelected=true;tap=false}
+        },500)}
       }
     }
     const move = (e:PointerEvent) => { if(start && !isTap(start,{x:e.clientX,y:e.clientY},!tap)){tap=false;stopLong()} }
@@ -730,7 +730,7 @@ export function MindmapPanel(props: MindmapPanelProps) {
       if (item?.kind === 'toggle' || item?.kind === 'action') return
       if (item?.kind === 'node' || item?.kind === 'link') {
         e.preventDefault(); e.stopPropagation()
-        if(!context&&(e.ctrlKey||e.metaKey||e.shiftKey||multiModeRef.current)){selectMultiple(item.nodeId);return}
+        if(!context&&item.nodeId&&(e.ctrlKey||e.metaKey||e.shiftKey||multiModeRef.current)){selectMultiple(item.nodeId);return}
         if(!selectEditorNode(item.nodeId))return
         if (item.kind === 'link') setSelectedLink(item.href)
         if (!compact) el.focus({preventScroll:true})
@@ -740,14 +740,14 @@ export function MindmapPanel(props: MindmapPanelProps) {
     const menu = (e:MouseEvent) => { e.preventDefault();if(longSelected||multiModeRef.current)return; select(e,true); if(history.current.selected)setEditorRequest(prev=>({action:'more',sequence:(prev?.sequence??0)+1})) }
     const double = (e:MouseEvent) => {
       const item=hit(e)
-      if(!tap||multiModeRef.current||item?.kind!=='node')return
+      if(!tap||multiModeRef.current||multiRef.current.length>1||item?.kind!=='node')return
       e.preventDefault();e.stopPropagation(); if(!selectEditorNode(item.nodeId))return
       setEditorRequest(prev=>({action:'rename',sequence:(prev?.sequence??0)+1}))
     }
     const key = (e:KeyboardEvent) => {
       if(e.target!==el && e.composedPath().some(n=>n instanceof HTMLElement && /^(INPUT|TEXTAREA|SELECT|BUTTON)$/.test(n.tagName)))return
       if(directEdgeRef.current&&(e.key==='Delete'||e.key==='Backspace')){e.preventDefault();e.stopPropagation();directKeyAction.current(directEdgeRef.current);return}
-      if(e.key==='Escape'&&(directEdgeRef.current||multiModeRef.current)){e.preventDefault();e.stopPropagation();chooseDirectEdge();changeMulti([],false);return}
+      if(e.key==='Escape'&&(directEdgeRef.current||multiModeRef.current||multiRef.current.length>1)){e.preventDefault();e.stopPropagation();chooseDirectEdge();changeMulti([],false);return}
       const action=editorShortcut(e,Boolean(history.current.selected))
       if(!action)return
       e.preventDefault();e.stopPropagation()
@@ -922,7 +922,7 @@ export function MindmapPanel(props: MindmapPanelProps) {
   const openDirectEdge=(id:string)=>{
     if(directForm.current||!allowLeaveForm())return
     if(!selectEditorNode(undefined))return
-    setRelationPanel(false);chooseDirectEdge(id);setShowRelations(true)
+    setRelationPanel(false);chooseDirectEdge(id);setShowRelations(true);mapRef.current?.focus({preventScroll:true})
   }
   const directSnapshot=(rev:number)=>{
     const map=editorMapRef.current
@@ -950,7 +950,8 @@ export function MindmapPanel(props: MindmapPanelProps) {
     const item=mm.hitAt(...mm.layoutPoint(x,y))
     if(!item)return gesture.kind==='connect'?{kind:'empty'}:{kind:'invalid'}
     if(item.kind!=='node'&&item.kind!=='link')return {kind:'invalid'}
-    const id=item.nodeId,rect=mm.screenRect(id)
+    const id=item.nodeId;if(!id)return {kind:'invalid'}
+    const rect=mm.screenRect(id)
     if(!rect||!map.byId.get(id)?.label)return {kind:'invalid'}
     if(gesture.kind==='connect'&&gesture.sources.includes(id))return {kind:'invalid'}
     if(gesture.kind==='endpoint'){
@@ -1021,7 +1022,7 @@ export function MindmapPanel(props: MindmapPanelProps) {
     }
   }
   const captureEditorBranch = (ref:NodeRef,mode:'copy'|'cut') => {
-    if(writing.current||saving||ref.revision!==history.revision||history.current.source!==latest.current.draft)return false
+    if(directForm.current||writing.current||saving||ref.revision!==history.revision||history.current.source!==latest.current.draft)return false
     try{
       const map=buildNodeSourceMap(history.current.source,history.revision), clip=captureBranch(map,ref,mode)
       if(!clip){setFeedback('Không thể sao chép/cắt: nhánh chứa cấu trúc chưa hỗ trợ.');return false}
@@ -1029,7 +1030,7 @@ export function MindmapPanel(props: MindmapPanelProps) {
     }catch(error){setFeedback('Không thể sao chép/cắt: '+String(error));return false}
   }
   const runAdvancedCommand = (ref:NodeRef,action:AdvancedAction) => {
-    if(writing.current||saving||ref.revision!==history.revision||history.current.source!==latest.current.draft){setFeedback('Không thể chỉnh sửa: bản nháp đã đổi hoặc đang ghi file.');return false}
+    if(directForm.current||writing.current||saving||ref.revision!==history.revision||history.current.source!==latest.current.draft){setFeedback('Không thể chỉnh sửa: bản nháp đã đổi hoặc đang ghi file.');return false}
     try{
       const map=buildNodeSourceMap(history.current.source,history.revision)
       const result=advancedNodeCommand(map,map.source,map.revision,ref,action,branchClipboard)
@@ -1053,7 +1054,7 @@ export function MindmapPanel(props: MindmapPanelProps) {
     history.commit(frame);applyEditFrame(frame);return true
   }
   const moveBranchByKeyboard=(from:NodeRef,to:NodeRef,position:'before'|'child'|'after')=>{
-    if(writing.current||saving||formActive.current||rawBuffer!==undefined||history.current.source!==latest.current.draft){setFeedback('Không thể di chuyển lúc đang sửa hoặc lưu.');return false}
+    if(directForm.current||writing.current||saving||formActive.current||rawBuffer!==undefined||history.current.source!==latest.current.draft){setFeedback('Không thể di chuyển lúc đang sửa hoặc lưu.');return false}
     const map=editorMapRef.current
     if(!map||map.source!==history.current.source||map.revision!==history.revision||from.revision!==map.revision||to.revision!==map.revision){setFeedback('Không thể di chuyển: bản nháp đã đổi.');return false}
     try{return commitBranchMove(map,moveBranchTo(map,map.source,map.revision,from,to,position))}
@@ -1454,6 +1455,7 @@ export function MindmapPanel(props: MindmapPanelProps) {
     onReload?.()
   }
   const exportPair=(kind:'both'|'md'|'json')=>{
+    if(directForm.current){setFeedback('Hoàn tất hoặc hủy node kết quả trước khi xuất.');return}
     if(formActive.current&&!allowLeaveForm())return
     const {draft,saved}=latest.current
     try{
@@ -1489,6 +1491,7 @@ export function MindmapPanel(props: MindmapPanelProps) {
     finally{writing.current=false;setSaving(false)}
   }
   const exportMarkdown = () => {
+    if(directForm.current){setFeedback('Hoàn tất hoặc hủy node kết quả trước khi xuất.');return}
     if(props.sidecarMode){exportPair('md');return}
     if(formActive.current&&!allowLeaveForm())return
     const {draft,saved}=latest.current
@@ -1503,7 +1506,7 @@ export function MindmapPanel(props: MindmapPanelProps) {
     }
   }
   const localAction = (action?: () => void) => {
-    if(!allowLeaveForm())return
+    if(directForm.current||!allowLeaveForm())return
     if (latest.current.dirty && !window.confirm('Bản nháp đã thay đổi. Tiếp tục và bỏ bản nháp?')) return
     action?.()
   }

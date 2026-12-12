@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased — P14 direct relation interaction
+
+- Drag connection ports to link nodes or create an inline result; modifier/touch multi-selection and atomic many-to-one commands. Contextual edge toolbar, retarget handles, low-zoom touch targets and cancel/revision guards. Preserve legacy menus, shared history, branch dragging and Markdown + JSON storage.
+
 ## Unreleased — Accent-insensitive move search
 
 - Search branch-move destinations without typing Vietnamese or other canonical diacritics; preserve the original breadcrumb labels and safe move validation.

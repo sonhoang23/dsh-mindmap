@@ -159,7 +159,7 @@ export function NodeEditorUI(p:Props) {
       btn('↷','Làm lại',()=>act('redo'),p.busy||!p.canRedo),
       btn((p.writable?'Lưu':'Xuất MD')+(p.dirty?' •':''),p.writable?'Lưu Markdown':'Xuất bản sao Markdown',()=>act('save'),p.busy||p.writable&&!p.dirty&&!input),
       btn('⛓','Liên kết node (chỉnh nâng cao)',()=>{if(!inputRef.current||finish())p.onRelations()},p.busy),
-      p.onToggleMulti?btn(p.multiMode?'✓ '+(p.multiCount??0):'⊞','Chọn nhiều node để hội tụ',()=>{if(!inputRef.current||finish())p.onToggleMulti?.()},p.busy,{'aria-pressed':Boolean(p.multiMode)}):null,
+      p.onToggleMulti?btn(p.multiMode||(p.multiCount??0)>1?'✓ '+(p.multiCount??0):'⊞','Chọn nhiều node để hội tụ',()=>{if(!inputRef.current||finish())p.onToggleMulti?.()},p.busy,{'aria-pressed':Boolean(p.multiMode)}):null,
       btn('☷','Chọn node bằng danh sách',()=>{setMore(false);setPicker(v=>!v)},p.busy),
       !p.compact&&!node?h('small',null,p.multiMode?'Chọn nhiều · kéo cổng để hội tụ':'Ctrl/Shift chọn nhiều · kéo cổng để nối'):null),
     picker?h('div',{ref:menuRef,className:'dsh-mm-direct-menu dsh-mm-picker',role:'group','aria-label':'Danh sách node'},

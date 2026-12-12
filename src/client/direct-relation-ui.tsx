@@ -5,6 +5,7 @@ import type {ConnectionGesture} from './direct-relations.ts'
 import {relationGeometry,curvePath} from './relation-geometry.ts'
 import type {Point,Rect,RelationGeometry} from './relation-geometry.ts'
 import {intersects,placeOverlay} from './editor-geometry.ts'
+import {connectionPorts,gestureMoved} from './direct-relations.ts'
 type Engine={screenRect(id:string):Rect|undefined;transform:{k:number};on(event:'zoom'|'fold',listener:()=>void):()=>void}
 type ElementRef={current:(HTMLElement&{mm?:Engine})|null}
 export type ConnectionDrop={kind:'node';id:string;rect:Rect}|{kind:'empty'}|{kind:'invalid'}
@@ -24,7 +25,7 @@ type Drag={pointer:number;handle:HTMLButtonElement;gesture:ConnectionGesture;rev
 type Preview={origins:Point[];point:Point;drop:ConnectionDrop}
 type NewNode={sources:readonly string[];revision:number;point:Point}
 const middle=(r:Rect)=>({x:r.x+r.width/2,y:r.y+r.height/2})
-const ports=(r:Rect)=>[{x:r.x,y:r.y+r.height/2},{x:r.x+r.width,y:r.y+r.height/2},{x:r.x+r.width/2,y:r.y},{x:r.x+r.width/2,y:r.y+r.height}]
+
 const box=(r:Rect)=>({left:r.x,top:r.y,width:r.width,maxHeight:r.height})
 const validPoint=(p:Point,v:Rect)=>p.x>=v.x&&p.x<=v.x+v.width&&p.y>=v.y&&p.y<=v.y+v.height
 const appearance=(e:ResolvedRelation):RelationAppearance=>({style:e.style,arrow:e.arrow,color:e.color,label:e.label})
@@ -32,7 +33,7 @@ function EdgeToolbar({edge,compact,rect,disabled,onUpdate,onDelete,onAdvanced,on
   const [label,setLabel]=useState(edge.label)
   const composing=useRef(false)
   useEffect(()=>{setLabel(edge.label)},[edge.id,edge.label])
-  const patch=(a:Partial<RelationAppearance>)=>onUpdate({...appearance(edge),...a})
+  const patch=(a:Partial<RelationAppearance>)=>onUpdate({...appearance(edge),label,...a})
   const button=(text:string,title:string,fn:()=>void,active=false)=>h('button',{type:'button',title,'aria-label':title,'aria-pressed':active,disabled,onClick:fn},text)
   const commitLabel=()=>{if(!composing.current&&label!==edge.label)patch({label})}
   return h('div',{className:'dsh-mm-edge-toolbar',style:box(rect),role:'group','aria-label':'Chỉnh sửa đường nối'},
@@ -45,7 +46,8 @@ function EdgeToolbar({edge,compact,rect,disabled,onUpdate,onDelete,onAdvanced,on
       button('×','Xóa đường nối',onDelete),button('⋯','Tùy chọn nâng cao',onAdvanced),button('✓','Đóng công cụ đường nối',onCancel)),
     h('input',{type:'text',value:label,maxLength:120,placeholder:'Nhãn đường nối',disabled,'aria-label':'Nhãn đường nối',onChange:(e:{target:{value:string}})=>setLabel(e.target.value),
       onCompositionStart:()=>{composing.current=true},onCompositionEnd:()=>{composing.current=false},
-      onBlur:commitLabel,onKeyDown:(e:React.KeyboardEvent<HTMLInputElement>)=>{if(e.nativeEvent.isComposing||composing.current)return;if(e.key==='Enter'){e.preventDefault();commitLabel()}else if(e.key==='Escape'){e.preventDefault();setLabel(edge.label);onCancel()}}}))
+      onKeyDown:(e:React.KeyboardEvent<HTMLInputElement>)=>{if(e.nativeEvent.isComposing||composing.current)return;if(e.key==='Enter'){e.preventDefault();commitLabel()}else if(e.key==='Escape'){e.preventDefault();setLabel(edge.label);onCancel()}}}),
+    label!==edge.label?button('Áp dụng nhãn','Lưu nhãn đường nối',commitLabel):null)
 }
 export function DirectRelationUI(p:Props){
   const live=useRef(p);live.current=p
@@ -108,14 +110,14 @@ export function DirectRelationUI(p:Props){
     const s=drag.current;if(!s||s.pointer!==e.pointerId)return
     e.preventDefault();e.stopPropagation()
     const pt=localPoint(e.clientX,e.clientY)
-    if(Math.hypot(pt.x-s.start.x,pt.y-s.start.y)>7)s.moved=true
+    if(gestureMoved(s.start,pt))s.moved=true
     if(s.moved)setPreview({origins:s.origins,point:pt,drop:live.current.onDropTarget(e.clientX,e.clientY,s.gesture)})
   }
   const finish=(e:React.PointerEvent<HTMLButtonElement>)=>{
     const s=drag.current;if(!s||s.pointer!==e.pointerId)return
     e.preventDefault();e.stopPropagation()
     const point=localPoint(e.clientX,e.clientY)
-    const moved=s.moved||Math.hypot(point.x-s.start.x,point.y-s.start.y)>7
+    const moved=s.moved||gestureMoved(s.start,point)
     const drop=live.current.onDropTarget(e.clientX,e.clientY,s.gesture)
     release(s);setPreview(undefined)
     if(!moved||s.revision!==live.current.map?.revision)return
@@ -141,9 +143,9 @@ export function DirectRelationUI(p:Props){
   }
   const view=snapshot.view,primary=snapshot.nodes.find(n=>n.id===p.selected)??snapshot.nodes.at(-1)
   const active=primary&&p.map?.byId.get(primary.id)?.label&&intersects(primary.rect,view)
-  const sourcePorts=active&&!p.edge&&!newNode?ports(primary.rect).map((point,i)=>handle('source-'+i,point,{kind:'connect',sources:[...p.sources]},
+  const sourcePorts=active&&!p.edge&&!newNode?connectionPorts(primary.rect,view,p.compact).map((point,i)=>handle('source-'+i,point,{kind:'connect',sources:[...p.sources]},
     snapshot.nodes.map(n=>n.id===primary.id?point:middle(n.rect)),p.sources.length>1?'Kéo để hội tụ '+p.sources.length+' node':'Kéo để nối node')):[]
-  const edge=snapshot.edge,toolbar=edge&&p.edge?placeOverlay(view,{...edge.label,width:1,height:1},p.compact?310:320,p.compact?112:82,'toolbar'):undefined
+  const edge=snapshot.edge,toolbar=edge&&p.edge?placeOverlay(view,{...edge.label,width:1,height:1},p.compact?310:320,p.compact?164:126,'toolbar'):undefined
   const newBox=newNode?placeOverlay(view,{...newNode.point,width:1,height:1},p.compact?340:300,110,'inline'):undefined
   const destination=preview?.drop.kind==='node'?preview.drop.rect:undefined
   const endpoint=preview?(destination?middle(destination):preview.point):undefined

@@ -28,3 +28,5 @@ P07 source and automated checks passed at 1c58ebd7492eb80bb67d169d618e471cda72cc
 Owner approved JSON sidecar and automatic UUID identity. See [storage checkpoint](../mindmap-storage/CHECKPOINT.md). Legacy and compact inline support retained for migration/compatibility.
 
 P14 owner approved. Atomic connection/retarget commands and direct overlay added; preview event integration and multi-selection done. No new dependency/schema. Final CI and live acceptance pending; see DIRECT-UX.md.
+
+P14 first integration CI 48917080502 failed typecheck because public hit-test nodeId is optional. Guard missing ID, refine modifier vs sticky mobile multi-select, protect inline result draft, adjust low-zoom ports, add geometry test and docs. Final CI pending.
