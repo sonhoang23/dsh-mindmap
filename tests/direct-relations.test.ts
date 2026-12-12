@@ -58,6 +58,8 @@ describe('direct gesture geometry',()=>{
     const view={x:0,y:0,width:320,height:240}
     expect(connectionPorts({x:100,y:80,width:90,height:60},view,false)).toHaveLength(4)
     expect(connectionPorts({x:100,y:80,width:20,height:15},view,true)).toEqual([{x:129,y:87.5}])
+    expect(connectionPorts({x:100,y:80,width:90,height:15},view,true)).toHaveLength(2)
+    expect(connectionPorts({x:100,y:80,width:15,height:90},view,true)).toHaveLength(2)
     expect(connectionPorts({x:306,y:80,width:12,height:15},view,true)).toEqual([{x:297,y:87.5}])
     expect(gestureMoved({x:0,y:0},{x:4,y:4})).toBe(false)
     expect(gestureMoved({x:0,y:0},{x:8,y:0})).toBe(true)

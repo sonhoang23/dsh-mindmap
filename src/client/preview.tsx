@@ -305,7 +305,7 @@ export function MindmapPanel(props: MindmapPanelProps) {
   }
   const toggleMultiMode=()=>{
     if(formActive.current||directForm.current||writing.current)return
-    if(multiModeRef.current){changeMulti([],false);return}
+    if(multiModeRef.current||multiRef.current.length>1){changeMulti([],false);return}
     const id=history.current.selected
     changeMulti(id?[id]:[],true);chooseDirectEdge()
   }
@@ -955,7 +955,7 @@ export function MindmapPanel(props: MindmapPanelProps) {
     if(!rect||!map.byId.get(id)?.label)return {kind:'invalid'}
     if(gesture.kind==='connect'&&gesture.sources.includes(id))return {kind:'invalid'}
     if(gesture.kind==='endpoint'){
-      const state=readRelations(map.source,map),edge=state.links.find(e=>e.id===gesture.id)
+      const state=relations,edge=state.links.find(e=>e.id===gesture.id)
       if(!edge||id===edge[gesture.end==='source'?'target':'source'])return {kind:'invalid'}
       const a=gesture.end==='source'?id:edge.source,b=gesture.end==='target'?id:edge.target
       if(state.links.some(e=>e.id!==edge.id&&e.source===a&&e.target===b))return {kind:'invalid'}
@@ -1339,7 +1339,7 @@ export function MindmapPanel(props: MindmapPanelProps) {
     button('Xuất JSON cấu hình',()=>exportPair('json'),undefined,saving),
     props.onImportSidecar?button('Nhập JSON cấu hình',()=>localAction(props.onImportSidecar),undefined,saving):null,
     props.onMigrate?button('Tách cấu hình sang JSON',()=>{void migrateStorage()},undefined,saving||dirty):null,
-    h('label',null,h('input',{type:'checkbox',checked:showRelations,onChange:(e:{target:{checked:boolean}})=>setShowRelations(e.target.checked)}),'Hiện liên kết node'),
+    h('label',null,h('input',{type:'checkbox',checked:showRelations,onChange:(e:{target:{checked:boolean}})=>{setShowRelations(e.target.checked);if(!e.target.checked)chooseDirectEdge()}}),'Hiện liên kết node'),
     h('p', { className: 'dsh-mindmap-settings-note' }, props.sidecarMode?'Cấu hình được lưu vào JSON nếu file có quyền ghi. Markdown không thay đổi.':'Tùy chỉnh được lưu ở frontmatter của định dạng cũ.'),
     selectPreference('theme', 'Theme', [['classic', 'Classic'], ['cards', 'Cards'], ['minimal', 'Minimal']]),
     selectPreference('scheme', 'Chế độ màu', [['light', 'Light'], ['dark', 'Dark'], ['auto', 'Auto (hệ thống)']]),
@@ -1674,7 +1674,7 @@ export function MindmapPanel(props: MindmapPanelProps) {
           )
         : null,
       editing && view==='mindmap' ? h(NodeEditorUI, { map:editorMap, selected:multiIds.length>1||directEdge?undefined:selectedId, busy:saving, dirty, compact, geometry,multiMode,multiCount:multiIds.length,onToggleMulti:toggleMultiMode, writable:Boolean(onSave && baseline!==undefined), canUndo:history.canUndo,canRedo:history.canRedo,request:editorRequest,
-      onSelect:(id?:string)=>selectEditorNode(id,true),onCommand:runNodeCommand,onHistory:historyAction,onSave:()=>{void save()},onExport:exportMarkdown,onExit:toggleEditor,
+      onSelect:(id?:string)=>selectEditorNode(id,true),onCommand:runNodeCommand,onHistory:historyAction,onSave:()=>{void save()},onExport:()=>props.sidecarMode?exportPair('both'):exportMarkdown,exportPair:Boolean(props.sidecarMode),onExit:toggleEditor,
       clipboard:branchClipboard?{mode:branchClipboard.mode,label:branchClipboard.branch.tree.node.rawLabel??'Nhánh',stale:branchClipboard.mode==='cut'&&(branchClipboard.cutRevision!==revision||branchClipboard.cutSource!==draft)}:undefined,
       onCapture:captureEditorBranch,onAdvanced:runAdvancedCommand,onClearClipboard:()=>setBranchClipboard(undefined),onFormActive:(active:boolean,finish?:()=>boolean)=>{formActive.current=active;finishForm.current=finish},onFocusCanvas:()=>mapRef.current?.focus({preventScroll:true}),
       onRelations:()=>openRelations(),dragPreview,onDragStart:beginBranchDrag,onDragMove:previewBranchDrop,onDragEnd:finishBranchDrag,onMove:moveBranchByKeyboard,

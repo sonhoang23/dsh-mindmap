@@ -15,7 +15,7 @@ interface Props {
   onSelect(id?:string):void
   onCommand(ref:NodeRef,command:NodeCommand):boolean
   onHistory(action:'undo'|'redo'):void
-  onSave():void; onExport():void; onExit():void; onFocusCanvas():void
+  onSave():void; onExport():void; onExit():void; onFocusCanvas():void; exportPair?:boolean
   onOpenLink?:()=>void
   onRelations():void
   multiMode?:boolean;multiCount?:number;onToggleMulti?():void
@@ -157,7 +157,7 @@ export function NodeEditorUI(p:Props) {
     h('div',{className:'dsh-mm-global-editor',role:'group','aria-label':'Lịch sử và lưu'},
       btn('↶','Hoàn tác',()=>act('undo'),p.busy||!p.canUndo),
       btn('↷','Làm lại',()=>act('redo'),p.busy||!p.canRedo),
-      btn((p.writable?'Lưu':'Xuất MD')+(p.dirty?' •':''),p.writable?'Lưu Markdown':'Xuất bản sao Markdown',()=>act('save'),p.busy||p.writable&&!p.dirty&&!input),
+      btn((p.writable?'Lưu':p.exportPair?'Xuất cặp':'Xuất MD')+(p.dirty?' •':''),p.writable?'Lưu Mindmap':p.exportPair?'Xuất bản sao Markdown và JSON':'Xuất bản sao Markdown',()=>act('save'),p.busy||p.writable&&!p.dirty&&!input),
       btn('⛓','Liên kết node (chỉnh nâng cao)',()=>{if(!inputRef.current||finish())p.onRelations()},p.busy),
       p.onToggleMulti?btn(p.multiMode||(p.multiCount??0)>1?'✓ '+(p.multiCount??0):'⊞','Chọn nhiều node để hội tụ',()=>{if(!inputRef.current||finish())p.onToggleMulti?.()},p.busy,{'aria-pressed':Boolean(p.multiMode)}):null,
       btn('☷','Chọn node bằng danh sách',()=>{setMore(false);setPicker(v=>!v)},p.busy),

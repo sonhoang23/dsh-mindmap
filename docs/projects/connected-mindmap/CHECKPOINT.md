@@ -30,3 +30,5 @@ Owner approved JSON sidecar and automatic UUID identity. See [storage checkpoint
 P14 owner approved. Atomic connection/retarget commands and direct overlay added; preview event integration and multi-selection done. No new dependency/schema. Final CI and live acceptance pending; see DIRECT-UX.md.
 
 P14 first integration CI 48917080502 failed typecheck because public hit-test nodeId is optional. Guard missing ID, refine modifier vs sticky mobile multi-select, protect inline result draft, adjust low-zoom ports, add geometry test and docs. Final CI pending.
+
+P14 integration and geometry CI 48917280479 passed (149/149 tests, 24 files). Final review improves normal narrow-node ports, avoids parsing relations for every endpoint-drag pixel, clears edge selection when links are hidden and makes read-only edit toolbar export both files in sidecar mode. Final CI pending.

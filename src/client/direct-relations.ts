@@ -16,7 +16,9 @@ export function connectionPorts(rect:Rect,view:Rect,compact:boolean):Point[]{
   const x=rect.x+rect.width/2,y=rect.y+rect.height/2
   const points=[{x:rect.x-offset,y},{x:rect.x+rect.width+offset,y},{x,y:rect.y-offset},{x,y:rect.y+rect.height+offset}]
   const visible=points.filter(p=>p.x>=view.x&&p.x<=view.x+view.width&&p.y>=view.y&&p.y<=view.y+view.height)
-  if(rect.width<minimum||rect.height<minimum)return [visible.find(p=>p===points[1])??visible[0]].filter((p):p is Point=>Boolean(p))
+  if(rect.width<minimum&&rect.height<minimum)return [visible.find(p=>p===points[1])??visible[0]].filter((p):p is Point=>Boolean(p))
+  if(rect.height<minimum)return visible.filter(p=>p===points[0]||p===points[1])
+  if(rect.width<minimum)return visible.filter(p=>p===points[2]||p===points[3])
   return visible
 }
 export function toggleSelected(ids:readonly string[],id:string):string[]{
