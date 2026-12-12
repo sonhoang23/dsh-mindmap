@@ -152,9 +152,12 @@ function SidebarMindmap({ path, scope, service, content, mtimeMs,onToolbarState 
   const active=useRef<LoadedPair|undefined>()
   const status=useRef({dirty:false,editing:false,saving:false})
   const explicit=useRef(false)
+  const lastReported=useRef('')
   const report=useCallback<NonNullable<MindmapPanelProps['onEditorStatus']>>(s=>{
     status.current=s
-    onToolbarState?.({modes:false,mode:s.editing?'edit':'preview',dirty:s.dirty||s.saving,editable:false,saveState:s.saveState})
+    const value={modes:false,mode:s.editing?'edit' as const:'preview' as const,dirty:s.dirty||s.saving,editable:false,saveState:s.saveState}
+    const key=JSON.stringify(value)
+    if(lastReported.current!==key){lastReported.current=key;onToolbarState?.(value)}
   },[onToolbarState])
   const openLink = useCallback(async (target: string) => {
     await readMarkdown(service, scope, target)
@@ -169,7 +172,7 @@ function SidebarMindmap({ path, scope, service, content, mtimeMs,onToolbarState 
       const io=pairIO(service,scope,path)
       const md=await readVersioned(service,scope,path,controller.signal)
       const side=await readCompanion(service,scope,sidecarPath(path),controller.signal)
-      if(controller.signal.aborted||(!forced&&(status.current.dirty||status.current.editing||status.current.saving)))return
+      if(controller.signal.aborted||status.current.dirty||(!forced&&(status.current.editing||status.current.saving)))return
       const prior=active.current
       if(!forced&&(prior?.store?.matchesDisk(md,side)||prior?.legacyStore&&prior.legacyStore.content===md.content&&!side))return
       const legacy=hasInlineMindmap(md.content)

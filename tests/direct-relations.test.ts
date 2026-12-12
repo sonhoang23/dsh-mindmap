@@ -137,3 +137,11 @@ it('selects only centers within a reversed marquee and clamps auto-pan',()=>{
  expect(edgePanDelta({x:200,y:150},v)).toEqual({x:0,y:0})
  expect(edgePanDelta({x:-1,y:150},v)).toEqual({x:0,y:0})
 })
+
+it('batches many convergence edges in a large map without adding inline IDs',()=>{
+ const body='# Root\n'+Array.from({length:1000},(_,i)=>'## Node '+i).join('\n')+'\n',m=map(hydrateSidecar(body))
+ const ids=m.nodes.slice(1,101).map(n=>n.ref.id),target=m.nodes.at(-1)!.ref.id
+ const frame=connectNodes(m,{sources:ids,target},[])
+ expect(readRelations(frame.source,map(frame.source)).links).toHaveLength(100)
+ expect(splitMindmap(frame.source).markdown).toBe(body)
+})

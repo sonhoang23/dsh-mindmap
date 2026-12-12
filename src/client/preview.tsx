@@ -154,7 +154,7 @@ const CSS = [
   '.dsh-mm-direct-layer {position:absolute;inset:0;z-index:8;pointer-events:none;font-size:12px;}',
   '.dsh-mm-direct-layer button,.dsh-mm-direct-layer select,.dsh-mm-direct-layer textarea {pointer-events:auto;}',
   '.dsh-mm-global-editor,.dsh-mm-direct-toolbar,.dsh-mm-direct-menu,.dsh-mm-inline {pointer-events:auto;position:absolute;box-sizing:border-box;background:var(--dsw-alias-bg-layer-1,var(--dsw-alias-bg-base,#fff));border:1px solid var(--dsw-alias-border-subtle,#8888);border-radius:8px;box-shadow:0 3px 14px #0003;color:inherit;}',
-  '.dsh-mm-global-editor {top:6px;left:8px;display:flex;align-items:center;gap:3px;padding:3px;max-width:calc(100% - 16px);}',
+  '.dsh-mm-global-editor {top:6px;left:8px;display:flex;align-items:center;gap:3px;padding:3px;max-width:calc(100% - 16px);overflow-x:auto;overscroll-behavior:contain;scrollbar-width:thin;} .dsh-mm-global-editor button {flex:0 0 auto;} .dsh-mm-group-toolbar button {font-size:12px;flex:1 0 auto;} .dsh-mm-group-toolbar strong {font-size:12px;padding:3px;} .dsh-mindmap-compact .dsh-mm-global-editor button {min-width:38px;padding:4px 6px;}' ,
   '.dsh-mm-global-editor small {padding:0 5px;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;}',
   '.dsh-mm-direct-toolbar {display:flex;align-items:center;justify-content:space-evenly;gap:2px;padding:2px;overflow:hidden;}',
   ' .dsh-mm-direct-toolbar button {flex:1 1 0;min-width:0;font-size:16px;padding:2px;border:0;line-height:1.1;} .dsh-mm-direct-toolbar .dsh-mm-add {min-width:32px;}',
@@ -439,7 +439,7 @@ export function MindmapPanel(props: MindmapPanelProps) {
   }, [])
   useEffect(() => { schedule() }, [dirty, saving, autoPersist, editing])
   useEffect(() => { props.onDirtyChange?.(dirty) }, [dirty, props.onDirtyChange])
-  useLayoutEffect(()=>{props.onEditorStatus?.({dirty,editing:editing||view==='markdown',saving,saveState:saving?'saving':stateStatus==='error'?'failed':stateStatus==='saved'?'saved':'idle',editable:Boolean(onSave&&baseline!==undefined)})},[dirty,editing,view,saving,stateStatus,onSave,baseline,props.onEditorStatus])
+  useLayoutEffect(()=>{props.onEditorStatus?.({dirty,editing:editing||view==='markdown',saving,saveState:saving?'saving':stateStatus==='error'?'failed':stateStatus==='saved'?'saved':'idle',editable:Boolean(onSave&&baseline!==undefined)})},[dirty,editing,view,saving,stateStatus,Boolean(onSave&&baseline!==undefined),props.onEditorStatus])
 
   // Successful actions should not leave persistent notices over the map.
   // Keep errors and actionable warnings until the user dismisses them.
@@ -1044,11 +1044,13 @@ export function MindmapPanel(props: MindmapPanelProps) {
   }
   const updateDirectEdge=(id:string,appearance:RelationAppearance)=>{
     const edge=relations.links.find(e=>e.id===id)
-    if(!edge)return
+    if(!edge)return false
     if(runRelationCommand({kind:'upsert',id,from:edge.source,to:edge.target,appearance})){
       const next=buildNodeSourceMap(history.current.source,history.revision)
       chooseDirectEdge(readRelations(next.source,next).links.find(e=>e.source===edge.source&&e.target===edge.target)?.id)
+      return true
     }
+    return false
   }
   const deleteDirectEdge=(id:string)=>{if(runRelationCommand({kind:'delete',id}))chooseDirectEdge()}
   directKeyAction.current=deleteDirectEdge

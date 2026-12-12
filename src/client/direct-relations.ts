@@ -2,7 +2,7 @@ import { buildNodeSourceMap } from './node-source-map.ts'
 import type { NodeSourceMap } from './node-source-map.ts'
 import { executeNodeCommand,prefixMatches } from './node-editor.ts'
 import { advancedNodeCommand,moveBranchTo } from './advanced-node-editor.ts'
-import { changeRelation,readRelations,remapRelations,relationDefaults } from './relations.ts'
+import { changeRelation,readRelations,remapRelations,relationDefaults,addRelations } from './relations.ts'
 import type { RelationAppearance } from './relations.ts'
 import { frameForCommand } from './edit-history.ts'
 import type { EditFrame } from './edit-history.ts'
@@ -72,15 +72,7 @@ export function connectNodes(map:NodeSourceMap,request:ConnectRequest,folded:rea
     current=buildNodeSourceMap(frame.source,map.revision)
   }else target=request.target
   if(!current.byId.get(target)?.label||sources.includes(target))throw Error('Node đích phải khác các node nguồn.')
-  const present=readRelations(current.source,current)
-  if(present.warning)throw Error(present.warning)
-  const missing=sources.filter(id=>!present.links.some(e=>e.source===id&&e.target===target))
-  if(present.links.length+missing.length>500)throw Error('Tối đa 500 đường nối.')
-  for(const id of missing){
-    const source=changeRelation(current,{kind:'upsert',from:id,to:target,appearance})
-    current=buildNodeSourceMap(source,map.revision)
-  }
-  return {...frame,source:current.source,selected:target}
+  return {...frame,source:addRelations(current,sources,target,appearance),selected:target}
 }
 export function retargetRelation(map:NodeSourceMap,id:string,end:'source'|'target',node:string):string{
   const state=readRelations(map.source,map)

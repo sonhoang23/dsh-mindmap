@@ -75,6 +75,7 @@ export function NodeEditorUI(p:Props) {
   },[])
   const notes=more||input?.mode==='updateNotes' ? node&&p.map?editableNodeNotes(p.map,node.ref):undefined : undefined
   const editable=Boolean(node?.label)&&!p.busy
+  const canCreate=!p.busy&&Boolean(p.map?.gfm&&node&&(node.label||node.kind==='heading'&&node.ast&&node.source||node.kind==='root'&&node.ref.id===p.map.rootId))
   const root=node?.parentId===undefined
   const updateInput=(next?:InputState)=>{
     inputRef.current=next;setInput(next);setError('')
@@ -121,7 +122,7 @@ export function NodeEditorUI(p:Props) {
     setMore(false)
     if(action==='undo'||action==='redo'){p.onHistory(action);p.onFocusCanvas();return}
     if(action==='save'){if(p.writable)p.onSave();else p.onExport();return}
-    if(!node||!editable)return
+    if(!node||(!editable&&!(canCreate&&(action==='addChild'||action==='addSibling'))))return
     if(action==='copy'||action==='cut'){if(!root)p.onCapture(node.ref,action);p.onFocusCanvas();return}
     if(action==='paste'){if(p.clipboard&&!p.clipboard.stale)p.onAdvanced(node.ref,'pasteChild');p.onFocusCanvas();return}
     if(action==='moveUp'||action==='moveDown'||action==='promote'||action==='demote'||action==='duplicate'){
@@ -169,8 +170,8 @@ export function NodeEditorUI(p:Props) {
       p.onToggleMulti?btn(p.multiMode||(p.multiCount??0)>1?'✓ '+(p.multiCount??0):'⊞','Chọn nhiều node để hội tụ',()=>{if(!inputRef.current||finish())p.onToggleMulti?.()},p.busy,{'aria-pressed':Boolean(p.multiMode)}):null,
       p.onMarquee?btn('▧','Kéo vùng chọn',()=>{if(!inputRef.current||finish())p.onMarquee?.()},p.busy,{'aria-pressed':Boolean(p.marqueeMode)}):null,
       btn('☷','Chọn node bằng danh sách',()=>{setMore(false);setPicker(v=>!v)},p.busy),
-      !p.compact&&!node?h('small',null,p.multiMode?'Chọn nhiều · kéo cổng để hội tụ':'Ctrl/Shift chọn nhiều · kéo cổng để nối'):null),
-    (p.multiCount??0)>1?h('div',{className:'dsh-mm-direct-toolbar',style:boxStyle(placeOverlay(view,toolbarAnchor,p.compact?312:320,p.compact?100:84,'toolbar')),role:'group','aria-label':'Thao tác nhóm',},
+      !p.compact&&!node?h('small',null,p.multiMode?'Kéo cổng để hội tụ':'Ctrl/Shift chọn nhiều'):null),
+    !p.marqueeMode&&(p.multiCount??0)>1?h('div',{className:'dsh-mm-direct-toolbar dsh-mm-group-toolbar',style:boxStyle(placeOverlay(view,toolbarAnchor,p.compact?312:320,p.compact?100:84,'toolbar')),role:'group','aria-label':'Thao tác nhóm',},
       h('div',{style:{display:'flex',flexWrap:'wrap',gap:3,width:'100%',alignItems:'center'}},
         h('strong',null,p.groupTarget?(p.groupTarget==='connect'?'Chọn đích nối':'Chọn cha mới'):(p.multiCount+' node')),
         btn('Nối','Chọn node đích để nối',()=>p.onGroupTarget?.('connect'),p.busy,{'aria-pressed':p.groupTarget==='connect'}),
@@ -183,11 +184,11 @@ export function NodeEditorUI(p:Props) {
         h('option',{value:''},'Chọn node'),
         ...(p.map?.nodes.map(n=>h('option',{key:n.ref.id,value:n.ref.id},'　'.repeat(Math.min(10,n.path.length))+(n.rawLabel??n.kind+' (chỉ đọc)')))??[]))),
       btn('Đóng','Đóng danh sách',()=>setPicker(false))):null,
-    node&&!input&&(view.width>0||Boolean(dragPointer.current))?h('div',{className:'dsh-mm-direct-toolbar',style:boxStyle(toolbar),role:'group','aria-label':'Thao tác node đang chọn'},
+    !p.marqueeMode&&node&&!input&&(view.width>0||Boolean(dragPointer.current))?h('div',{className:'dsh-mm-direct-toolbar',style:boxStyle(toolbar),role:'group','aria-label':'Thao tác node đang chọn'},
       !visible?btn('◎','Đưa node vào vùng nhìn',()=>{p.onSelect(node.ref.id);p.onFocusCanvas()},p.busy):null,
       btn('✎','Sửa tên (F2)',()=>act('rename'),!editable),
-      btn('+','Thêm node con (Tab)',()=>act('addChild'),!editable,{className:'dsh-mm-add'}),
-      btn('≡+','Thêm cùng cấp (Enter)',()=>act('addSibling'),!editable||root),
+      btn('+','Thêm node con (Tab)',()=>act('addChild'),!canCreate,{className:'dsh-mm-add'}),
+      btn('≡+','Thêm cùng cấp (Enter)',()=>act('addSibling'),!canCreate||root),
       btn('−','Xóa node (Delete)',()=>act('deleteSubtree'),!editable||root),
       btn('⋯','Thao tác nâng cao',()=>act('more'),p.busy,{'aria-expanded':more}),
       btn('⠿','Kéo nhánh, hoặc chọn node đích để di chuyển bằng bàn phím',()=>{

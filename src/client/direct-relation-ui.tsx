@@ -18,7 +18,7 @@ type Props={
   links:readonly ResolvedRelation[];
   onConnect(gesture:ConnectionGesture,revision:number,target:string):boolean;
   onCreate(sources:readonly string[],revision:number,label:string):boolean;
-  onUpdate(id:string,appearance:RelationAppearance):void;onDelete(id:string):void;
+  onUpdate(id:string,appearance:RelationAppearance):boolean;onDelete(id:string):void;
   onAdvanced(id:string):void;onCancel():void;onFocusCanvas():void;
   onForm(active:boolean):void
 }
@@ -31,13 +31,13 @@ const middle=(r:Rect)=>({x:r.x+r.width/2,y:r.y+r.height/2})
 const box=(r:Rect)=>({left:r.x,top:r.y,width:r.width,maxHeight:r.height})
 const validPoint=(p:Point,v:Rect)=>p.x>=v.x&&p.x<=v.x+v.width&&p.y>=v.y&&p.y<=v.y+v.height
 const appearance=(e:ResolvedRelation):RelationAppearance=>({style:e.style,arrow:e.arrow,color:e.color,label:e.label})
-function EdgeToolbar({edge,compact,rect,disabled,onUpdate,onDelete,onAdvanced,onCancel}:{edge:ResolvedRelation;compact:boolean;rect:Rect;disabled:boolean;onUpdate(a:RelationAppearance):void;onDelete():void;onAdvanced():void;onCancel():void}){
+function EdgeToolbar({edge,compact,rect,disabled,onUpdate,onDelete,onAdvanced,onCancel}:{edge:ResolvedRelation;compact:boolean;rect:Rect;disabled:boolean;onUpdate(a:RelationAppearance):boolean;onDelete():void;onAdvanced():void;onCancel():void}){
   const [label,setLabel]=useState(edge.label)
   const composing=useRef(false)
   useEffect(()=>{setLabel(edge.label)},[edge.id,edge.label])
   const patch=(a:Partial<RelationAppearance>)=>onUpdate({...appearance(edge),label,...a})
   const button=(text:string,title:string,fn:()=>void,active=false)=>h('button',{type:'button',title,'aria-label':title,'aria-pressed':active,disabled,onClick:fn},text)
-  const commitLabel=()=>{if(!composing.current&&label!==edge.label)patch({label})}
+  const commitLabel=()=>!composing.current&&(label===edge.label||patch({label}))
   return h('div',{className:'dsh-mm-edge-toolbar',style:box(rect),role:'group','aria-label':'Chỉnh sửa đường nối'},
     h('div',{className:'dsh-mm-edge-actions'},
       button('━','Nét liền',()=>patch({style:'solid'}),edge.style==='solid'),
@@ -45,11 +45,11 @@ function EdgeToolbar({edge,compact,rect,disabled,onUpdate,onDelete,onAdvanced,on
       button('┈','Nét chấm',()=>patch({style:'dotted'}),edge.style==='dotted'),
       button(edge.arrow==='one'?'→':edge.arrow==='both'?'↔':'—','Đổi kiểu mũi tên',()=>patch({arrow:edge.arrow==='one'?'both':edge.arrow==='both'?'none':'one'})),
       h('input',{type:'color',value:edge.color,'aria-label':'Màu đường nối',disabled,onChange:(e:{target:{value:string}})=>patch({color:e.target.value})}),
-      button('×','Xóa đường nối',onDelete),button('⋯','Tùy chọn nâng cao',onAdvanced),button('✓','Đóng công cụ đường nối',onCancel)),
+      button('×','Xóa đường nối',onDelete),button('⋯','Tùy chọn nâng cao',onAdvanced),button('✓','Lưu nhãn và đóng',()=>{if(commitLabel())onCancel()})),
     h('input',{type:'text',value:label,maxLength:120,placeholder:'Nhãn đường nối',disabled,'aria-label':'Nhãn đường nối',onChange:(e:{target:{value:string}})=>setLabel(e.target.value),
       onCompositionStart:()=>{composing.current=true},onCompositionEnd:()=>{composing.current=false},
       onKeyDown:(e:React.KeyboardEvent<HTMLInputElement>)=>{if(e.nativeEvent.isComposing||composing.current)return;if(e.key==='Enter'){e.preventDefault();commitLabel()}else if(e.key==='Escape'){e.preventDefault();setLabel(edge.label);onCancel()}}}),
-    label!==edge.label?button('Áp dụng nhãn','Lưu nhãn đường nối',commitLabel):null)
+    label!==edge.label?h('small',null,'Enter hoặc ✓ để lưu nhãn'):null)
 }
 export function DirectRelationUI(p:Props){
   const live=useRef(p);live.current=p
@@ -68,6 +68,7 @@ export function DirectRelationUI(p:Props){
   useEffect(()=>{
     const el=p.elementRef.current,mm=el?.mm
     if(!el||!mm)return
+    const lanes=relationLanes(p.links)
     let raf=0,until=0
     const refresh=()=>{
       raf=0
@@ -82,7 +83,7 @@ export function DirectRelationUI(p:Props){
         const a=local(p.edge.source),b=local(p.edge.target),k=mm.transform.k
         if(a&&b&&Number.isFinite(k)&&k>0){
           const world=(r:Rect)=>({x:r.x/k,y:r.y/k,width:r.width/k,height:r.height/k})
-          const g=relationGeometry(world(a),world(b),p.edge,relationLanes(p.links).get(p.edge.id))
+          const g=relationGeometry(world(a),world(b),p.edge,lanes.get(p.edge.id))
           const scale=(q:Point)=>({x:q.x*k,y:q.y*k})
           if(g)edge={...g,start:scale(g.start),end:scale(g.end),c1:scale(g.c1),c2:scale(g.c2),label:scale(g.label)}
         }

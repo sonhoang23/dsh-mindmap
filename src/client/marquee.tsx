@@ -17,7 +17,10 @@ export function MarqueeLayer(p:Props){
       const s=session.current;session.current=undefined;setRect(undefined)
       if(s&&host.hasPointerCapture(s.id))host.releasePointerCapture(s.id)
     }
-    const local=(x:number,y:number)=>{const b=el.getBoundingClientRect();return {x:x-b.left,y:y-b.top}}
+    const local=(x:number,y:number)=>{const b=el.getBoundingClientRect(),v=window.visualViewport
+      const left=Math.max(b.left,v?.offsetLeft??0),top=Math.max(b.top+(live.current.compact?104:44),v?.offsetTop??0)
+      const right=Math.min(b.right,v?v.offsetLeft+v.width:window.innerWidth),bottom=Math.min(b.bottom,v?v.offsetTop+v.height:window.innerHeight)
+      return {x:Math.max(left,Math.min(right,x))-b.left,y:Math.max(top,Math.min(bottom,y))-b.top}}
     const down=(e:PointerEvent)=>{
       const current=live.current,mm=el.mm
       if(e.button!==0||!e.isPrimary||session.current||!mm||!current.map||current.busy||!current.canStart())return

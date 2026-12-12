@@ -195,6 +195,30 @@ export function changeRelation(map:NodeSourceMap,command:RelationCommand):string
   const id=command.id??next('e',graph.edges.map(e=>e.id))
   return persist(map.source,{...graph,anchors,edges:[...graph.edges.filter(e=>e.id!==id),{...command.appearance,id,from,to}]})
 }
+/** Batch ordinary/sidecar links with one graph validation and one YAML write.
+ * Compact authored aliases retain the established per-command checked path. */
+export function addRelations(map:NodeSourceMap,sources:readonly string[],target:string,style:RelationAppearance):string{
+  const state=readRelations(map.source,map),ids=[...new Set(sources)]
+  if(state.warning)throw Error(state.warning)
+  if(!appearance(style)||!map.byId.get(target)?.label||ids.some(id=>id===target||!map.byId.get(id)?.label))throw Error('Đầu nối không hợp lệ.')
+  const missing=ids.filter(id=>!state.links.some(e=>e.source===id&&e.target===target))
+  if(state.links.length+missing.length>500)throw Error('Tối đa 500 đường nối.')
+  if(!missing.length)return map.source
+  if(usesCompactRelations(map.source)){
+    let current=map
+    for(const id of missing)current=buildNodeSourceMap(changeRelation(current,{kind:'upsert',from:id,to:target,appearance:style}),map.revision)
+    return current.source
+  }
+  const graph:RelationGraph=state.graph??{version:1,snapshot:relationSnapshot(map),anchors:{},edges:[]}
+  const anchors={...graph.anchors},edges=[...graph.edges],byNode=new Map(Object.entries(anchors).map(([id,a])=>[a.node,id]))
+  const ensure=(node:string)=>{
+    const existing=byNode.get(node);if(existing)return existing
+    const id=next('a',Object.keys(anchors));anchors[id]=anchorOf(map.byId.get(node)!);byNode.set(node,id);return id
+  }
+  const to=ensure(target)
+  for(const id of missing)edges.push({...style,id:next('e',edges.map(e=>e.id)),from:ensure(id),to})
+  return persist(map.source,{...graph,anchors,edges})
+}
 export function remapRelations(before:NodeSourceMap,result:Extract<EditResult,{ok:true}>):string{
   if(!mayHaveRelations(before.source))return result.markdown
   const state=readRelations(before.source,before)

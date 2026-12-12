@@ -417,7 +417,7 @@ export function updateNodeNotes(snapshot: NodeSourceMap, current: string, revisi
     for (const old of snapshot.nodes) {
       const node = byPath.get(pathKey(old.path))
       if (!node || old.kind !== node.kind || old.children.length !== node.children.length ||
-          old.rawLabel !== node.rawLabel || !same(old.semantic.content, node.semantic.content) ||
+          old.rawLabel !== node.rawLabel || old.alias!==node.alias || !same(old.semantic.content, node.semantic.content) ||
           !same(old.semantic.data, node.semantic.data) ||
           (old.ref.id !== ref.id && !same(old.semantic.notes, node.semantic.notes)))
         return error('structure-changed', 'Notes would change unrelated nodes')
