@@ -1,6 +1,6 @@
 import {describe,it,expect} from 'vitest'
 import {buildNodeSourceMap} from '../src/client/node-source-map.ts'
-import {connectNodes,retargetRelation,toggleSelected,connectionPorts,gestureMoved,changeGroup,selectedBranches} from '../src/client/direct-relations.ts'
+import {connectNodes,retargetRelation,toggleSelected,connectionPorts,gestureMoved,changeGroup,selectedBranches,marqueeRect,marqueeSelection,edgePanDelta} from '../src/client/direct-relations.ts'
 import {readRelations} from '../src/client/relations.ts'
 import {EditHistory} from '../src/client/edit-history.ts'
 import {hydrateSidecar,splitMindmap} from '../src/client/sidecar.ts'
@@ -126,4 +126,14 @@ describe('P15 atomic group commands',()=>{
     expect(selectedBranches(m,[by(m,'A'),by(m,'A1'),by(m,'B')])).toEqual([by(m,'A'),by(m,'B')])
     expect(()=>selectedBranches(m,[m.rootId])).toThrow()
   })
+})
+
+it('selects only centers within a reversed marquee and clamps auto-pan',()=>{
+ const a=marqueeRect({x:100,y:100},{x:10,y:10})
+ expect(marqueeSelection([{id:'a',rect:{x:20,y:20,width:10,height:10}},{id:'b',rect:{x:100,y:100,width:30,height:30}}],a)).toEqual(['a'])
+ const v={x:0,y:0,width:400,height:300}
+ expect(edgePanDelta({x:2,y:150},v).x).toBeGreaterThan(0)
+ expect(edgePanDelta({x:399,y:150},v).x).toBeLessThan(0)
+ expect(edgePanDelta({x:200,y:150},v)).toEqual({x:0,y:0})
+ expect(edgePanDelta({x:-1,y:150},v)).toEqual({x:0,y:0})
 })

@@ -19,6 +19,7 @@ interface Props {
   onOpenLink?:()=>void
   onRelations():void
   multiMode?:boolean;multiCount?:number;onToggleMulti?():void
+  marqueeMode?:boolean;onMarquee?():void;
   groupTarget?:'connect'|'move';onGroupTarget?(mode?:'connect'|'move'):void;onGroupAction?(action:'duplicate'|'delete'):void
   clipboard?:{mode:'copy'|'cut';label:string;stale:boolean}
   onCapture(ref:NodeRef,mode:'copy'|'cut'):boolean
@@ -28,6 +29,7 @@ interface Props {
   dragPreview?:DropPreview
   onDragStart(ref:NodeRef):boolean
   onDragMove(x:number,y:number):void
+  onPan?(x:number,y:number):boolean
   onDragEnd(cancelled:boolean,x?:number,y?:number):void
   onMove(from:NodeRef,to:NodeRef,position:DropPosition):boolean
 }
@@ -52,13 +54,17 @@ export function NodeEditorUI(p:Props) {
   const moveQueryRef=useRef<HTMLInputElement|null>(null)
   const composing=useRef(false)
   const suppressDragClick=useRef(false)
+  const live=useRef(p);live.current=p
+  const panFrame=useRef(0),panPoint=useRef<{x:number;y:number}|undefined>()
+  const stopPan=()=>{cancelAnimationFrame(panFrame.current);panFrame.current=0;panPoint.current=undefined}
+  const panTick=()=>{panFrame.current=0;const q=panPoint.current;if(!q||!dragPointer.current?.moved)return;if(live.current.onPan?.(q.x,q.y)){live.current.onDragMove(q.x,q.y);panFrame.current=requestAnimationFrame(panTick)}}
   const dragPointer=useRef<{id:number;startX:number;startY:number;handle:HTMLButtonElement;moved:boolean}|undefined>()
   const dragEnd=(cancelled:boolean,x?:number,y?:number)=>{
     const session=dragPointer.current
     if(!session)return
-    dragPointer.current=undefined
+    dragPointer.current=undefined;stopPan()
     if(!cancelled&&session.moved){suppressDragClick.current=true;window.setTimeout(()=>{suppressDragClick.current=false},0)}
-    p.onDragEnd(cancelled||!session.moved,x,y)
+    live.current.onDragEnd(cancelled||!session.moved,x,y)
     if(session.handle.hasPointerCapture(session.id))session.handle.releasePointerCapture(session.id)
     p.onFocusCanvas()
   }
@@ -161,6 +167,7 @@ export function NodeEditorUI(p:Props) {
       btn((p.writable?'Lưu':p.exportPair?'Xuất cặp':'Xuất MD')+(p.dirty?' •':''),p.writable?'Lưu Mindmap':p.exportPair?'Xuất bản sao Markdown và JSON':'Xuất bản sao Markdown',()=>act('save'),p.busy||p.writable&&!p.dirty&&!input),
       btn('⛓','Liên kết node (chỉnh nâng cao)',()=>{if(!inputRef.current||finish())p.onRelations()},p.busy),
       p.onToggleMulti?btn(p.multiMode||(p.multiCount??0)>1?'✓ '+(p.multiCount??0):'⊞','Chọn nhiều node để hội tụ',()=>{if(!inputRef.current||finish())p.onToggleMulti?.()},p.busy,{'aria-pressed':Boolean(p.multiMode)}):null,
+      p.onMarquee?btn('▧','Kéo vùng chọn',()=>{if(!inputRef.current||finish())p.onMarquee?.()},p.busy,{'aria-pressed':Boolean(p.marqueeMode)}):null,
       btn('☷','Chọn node bằng danh sách',()=>{setMore(false);setPicker(v=>!v)},p.busy),
       !p.compact&&!node?h('small',null,p.multiMode?'Chọn nhiều · kéo cổng để hội tụ':'Ctrl/Shift chọn nhiều · kéo cổng để nối'):null),
     (p.multiCount??0)>1?h('div',{className:'dsh-mm-direct-toolbar',style:boxStyle(placeOverlay(view,toolbarAnchor,p.compact?312:320,p.compact?100:84,'toolbar')),role:'group','aria-label':'Thao tác nhóm',},
@@ -201,7 +208,7 @@ export function NodeEditorUI(p:Props) {
           if(!drag||drag.id!==e.pointerId)return
           e.preventDefault();e.stopPropagation()
           if(Math.hypot(e.clientX-drag.startX,e.clientY-drag.startY)>8)drag.moved=true
-          if(drag.moved)p.onDragMove(e.clientX,e.clientY)
+          if(drag.moved){p.onDragMove(e.clientX,e.clientY);panPoint.current={x:e.clientX,y:e.clientY};if(!panFrame.current)panFrame.current=requestAnimationFrame(panTick)}
         },
         onPointerUp:(e:React.PointerEvent<HTMLButtonElement>)=>{if(dragPointer.current?.id===e.pointerId){e.preventDefault();e.stopPropagation();dragEnd(false,e.clientX,e.clientY)}},
         onPointerCancel:(e:React.PointerEvent<HTMLButtonElement>)=>{if(dragPointer.current?.id===e.pointerId)dragEnd(true)},

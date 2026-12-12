@@ -98,7 +98,8 @@ export type GroupAction='duplicate'|'delete'|'move'
 export function selectedBranches(map:NodeSourceMap,ids:readonly string[]):string[]{
   const unique=new Set(ids)
   if(!unique.size||[...unique].some(id=>!map.byId.get(id)?.label||id===map.rootId))throw Error('Chọn các nhánh Markdown hợp lệ, không gồm gốc.')
-  return map.nodes.filter(n=>unique.has(n.ref.id)&&!map.nodes.some(a=>unique.has(a.ref.id)&&a.path.length<n.path.length&&prefixMatches(n.path,a.path))).map(n=>n.ref.id)
+  const paths=new Set([...unique].map(id=>map.byId.get(id)!.path.join('.')))
+  return map.nodes.filter(n=>unique.has(n.ref.id)&&!n.path.some((_,i)=>paths.has(n.path.slice(0,i).join('.')))).map(n=>n.ref.id)
 }
 export function changeGroup(map:NodeSourceMap,ids:readonly string[],action:GroupAction,folded:readonly string[],destination?:string):EditFrame{
   let todo=selectedBranches(map,ids),current=map,frame:EditFrame={source:map.source,folded}
@@ -127,4 +128,15 @@ export function changeGroup(map:NodeSourceMap,ids:readonly string[],action:Group
     current=buildNodeSourceMap(frame.source,current.revision+1)
   }
   return frame
+}
+
+export function marqueeRect(a:Point,b:Point):Rect{return {x:Math.min(a.x,b.x),y:Math.min(a.y,b.y),width:Math.abs(b.x-a.x),height:Math.abs(b.y-a.y)}}
+export function marqueeSelection(nodes:readonly {id:string;rect:Rect}[],area:Rect):string[]{
+  return nodes.filter(({rect:r})=>{const x=r.x+r.width/2,y=r.y+r.height/2;return x>=area.x&&x<=area.x+area.width&&y>=area.y&&y<=area.y+area.height}).map(n=>n.id)
+}
+export function edgePanDelta(point:Point,view:Rect):Point{
+  if(view.width<80||view.height<80||point.x<view.x||point.y<view.y||point.x>view.x+view.width||point.y>view.y+view.height)return {x:0,y:0}
+  const axis=(v:number,start:number,size:number)=>{const margin=Math.min(48,size/4),a=v-start,b=start+size-v
+    return a<margin?Math.ceil(12*(1-a/margin)):b<margin?-Math.ceil(12*(1-b/margin)):0}
+  return {x:axis(point.x,view.x,view.width),y:axis(point.y,view.y,view.height)}
 }
