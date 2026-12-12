@@ -18,3 +18,6 @@ P08–P13 storage redesign supersedes earlier no-sidecar decision; see [plan](..
 
 ## P14 — direct interaction UX
 Owner approved ports, connection drag, inline result creation, multi-select, edge toolbar and endpoint drag. See [direct UX plan](DIRECT-UX.md). Native/Better Sidebar persistence unchanged.
+
+## P15 — usability and reliability
+Owner approved after failed real-world convergence. See [P15 plan](P15-RELIABILITY.md).

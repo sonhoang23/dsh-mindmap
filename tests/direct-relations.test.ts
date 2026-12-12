@@ -65,3 +65,43 @@ describe('direct gesture geometry',()=>{
     expect(gestureMoved({x:0,y:0},{x:8,y:0})).toBe(true)
   })
 })
+
+describe('P15 result placement with real-world Markdown',()=>{
+  for(const [name,body,parent] of [
+    ['siblings under branch','# Root\n## Tư duy phản biện\n- A\n- B\n- C\n','Tư duy phản biện'],
+    ['synthetic multiple H1','# A\n# B\n# C\n',undefined],
+    ['no H1','## A\n## B\n## C\n',undefined],
+    ['pure list','- A\n- B\n- C\n',undefined],
+    ['ordered list','1. A\n2. B\n3. C\n',undefined],
+    ['Setext root','Root\n====\n## A\n## B\n## C\n',undefined],
+    ['mixed branches','# A\n- B\n# C\n',undefined],
+    ['BOM + CRLF','\uFEFF## A\r\n## B\r\n## C\r\n',undefined],
+  ] as const){
+    it('creates one result in '+name,()=>{
+      const m=map(hydrateSidecar(body)),frame=connectNodes(m,{sources:sources(m),label:'phải học'},[])
+      const next=map(frame.source),target=next.byId.get(frame.selected!)!,links=readRelations(frame.source,next).links
+      expect(next.nodes.length).toBe(m.nodes.length+1)
+      expect(target.rawLabel).toBe('phải học')
+      if(parent)expect(next.byId.get(target.parentId!)?.rawLabel).toBe(parent)
+      expect(links.map(e=>e.target)).toEqual(Array(3).fill(target.ref.id))
+      expect(splitMindmap(frame.source).markdown).not.toMatch(/dshRelations|\{#/)
+      for(const label of ['A','B','C'])expect(next.nodes.filter(n=>n.rawLabel===label)).toHaveLength(1)
+    })
+  }
+  it('creates a single-source child in the source branch',()=>{
+    const m=map(),id=by(m,'A'),frame=connectNodes(m,{sources:[id],label:'Result'},[])
+    const next=map(frame.source)
+    expect(next.byId.get(frame.selected!)?.parentId).toBe(id)
+  })
+  it('preserves existing notes, duplicate labels, links and UUID anchors while creating a result',()=>{
+    const m=map(hydrateSidecar('## Branch\n- A\n- A\n- B\n\n## Other\nA note.\n- C\n'))
+    const ids=m.nodes.filter(n=>['A','B'].includes(n.rawLabel??'')).map(n=>n.ref.id)
+    const first=connectNodes(m,{sources:[ids[0]!],target:by(m,'C')},[]),before=map(first.source)
+    const edge=readRelations(first.source,before).links[0]!
+    const frame=connectNodes(before,{sources:ids,label:'Result'},[])
+    const next=map(frame.source),links=readRelations(frame.source,next).links
+    expect(links).toHaveLength(4)
+    expect(links.find(e=>e.id===edge.id)).toMatchObject({from:edge.from,to:edge.to})
+    expect(frame.source).toContain('A note.')
+  })
+})

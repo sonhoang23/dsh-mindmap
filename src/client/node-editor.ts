@@ -80,7 +80,7 @@ export type StructuralCommand =
 export interface OwnedRange extends SourceSpan { blocks: readonly AstNode[] }
 export function ownedRange(map: NodeSourceMap, target: SourceNode): OwnedRange | undefined {
   const { source, offsetShift } = map
-  if (!target.ast || !target.source || !target.label) return
+  if (!target.ast || !target.source || (!target.label && target.kind!=='heading')) return
   let blocks: AstNode[] = [target.ast]
   if (target.kind === 'heading') {
     if (target.astParent !== map.ast || !target.ast.depth) return
@@ -135,6 +135,38 @@ export function canPromoteList(node: AstNode): boolean {
   return promoteAllowed.has(node.type) && (node.children ?? []).every(canPromoteList)
 }
 
+/** A synthetic root has no editable label or AST-owned subtree. Append a
+ * document-level heading/list at EOF and prove all existing paths and semantics
+ * remain identical. No synthetic H1 insertion or whole-document serialization. */
+export function appendDocumentChild(map:NodeSourceMap,label:string):EditResult{
+  const root=map.byId.get(map.rootId)
+  if(!map.gfm||root?.kind!=='root'||root.source||map.revision===Number.MAX_SAFE_INTEGER)return error('unsupported-root','Không thể thêm node cấp tài liệu an toàn.')
+  if(!label||label!==label.trim()||/[\r\n\0]/.test(label))return error('invalid-label','Nhập tên node trên một dòng.')
+  const last=map.byId.get(root.children.at(-1)??'')
+  const eol=eolAt(map.source,map.source.length)
+  const heading=last?.kind==='heading',depth=last?.ast?.depth
+  const style=last?.kind==='listItem'?listPrefix(map,last):undefined
+  // At document root an H2 (not a lone H1) preserves synthetic-root topology.
+  const line=heading?'#'.repeat(depth??2)+' '+label:
+    last?.kind==='listItem'?(style?.marker??'- ')+(style?.task??'')+label:'## '+label
+  const kind=heading||!last?'heading':'listItem'
+  const patch:SourcePatch={start:map.source.length,end:map.source.length,expected:'',text:eol+eol+line+eol}
+  try{
+    const markdown=applySourcePatches(map.source,[patch]),next=buildNodeSourceMap(markdown,map.revision+1)
+    const byPath=new Map(next.nodes.map(n=>[pathKey(n.path),n])),remap=new Map<string,string>()
+    if(!next.gfm||next.nodes.length!==map.nodes.length+1)return error('structure-changed','Không thể giữ cấu trúc khi thêm node cấp tài liệu.')
+    for(const old of map.nodes){
+      const node=byPath.get(pathKey(old.path))
+      if(!node||node.kind!==old.kind||node.rawLabel!==old.rawLabel||node.alias!==old.alias||!same(node.semantic,old.semantic)||node.children.length!==old.children.length+(old.ref.id===root.ref.id?1:0))
+        return error('structure-changed','Không thể giữ nguyên nội dung hoặc ghi chú.')
+      remap.set(old.ref.id,node.ref.id)
+    }
+    const selected=byPath.get(pathKey([root.children.length]))
+    if(!selected?.label||selected.kind!==kind||selected.rawLabel!==label||selected.children.length)return error('structure-changed','Tên node tạo cấu trúc Markdown khác.')
+    return {ok:true,markdown,patches:[patch],map:next,selection:selected.ref,remap}
+  }catch(cause){return error('invalid-patch',String(cause))}
+}
+
 /** Build expected path correspondence before mutating. Validate every
  * surviving node's semantic content, data and notes after reparsing. */
 export function editNodeStructure(snapshot: NodeSourceMap, current: string, revision: number,
@@ -142,7 +174,8 @@ export function editNodeStructure(snapshot: NodeSourceMap, current: string, revi
   if (snapshot.source !== current || snapshot.revision !== revision || ref.revision !== revision)
     return error('stale-revision', 'Draft changed; select the node again')
   const target = snapshot.byId.get(ref.id)
-  if (!target?.label || !target.source || !target.ast)
+  if(target?.kind==='root'&&target.ref.id===snapshot.rootId&&command.kind==='addChild')return appendDocumentChild(snapshot,command.label)
+  if (!target?.source || !target.ast || (!target.label && !(target.kind==='heading'&&(command.kind==='addChild'||command.kind==='addSibling'))))
     return error('unsupported-node', target?.reason ?? 'Node has no verified source')
   if (revision === Number.MAX_SAFE_INTEGER) return error('revision-limit', 'Draft revision exhausted')
   const owned = ownedRange(snapshot, target)

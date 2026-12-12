@@ -21,6 +21,33 @@ export function connectionPorts(rect:Rect,view:Rect,compact:boolean):Point[]{
   if(rect.width<minimum)return visible.filter(p=>p===points[2]||p===points[3])
   return visible
 }
+/** Deepest common ancestor, including the single-source node itself. */
+export function commonParent(map:NodeSourceMap,ids:readonly string[]):string{
+  if(!ids.length)throw Error('Chưa chọn node nguồn.')
+  const paths=ids.map(id=>{const n=map.byId.get(id);if(!n)throw Error('Node nguồn đã đổi.');return n.path})
+  const prefix=[...paths[0]!]
+  for(const path of paths)while(prefix.length&&!prefix.every((v,i)=>path[i]===v))prefix.pop()
+  return map.nodes.find(n=>n.path.length===prefix.length&&n.path.every((v,i)=>prefix[i]===v))?.ref.id??map.rootId
+}
+export function createResultNode(map:NodeSourceMap,ids:readonly string[],label:string){
+  // Try closest parent first. Mixed Markdown may not support append-child
+  // at the requested depth. The existing guarded command proves each candidate.
+  let parent=map.byId.get(commonParent(map,ids))
+  let reason=''
+  while(parent){
+    const result=executeNodeCommand(map,map.source,map.revision,parent.ref,{kind:'addChild',label})
+    if(result.ok)return result
+    reason=result.message
+    // A root-level sibling is a useful fallback for mixed heading/list trees.
+    const last=map.byId.get(parent.children.at(-1)??'')
+    if(last){
+      const sibling=executeNodeCommand(map,map.source,map.revision,last.ref,{kind:'addSibling',label})
+      if(sibling.ok)return sibling
+    }
+    parent=parent.parentId?map.byId.get(parent.parentId):undefined
+  }
+  throw Error('Không thể tạo node mà vẫn giữ nguyên cấu trúc Markdown: '+reason)
+}
 export function toggleSelected(ids:readonly string[],id:string):string[]{
   return ids.includes(id)?ids.filter(x=>x!==id):[...ids,id]
 }
@@ -34,12 +61,9 @@ export function connectNodes(map:NodeSourceMap,request:ConnectRequest,folded:rea
   if(state.warning)throw Error(state.warning)
   let current=map,target:string,sources=ids,frame:EditFrame={source:map.source,folded}
   if('label' in request){
-    const root=map.byId.get(map.rootId)
-    if(!root?.label)throw Error('Node gốc không hỗ trợ tạo nhánh kết quả; hãy tạo node đích trước.')
     const label=request.label.trim()
     if(!label)throw Error('Nhập tên node kết quả.')
-    const result=executeNodeCommand(map,map.source,map.revision,root.ref,{kind:'addChild',label})
-    if(!result.ok)throw Error(result.message)
+    const result=createResultNode(map,ids,label)
     frame=frameForCommand(result,folded)
     frame.source=remapRelations(map,result)
     target=result.selection.id
