@@ -15,3 +15,5 @@ Do not claim live acceptance or automatic paired rename/move/delete. Keep the ex
 Owner reports `Không thể lưu cấu hình: File đã thay đổi..` after moving map. Exact string is legacy timestamp preflight, not proof of external content change. Introduce per-open legacy baseline and full-content verification for timestamp-only changes, bounded safe CAS retry, sidecar equivalent; CI/live verification pending.
 
 P15 extends dirty/edit reporting to Better Sidebar, protects pending state, compares active pair on host reload/own-save echoes, explicit UUID recovery and pair convergence save/reopen. Existing storage contract (Markdown + one JSON, legacy explicit migration, Native read-only export) unchanged. No actual host acceptance claimed.
+
+P16: pair creation creates both files; source snapshots checked before copy; scoped pair/orphan inspection; confirmed zero-byte JSON repair; post-config-write MD race guard and beforeunload protection. Core tests passed CI 48921004955 and 48921296736. Atomic paired move/rename/delete remains blocked by public host APIs; no automatic third file or guessed relationship recovery. Actual host lifecycle acceptance remains pending.

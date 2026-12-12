@@ -112,7 +112,10 @@ try{
       await page.mouse.move(area.right,area.bottom,{steps:12})
       await page.mouse.up()
       const port=page.getByRole('button',{name:'Kéo để hội tụ 3 node',exact:true}).first()
-      await port.waitFor()
+      try{await port.waitFor()}catch(error){
+        console.error('Convergence selection diagnostic',await page.evaluate(()=>({multi:document.querySelector('[aria-label="Chọn nhiều node để hội tụ"]')?.textContent,marquee:document.querySelector('[aria-label="Kéo vùng chọn"]')?.getAttribute('aria-pressed'),ports:[...document.querySelectorAll('.dsh-mm-connect-port')].map(e=>({title:e.getAttribute('aria-label'),rect:e.getBoundingClientRect().toJSON()})),group:document.querySelector('[aria-label="Thao tác nhóm"]')?.textContent,rects:document.querySelector('markmap-view')?.mm?.tree?.children.map(n=>({id:n.id,rect:document.querySelector('markmap-view').mm.screenRect(n.id)}))})))
+        throw error
+      }
       const from=await port.boundingBox()
       const to=await page.evaluate(()=>{
         const el=document.querySelector('markmap-view'),mm=el.mm,b=el.getBoundingClientRect()
