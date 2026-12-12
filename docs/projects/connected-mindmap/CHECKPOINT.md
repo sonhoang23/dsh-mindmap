@@ -74,3 +74,16 @@ CI 48924215624: 192/192 core and package check passed; desktop pair reopen, rela
 
 
 P16–P19 follow-up: CI [48923963701](https://github.com/sonhoang23/dsh-mindmap/actions/runs/48923963701) passed 192/192 plus desktop pointer convergence/CRUD/undo/redo, portable pair export/reopen/import, Fit, simulated touch rename and simulated Better Sidebar CAS save/reopen/conflict draft retention. CI 48924215624 and 48924421542 passed core/package and desktop graph overlay Fit; render observations (101/1001/1501 nodes) 40/283/357 ms on the latter run, not device benchmarks. Extended mobile touch drag opened result form but confirmation did not submit; d1e9623 explicitly activates button/Enter, preserving IME guard. Extended verification and actual DSH/device acceptance remain separate. Bounded scan, safe pair copy and backup restoration are implemented; no atomic destructive lifecycle via public Better Sidebar v0.32.1 API. No stable release.
+
+
+Final follow-up: f5132f8 adds bounded primary-touch pointer-release activation to the result form; click and Enter remain supported. Generated lib verified by isolated CI [48924849323](https://github.com/sonhoang23/dsh-mindmap/actions/runs/48924849323), generated commit cca1d72704e46684c3ef51e109a290a75b9846df; every non-lib blob matches main except temporary build workflow. Only lib copied; main permissions unchanged. CI 48924834489 conclusion: failure. 2026-12-12T03:23:59.3991932Z       Tests  192 passed (192)
+2026-12-12T03:24:29.0809768Z Browser desktop CRUD, undo/redo, pointer convergence, and two-file export passed
+2026-12-12T03:24:29.2484306Z Browser portable pair reopen/import and desktop Fit passed
+2026-12-12T03:24:29.2820864Z Browser connected graph relation overlay fits viewport
+2026-12-12T03:24:29.3294853Z Browser render sample {"nodes":101,"ms":44}
+2026-12-12T03:24:29.6764311Z Browser render sample {"nodes":1001,"ms":348}
+2026-12-12T03:24:30.0923474Z Browser render sample {"nodes":1501,"ms":415}
+2026-12-12T03:24:30.0931614Z Browser desktop native fixture passed
+2026-12-12T03:24:43.8555285Z locator.tap: Timeout 12000ms exceeded.
+2026-12-12T03:24:43.8569077Z   name: 'TimeoutError'
+Actual DSH/physical device acceptance and atomic destructive lifecycle remain pending; no stable release.
