@@ -1,5 +1,5 @@
 import {describe,expect,it} from 'vitest'
-import {PairStore,migratePair} from '../src/client/sidecar-store.ts'
+import {PairStore,migratePair,recoverEmptySidecar} from '../src/client/sidecar-store.ts'
 import type {PairIO,VersionedText} from '../src/client/sidecar-store.ts'
 import {editCleanMarkdown,parseSidecar,selectSidecar,sourceFingerprint} from '../src/client/sidecar.ts'
 import {buildNodeSourceMap} from '../src/client/node-source-map.ts'
@@ -103,4 +103,31 @@ it('reopens convergence with clean Markdown and stable UUIDs',async()=>{
   expect(store.matchesDisk(m.md(),m.side())).toBe(true)
   const reopened=new PairStore(m.io,m.md(),m.side())
   expect(readRelations(reopened.content,buildNodeSourceMap(reopened.content,0)).links).toEqual(edges)
+})
+
+describe('P16 explicit interrupted-create repair',()=>{
+  it('repairs only an empty companion and leaves Markdown byte-for-byte intact',async()=>{
+    const m=memory(),side=await m.io.createSidecar()
+    await recoverEmptySidecar(m.io,m.md(),side)
+    expect(m.md().content).toBe(body)
+    expect(parseSidecar(m.side()!.content).current.fingerprint).toBe(sourceFingerprint(body))
+    expect(m.calls).toEqual(['create','json'])
+  })
+  it('refuses external Markdown or companion changes without a write',async()=>{
+    for(const change of ['externalMD','externalSide'] as const){
+      const m=memory(),md=m.md(),side=await m.io.createSidecar()
+      m[change]()
+      await expect(recoverEmptySidecar(m.io,md,side)).rejects.toThrow()
+      expect(m.calls).toEqual(['create'])
+    }
+  })
+  it('refuses legacy inline Markdown and nonempty JSON',async()=>{
+    const legacy=memory('---\nmarkmap: true\n---\n'+body)
+    const empty=await legacy.io.createSidecar()
+    await expect(recoverEmptySidecar(legacy.io,legacy.md(),empty)).rejects.toThrow()
+    const m=memory(),store=new PairStore(m.io,m.md())
+    await store.persist({markmap:{layout:'tree'}},1)
+    await expect(recoverEmptySidecar(m.io,m.md(),m.side()!)).rejects.toThrow()
+    expect(m.calls).toEqual(['create','json'])
+  })
 })

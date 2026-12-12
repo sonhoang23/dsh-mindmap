@@ -21,3 +21,6 @@ Owner approved ports, connection drag, inline result creation, multi-select, edg
 
 ## P15 — usability and reliability
 Owner approved after failed real-world convergence. See [P15 plan](P15-RELIABILITY.md).
+
+## P16–P19 — lifecycle, acceptance, layout and release
+See [execution plan and acceptance gates](P16-P19.md).
