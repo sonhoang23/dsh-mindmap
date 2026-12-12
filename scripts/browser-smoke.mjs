@@ -97,26 +97,48 @@ try{
       // node toolbars can overlap another branch after undo/redo.
       await page.getByRole('combobox',{name:'Bố cục sơ đồ',exact:true}).selectOption('tree')
       await page.getByRole('button',{name:'Kéo vùng chọn',exact:true}).click()
+      // Layout switches animate Fit. Compute pointer coordinates only once
+      // the actual screen rectangles have settled, not on the first frame.
+      await page.evaluate(async()=>{
+        const mm=document.querySelector('markmap-view').mm
+        let prior='',stable=0
+        const deadline=performance.now()+5000
+        while(performance.now()<deadline){
+          await new Promise(r=>setTimeout(r,60))
+          const next=JSON.stringify(mm.tree.children.map(n=>mm.screenRect(n.id)))
+          stable=next===prior?stable+1:0;prior=next
+          if(stable>=8)return
+        }
+        throw Error('Layout did not settle')
+      })
       const area=await page.waitForFunction(()=>{
         const el=document.querySelector('markmap-view'),mm=el.mm
         const root=mm.screenRect(mm.tree.id),rs=mm.tree.children.map(n=>mm.screenRect(n.id))
         if(rs.length!==3||!root||rs.some(r=>!r))return false
-        const x=Math.min(...rs.map(r=>r.x))-3,y=Math.min(...rs.map(r=>r.y))-3
-        const right=Math.max(...rs.map(r=>r.x+r.width))+3,bottom=Math.max(...rs.map(r=>r.y+r.height))+3
+        const x=Math.floor(Math.min(...rs.map(r=>r.x)))-8,y=Math.floor(Math.min(...rs.map(r=>r.y)))-8
+        const right=Math.ceil(Math.max(...rs.map(r=>r.x+r.width)))+8,bottom=Math.ceil(Math.max(...rs.map(r=>r.y+r.height)))+8
         const start=document.elementFromPoint(x,y)
         if(x<=root.x+root.width||!start?.classList.contains('dsh-mm-marquee-layer'))return false
         return {x,y,right,bottom}
       }).then(h=>h.jsonValue())
+      console.log('Settled marquee area',JSON.stringify(area))
       await page.mouse.move(area.x,area.y)
       await page.mouse.down()
       await page.mouse.move(area.right,area.bottom,{steps:12})
       await page.mouse.up()
       const port=page.getByRole('button',{name:'Kéo để hội tụ 3 node',exact:true}).first()
       try{await port.waitFor()}catch(error){
-        console.error('Convergence selection diagnostic',await page.evaluate(()=>({multi:document.querySelector('[aria-label="Chọn nhiều node để hội tụ"]')?.textContent,marquee:document.querySelector('[aria-label="Kéo vùng chọn"]')?.getAttribute('aria-pressed'),ports:[...document.querySelectorAll('.dsh-mm-connect-port')].map(e=>({title:e.getAttribute('aria-label'),rect:e.getBoundingClientRect().toJSON()})),group:document.querySelector('[aria-label="Thao tác nhóm"]')?.textContent,rects:document.querySelector('markmap-view')?.mm?.tree?.children.map(n=>({id:n.id,rect:document.querySelector('markmap-view').mm.screenRect(n.id)}))})))
+        console.error('Convergence selection diagnostic',JSON.stringify(await page.evaluate(()=>({multi:document.querySelector('[aria-label="Chọn nhiều node để hội tụ"]')?.textContent,marquee:document.querySelector('[aria-label="Kéo vùng chọn"]')?.getAttribute('aria-pressed'),ports:[...document.querySelectorAll('.dsh-mm-connect-port')].map(e=>({title:e.getAttribute('aria-label'),rect:e.getBoundingClientRect().toJSON()})),group:document.querySelector('[aria-label="Thao tác nhóm"]')?.textContent,rects:document.querySelector('markmap-view')?.mm?.tree?.children.map(n=>({id:n.id,rect:document.querySelector('markmap-view').mm.screenRect(n.id)}))}))))
         throw error
       }
-      const from=await port.boundingBox()
+      // Select a reachable port, not a port overlapped by the group toolbar.
+      const from=await page.waitForFunction(()=>{
+        for(const e of document.querySelectorAll('[aria-label="Kéo để hội tụ 3 node"]')){
+          const b=e.getBoundingClientRect(),x=b.x+b.width/2,y=b.y+b.height/2
+          if(e.contains(document.elementFromPoint(x,y)))return b.toJSON()
+        }
+        return false
+      }).then(h=>h.jsonValue())
       const to=await page.evaluate(()=>{
         const el=document.querySelector('markmap-view'),mm=el.mm,b=el.getBoundingClientRect()
         for(const y of [.35,.65,.5,.8])for(const x of [.2,.8,.3,.7,.5]){

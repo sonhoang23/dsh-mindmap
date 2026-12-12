@@ -1,7 +1,7 @@
 /** Optional Better Sidebar integration; native code does not depend on this service. */
 import { createElement as h, useEffect, useState, useCallback,useRef } from 'react'
-import { sidecarPath,hasInlineMindmap,parseSidecar,sourceFingerprint,splitMindmap,serializeSidecar,selectSidecar,hydrateSidecar } from './sidecar.ts'
-import { PairStore,migratePair,recoverEmptySidecar } from './sidecar-store.ts'
+import { sidecarPath,companionCandidates,hasInlineMindmap,parseSidecar,sourceFingerprint,splitMindmap,serializeSidecar,selectSidecar,hydrateSidecar } from './sidecar.ts'
+import { PairStore,migratePair,recoverEmptySidecar,restoreSidecarBackup } from './sidecar-store.ts'
 import { LegacyStore,verifyText } from './versioned-save.ts'
 import type { PairIO,VersionedText } from './sidecar-store.ts'
 import type { Context } from '@deepseek-ai/cordis'
@@ -366,7 +366,7 @@ export function registerSidebar(service: BetterSidebarService): () => void {
 
       disposers.push(service.registerFileAction({
         id:'dsh-mindmap:inspect-pair',label:'Kiểm tra / khôi phục JSON Mindmap',order:43,
-        when:row=>!row.isDir&&Boolean(row.sessionId)&&/\.mindmap\.md$/i.test(row.path),
+        when:row=>!row.isDir&&Boolean(row.sessionId)&&/\.mindmap\.(md|markdown)$/i.test(row.path),
         run:async row=>{
           if(!row.sessionId)return
           const io=pairIO(service,{sessionId:row.sessionId},row.path)
@@ -389,15 +389,36 @@ export function registerSidebar(service: BetterSidebarService): () => void {
         when:row=>!row.isDir&&Boolean(row.sessionId)&&/\.mindmap\.json$/i.test(row.path),
         run:async row=>{
           if(!row.sessionId)return
-          const scope={sessionId:row.sessionId},stem=row.path.slice(0,-'.mindmap.json'.length)
+          const scope={sessionId:row.sessionId}
           // A plain Markdown companion and a compound suffix may be ambiguous.
-          const candidates=[stem+'.mindmap.md',...(/\.(md|markdown)$/i.test(stem)?[stem]:[])]
+          const candidates=companionCandidates(row.path)
           const matches:string[]=[]
           for(const path of candidates)if(await readCompanion(service,scope,path))matches.push(path)
           window.alert(matches.length?'Markdown có thể đi kèm:\n'+matches.join('\n')+'\nKhông tự ghép hoặc di chuyển file.':'Không tìm thấy Markdown đi kèm theo quy ước tên. Giữ JSON để phục hồi thủ công; không tự xóa.')
         }
       }))
 
+    disposers.push(service.registerFileAction({
+        id:'dsh-mindmap:restore-backup',label:'Khôi phục JSON từ bản sao',order:45,
+        when:row=>!row.isDir&&Boolean(row.sessionId)&&isMarkdownPath(row.path),
+        run:async row=>{
+          if(!row.sessionId)return
+          const scope={sessionId:row.sessionId},io=pairIO(service,scope,row.path)
+          const md=await io.readMarkdown(),side=await io.readSidecar()
+          if(side&&side.content!=='')throw Error('JSON đã có dữ liệu; không ghi đè.')
+          const name=window.prompt('Tên file JSON bản sao trong cùng thư mục (không ghi đè file có dữ liệu)')
+          if(name===null)return
+          const trimmed=name.trim()
+          if(!trimmed||!/^.+\.json$/i.test(trimmed)||/[\\/:*?"<>|]/.test(trimmed))throw Error('Chỉ nhập tên file JSON trong cùng thư mục.')
+          const backupPath=joinPath(splitPath(row.path).dir,trimmed)
+          const backup=await readVersioned(service,scope,backupPath)
+          const selected=selectSidecar(parseSidecar(backup.content),md.content)
+          if(selected.changed)throw Error('Bản sao JSON không khớp Markdown.')
+          if(!window.confirm('Khôi phục cấu hình từ '+trimmed+' vào cặp Mindmap hiện tại? Không sửa Markdown hoặc bản sao.'))return
+          await restoreSidecarBackup(io,md,backup.content,side)
+          window.alert('Đã khôi phục JSON; mở lại Mindmap để kiểm tra.')
+        }
+      }))
     disposers.push(service.registerTabAction({
         id: 'dsh-mindmap:view-tab',
         label: 'Mindmap',

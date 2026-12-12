@@ -91,3 +91,12 @@ export function editCleanMarkdown(virtual:string,markdown:string):string{
 export function stageSidecar(current:SidecarRecord,next:SidecarRecord):SidecarFile{
   return current.fingerprint===next.fingerprint?{version:1,current:next}:{version:1,current,pending:next}
 }
+
+/** Invert the naming convention without guessing a unique source. Compound
+ * .md and arbitrary .md/.markdown use different companion naming rules. */
+export function companionCandidates(jsonPath:string):string[]{
+  if(!/\.mindmap\.json$/i.test(jsonPath))return []
+  const stem=jsonPath.slice(0,-'.mindmap.json'.length)
+  const compound=jsonPath.slice(0,-'.json'.length)+'.md'
+  return [...new Set([compound,...(/\.(md|markdown)$/i.test(stem)?[stem]:[])])]
+}

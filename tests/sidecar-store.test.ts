@@ -1,7 +1,7 @@
 import {describe,expect,it} from 'vitest'
-import {PairStore,migratePair,recoverEmptySidecar} from '../src/client/sidecar-store.ts'
+import {PairStore,migratePair,recoverEmptySidecar,restoreSidecarBackup} from '../src/client/sidecar-store.ts'
 import type {PairIO,VersionedText} from '../src/client/sidecar-store.ts'
-import {editCleanMarkdown,parseSidecar,selectSidecar,sourceFingerprint} from '../src/client/sidecar.ts'
+import {editCleanMarkdown,parseSidecar,selectSidecar,sourceFingerprint,companionCandidates} from '../src/client/sidecar.ts'
 import {buildNodeSourceMap} from '../src/client/node-source-map.ts'
 import {changeRelation,readRelations,relationDefaults} from '../src/client/relations.ts'
 
@@ -144,4 +144,45 @@ it('does not acknowledge config-only save when Markdown changes during JSON writ
   expect(m.md().content).toContain('external')
   expect(m.calls).not.toContain('md')
   expect(selectSidecar(parseSidecar(m.side()!.content),m.md().content).changed).toBe(true)
+})
+
+describe('P16 backup restoration',()=>{
+  async function backup(){
+    const m=memory(),store=new PairStore(m.io,m.md()),map=buildNodeSourceMap(store.content,0)
+    await store.save(changeRelation(map,{kind:'upsert',from:map.nodes[1]!.ref.id,to:map.nodes[2]!.ref.id,appearance:relationDefaults}),1)
+    return m.side()!.content
+  }
+  it('restores missing or interrupted empty companion, preserving UUIDs and Markdown',async()=>{
+    const json=await backup()
+    for(const empty of [false,true]){
+      const m=memory(),side=empty?await m.io.createSidecar():undefined
+      await restoreSidecarBackup(m.io,m.md(),json,side)
+      expect(parseSidecar(m.side()!.content)).toEqual(parseSidecar(json))
+      expect(m.md().content).toBe(body)
+      expect(m.calls).toEqual(['create','json'])
+    }
+  })
+  it('refuses stale backup, malformed backup, existing JSON and changed MD before any write',async()=>{
+    const json=await backup()
+    for(const mode of ['stale','malformed','existing','changed'] as const){
+      const m=memory(mode==='stale'?body+'## Different\n':body),md=m.md()
+      if(mode==='existing')m.externalSide()
+      if(mode==='changed')m.externalMD()
+      await expect(restoreSidecarBackup(m.io,md,mode==='malformed'?'{}':json,m.side())).rejects.toThrow()
+      expect(m.calls).toEqual([])
+    }
+  })
+  it('rejects another writer creating the missing companion during confirmation',async()=>{
+    const json=await backup(),m=memory()
+    m.externalSide()
+    await expect(restoreSidecarBackup(m.io,m.md(),json)).rejects.toThrow('thay đổi')
+    expect(m.calls).toEqual([])
+  })
+  it('keeps ambiguous companion names as candidates and preserves compound suffix case',()=>{
+    expect(companionCandidates('dir/A.mindmap.json')).toEqual(['dir/A.mindmap.md'])
+    expect(companionCandidates('dir/A.MINDMAP.json')).toEqual(['dir/A.MINDMAP.md'])
+    expect(companionCandidates('dir/A.md.mindmap.json')).toEqual(['dir/A.md.mindmap.md','dir/A.md'])
+    expect(companionCandidates('dir/A.mindmap.markdown.mindmap.json')).toEqual(['dir/A.mindmap.markdown.mindmap.md','dir/A.mindmap.markdown'])
+    expect(companionCandidates('dir/A.json')).toEqual([])
+  })
 })

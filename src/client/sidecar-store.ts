@@ -123,3 +123,23 @@ export async function recoverEmptySidecar(io:PairIO,md:VersionedText,side:Versio
     return io.writeSidecar(text,mtime)
   }},current,serializeSidecar({version:1,current:record}),'JSON')
 }
+
+/** Restore a user-selected backup only when the fingerprint matches the
+ * current clean Markdown. Never replace a nonempty companion, or guess
+ * identity from a stale graph. Only the existing pair is written. */
+export async function restoreSidecarBackup(io:PairIO,md:VersionedText,backup:string,side?:VersionedText):Promise<void>{
+  if(side&&side.content!=='')throw Error('JSON đã có dữ liệu; không ghi đè.')
+  const fresh=verifyText(md,await io.readMarkdown(),'Markdown')
+  if(hasInlineMindmap(fresh.content))throw Error('Markdown có cấu hình inline; cần chuyển đổi trước.')
+  const selected=selectSidecar(parseSidecar(backup),fresh.content)
+  if(selected.changed)throw Error('Bản sao JSON không khớp Markdown hiện tại.')
+  const actual=await io.readSidecar()
+  if(!equal(actual,side))throw Error('JSON có nội dung thay đổi bên ngoài; nạp lại trước khi khôi phục.')
+  const created=actual??await io.createSidecar()
+  if(created.content!=='')throw Error('JSON đã có dữ liệu; không ghi đè.')
+  await writeVerified({read:async()=>{const v=await io.readSidecar();if(!v)throw Error('JSON đã bị xóa.');return v},write:async(text,mtime)=>{
+    verifyText(fresh,await io.readMarkdown(),'Markdown')
+    return io.writeSidecar(text,mtime)
+  }},created,serializeSidecar({version:1,current:selected.record}),'JSON')
+  verifyText(fresh,await io.readMarkdown(),'Markdown')
+}
