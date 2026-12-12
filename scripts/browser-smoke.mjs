@@ -272,7 +272,7 @@ try{
       // its actual downloaded JSON through the public file picker.
       await page.evaluate(body=>window.mountNative(body,'reopened.mindmap.md'),exported)
       await page.waitForFunction(()=>document.querySelector('markmap-view')?.markdown?.includes('Result from three')&&!document.querySelector('.dsh-mm-relation-overlay'))
-      await page.getByRole('button',{name:'Tùy chỉnh',exact:true}).click()
+      await page.getByRole('button',{name:'Tùy chọn sơ đồ',exact:true}).click()
       const [chooser]=await Promise.all([page.waitForEvent('filechooser'),page.getByRole('button',{name:'Nhập JSON cấu hình',exact:true}).click()])
       await chooser.setFiles(await json.path())
       await page.waitForFunction(()=>document.querySelectorAll('.dsh-mm-relation-overlay > g > g').length===3)
