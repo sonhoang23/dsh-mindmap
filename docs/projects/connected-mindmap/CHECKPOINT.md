@@ -87,3 +87,18 @@ Final follow-up: f5132f8 adds bounded primary-touch pointer-release activation t
 2026-12-12T03:24:43.8555285Z locator.tap: Timeout 12000ms exceeded.
 2026-12-12T03:24:43.8569077Z   name: 'TimeoutError'
 Actual DSH/physical device acceptance and atomic destructive lifecycle remain pending; no stable release.
+
+
+Latest: CI 48924834489 reached successful mobile touch result creation with one edge; Undo was blocked by passive storage notice. 4b6a08e fixes notice stacking/pointer interception. Generated lib verified by isolated CI [48925042721](https://github.com/sonhoang23/dsh-mindmap/actions/runs/48925042721), generated commit f43764473488a233750811e15c7221bacc32451a; non-lib source matches except temporary workflow. CI 48925023696 conclusion: success. 2026-12-12T03:25:59.8255385Z       Tests  192 passed (192)
+2026-12-12T03:26:30.7908245Z Browser desktop CRUD, undo/redo, pointer convergence, and two-file export passed
+2026-12-12T03:26:30.9591846Z Browser portable pair reopen/import and desktop Fit passed
+2026-12-12T03:26:31.0096015Z Browser connected graph relation overlay fits viewport
+2026-12-12T03:26:31.0648368Z Browser render sample {"nodes":101,"ms":54}
+2026-12-12T03:26:31.4500985Z Browser render sample {"nodes":1001,"ms":384}
+2026-12-12T03:26:31.9019878Z Browser render sample {"nodes":1501,"ms":453}
+2026-12-12T03:26:31.9041720Z Browser desktop native fixture passed
+2026-12-12T03:26:33.7336772Z Browser mobile touch port drag, create and undo passed
+2026-12-12T03:26:33.7337947Z Browser mobile touch viewport native fixture passed
+2026-12-12T03:26:34.1838967Z Browser simulated Better Sidebar pair copy, backup restoration and read-only subtree scan passed
+2026-12-12T03:26:36.0508490Z Browser simulated Better Sidebar save, reopen and conflict draft protection passed
+No physical-device acceptance or stable release; paired destructive lifecycle remains blocked.
