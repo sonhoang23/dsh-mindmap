@@ -174,3 +174,5 @@ Kéo cổng xanh ra vùng trống, nhập tên kết quả. Một nguồn tạo 
 Better Sidebar tạo đủ cặp tệp, kiểm tra tệp đi kèm và cho phép khôi phục JSON rỗng có xác nhận. Không tự xóa file mồ côi hoặc ghi đè cấu hình có dữ liệu. Đổi tên, di chuyển và xóa cả hai tệp thủ công cho tới khi API host hỗ trợ.
 
 Fit tính cả đường nối và nhãn đang hiển thị; xếp hạng graph dùng thứ tự topo ban đầu và kiểm tra chu trình bằng chỉ số. Định tuyến theo heuristic; chưa nghiệm thu thiết bị thực tế.
+
+- Chọn **Quét cặp Mindmap trong thư mục** để kiểm tra tên cặp tệp trong thư mục và thư mục con (giới hạn lượt quét, chỉ đọc tên, bỏ qua liên kết mềm, báo kết quả không đầy đủ). **Khôi phục JSON từ bản sao** chỉ khôi phục bản sao khớp MD vào JSON thiếu/rỗng, không ghi đè dữ liệu.

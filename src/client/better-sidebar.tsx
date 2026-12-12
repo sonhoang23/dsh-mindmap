@@ -1,6 +1,8 @@
 /** Optional Better Sidebar integration; native code does not depend on this service. */
 import { createElement as h, useEffect, useState, useCallback,useRef } from 'react'
 import { sidecarPath,companionCandidates,hasInlineMindmap,parseSidecar,sourceFingerprint,splitMindmap,serializeSidecar,selectSidecar,hydrateSidecar } from './sidecar.ts'
+import { scanPairNames } from './pair-scan.ts'
+import type { PairListing } from './pair-scan.ts'
 import { PairStore,migratePair,recoverEmptySidecar,restoreSidecarBackup } from './sidecar-store.ts'
 import { LegacyStore,verifyText } from './versioned-save.ts'
 import type { PairIO,VersionedText } from './sidecar-store.ts'
@@ -417,6 +419,25 @@ export function registerSidebar(service: BetterSidebarService): () => void {
           if(!window.confirm('Khôi phục cấu hình từ '+trimmed+' vào cặp Mindmap hiện tại? Không sửa Markdown hoặc bản sao.'))return
           await restoreSidecarBackup(io,md,backup.content,side)
           window.alert('Đã khôi phục JSON; mở lại Mindmap để kiểm tra.')
+        }
+      }))
+    disposers.push(service.registerFileAction({
+        id:'dsh-mindmap:scan-pairs',label:'Quét cặp Mindmap trong thư mục',order:46,dirs:true,
+        when:row=>row.isDir&&Boolean(row.sessionId),
+        run:async row=>{
+          if(!row.sessionId)return
+          const scope={sessionId:row.sessionId}
+          if(!window.confirm('Quét tên các file Mindmap trong thư mục đã chọn và các thư mục con? Không đọc nội dung hoặc sửa file.'))return
+          const report=await scanPairNames(row.path,async path=>{
+            const response=await fetch(service.hostRouteUrl('sidebar/api/fs.tree'),{
+              method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify(routePayload(scope,path))
+            })
+            return readEnvelope<PairListing>(response)
+          })
+          const labels={missing:'Chưa có JSON (có thể chưa từng lưu)',orphan:'JSON không thấy MD',ambiguous:'Tên cặp chưa rõ'}
+          const lines=report.issues.slice(0,25).map(i=>labels[i.kind]+': '+i.path)
+          const omitted=report.issues.length-lines.length
+          window.alert(['Đã kiểm tra '+report.directories+' thư mục, '+report.files+' file.',report.incomplete?'Kết quả KHÔNG đầy đủ: giới hạn quét, liên kết mềm hoặc lỗi đọc.':'Danh sách tên đầy đủ trong phạm vi quét.',report.skippedLinks?'Bỏ qua '+report.skippedLinks+' liên kết mềm/lỗi.':'',report.issues.length+' trường hợp cần kiểm tra thủ công.',...lines,omitted?'Còn '+omitted+' trường hợp chưa hiển thị; quét thư mục con.':'',...report.errors.slice(0,3),'Không xóa hoặc thay đổi file nào.'].filter(Boolean).join('\n'))
         }
       }))
     disposers.push(service.registerTabAction({

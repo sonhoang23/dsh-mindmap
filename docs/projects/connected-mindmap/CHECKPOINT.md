@@ -59,3 +59,5 @@ P18 initial CI 48921583144 passed 180/180 and desktop/touch baseline; benchmark 
 - Next: reproduce three-source selection/port failure with per-step selection count and screen geometry; then verify convergence, pair export/import, touch drag and actual DSH acceptance. Record exact host/device and outcomes. See [P16-P19](P16-P19.md).
 
 Follow-up: CI 48922415952 diagnostic reports exactly two selected sources after marquee (three renderer children). Stabilize browser layout after animated Fit before measuring pointer coordinates; keep assertion for three sources. Add explicit fingerprint-matching backup restoration for missing/empty JSON and candidate-name correction; core/browser CI pending. No destructive lifecycle actions.
+
+Checked Better Sidebar v0.32.1 external-plugin-guide §6 and api.ts/fs-operations.ts: fs.tree is supported; fs.rename/fs.remove only operate on one path without CAS, host root containment removed. Add bounded selected-subtree name scan, no symlink traversal/content read/write. Automatic pair destructive lifecycle remains explicitly blocked. Core tests authored, CI pending.

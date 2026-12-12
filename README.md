@@ -178,3 +178,5 @@ Drag a selected node/group's blue port into blank space and type the result. A s
 Better Sidebar can create a complete pair, inspect companion candidates and explicitly repair an empty JSON. It never auto-deletes orphan files or overwrites nonempty configuration. Rename/move/delete both files manually until supported host lifecycle APIs are verified.
 
 Fit includes visible relation curves and labels; graph ranking uses an initial topological fast path and indexed cycle walks. Routing is heuristic; actual browser/device acceptance remains pending.
+
+- Use **Quét cặp Mindmap trong thư mục** on a folder to scan pair names in that subtree (bounded, read-only, skips symlinks, reports partial scans). **Khôi phục JSON từ bản sao** restores a matching backup into a missing/empty companion; never overwrites nonempty JSON.
