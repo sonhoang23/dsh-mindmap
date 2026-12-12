@@ -2,11 +2,12 @@ import {createElement as h,useEffect,useRef,useState} from 'react'
 import type {NodeSourceMap} from './node-source-map.ts'
 import type {ResolvedRelation,RelationAppearance} from './relations.ts'
 import type {ConnectionGesture} from './direct-relations.ts'
-import {relationGeometry,curvePath,relationLanes} from './relation-geometry.ts'
+import {relationGeometries,curvePath} from './relation-geometry.ts'
 import type {Point,Rect,RelationGeometry} from './relation-geometry.ts'
 import {intersects,placeOverlay} from './editor-geometry.ts'
 import {connectionPorts,gestureMoved} from './direct-relations.ts'
-type Engine={screenRect(id:string):Rect|undefined;transform:{k:number};on(event:'zoom'|'fold',listener:()=>void):()=>void}
+import type { RenderResult } from '@markmap/render'
+type Engine={result?:RenderResult;screenRect(id:string):Rect|undefined;transform:{k:number};on(event:'zoom'|'fold',listener:()=>void):()=>void}
 type ElementRef={current:(HTMLElement&{mm?:Engine})|null}
 export type ConnectionDrop={kind:'node';id:string;rect:Rect}|{kind:'empty'}|{kind:'invalid'}
 type Props={
@@ -69,7 +70,6 @@ export function DirectRelationUI(p:Props){
   useEffect(()=>{
     const el=p.elementRef.current,mm=el?.mm
     if(!el||!mm)return
-    const lanes=relationLanes(p.links)
     let raf=0,until=0
     const refresh=()=>{
       raf=0
@@ -84,9 +84,11 @@ export function DirectRelationUI(p:Props){
         const a=local(p.edge.source),b=local(p.edge.target),k=mm.transform.k
         if(a&&b&&Number.isFinite(k)&&k>0){
           const world=(r:Rect)=>({x:r.x/k,y:r.y/k,width:r.width/k,height:r.height/k})
-          const g=relationGeometry(world(a),world(b),p.edge,lanes.get(p.edge.id))
+          const rectFor=(id:string)=>{const r=local(id);return r?world(r):undefined}
+          const obstacles=mm.result?.layout.nodes.flatMap(n=>{const r=rectFor(n.node.id);return r?[r]:[]})??[]
+          const g=relationGeometries(p.links,rectFor,obstacles).get(p.edge.id)
           const scale=(q:Point)=>({x:q.x*k,y:q.y*k})
-          if(g)edge={...g,start:scale(g.start),end:scale(g.end),c1:scale(g.c1),c2:scale(g.c2),label:scale(g.label)}
+          if(g)edge={...g,start:scale(g.start),end:scale(g.end),c1:scale(g.c1),c2:scale(g.c2),label:scale(g.label),points:g.points?.map(scale)}
         }
       }
       const next={view,nodes,edge};setSnapshot(old=>JSON.stringify(old)===JSON.stringify(next)?old:next)
@@ -177,7 +179,7 @@ export function DirectRelationUI(p:Props){
     !frozen&&edge&&p.edge&&!newNode?handle('edge-source',edge.start,{kind:'endpoint',id:p.edge.id,end:'source'},[edge.end],'Kéo đổi node nguồn',true):null,
     !frozen&&edge&&p.edge&&!newNode?handle('edge-target',edge.end,{kind:'endpoint',id:p.edge.id,end:'target'},[edge.start],'Kéo đổi node đích',true):null,
     preview&&endpoint?h('svg',{className:'dsh-mm-connect-preview','aria-hidden':true},
-      ...preview.origins.map((a,i)=>h('path',{key:i,d:'M '+a.x+' '+a.y+' L '+endpoint.x+' '+endpoint.y,stroke:preview.drop.kind==='invalid'?'#dc2626':'#2683eb',strokeWidth:2,strokeDasharray:'6 4',fill:'none'}))):null,
+      ...preview.origins.map((a,i)=>{const right=Math.max(...preview.origins.map(p=>p.x));const trunk=right+(endpoint.x-right)/2;const d=preview.origins.length>1&&endpoint.x>right+24?'M '+a.x+' '+a.y+' H '+trunk+' V '+endpoint.y+' H '+endpoint.x:'M '+a.x+' '+a.y+' L '+endpoint.x+' '+endpoint.y;return h('path',{key:i,d,stroke:preview.drop.kind==='invalid'?'#dc2626':'#2683eb',strokeWidth:2,strokeDasharray:'6 4',fill:'none'})})):null,
     destination?h('div',{className:'dsh-mm-connect-target',style:{left:destination.x,top:destination.y,width:destination.width,height:destination.height}}):null,
     preview?h('div',{className:'dsh-mm-connect-hint',role:'status',style:box(placeOverlay(view,{x:preview.point.x+12,y:preview.point.y+12,width:0,height:0},210,48,'inline'))},preview.drop.kind==='node'?'Thả để nối node':preview.drop.kind==='empty'?'Thả để tạo node mới':'Không thể nối tại đây'):null,
     p.edge&&toolbar&&!preview&&!newNode?h(EdgeToolbar,{key:p.edge.id,edge:p.edge,compact:p.compact,rect:toolbar,disabled:p.busy||!!p.warning,onUpdate:a=>p.onUpdate(p.edge!.id,a),onDelete:()=>p.onDelete(p.edge!.id),onAdvanced:()=>p.onAdvanced(p.edge!.id),onCancel:p.onCancel}):null,

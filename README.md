@@ -182,3 +182,7 @@ Fit includes visible relation curves and labels; graph ranking uses an initial t
 - Use **Quét cặp Mindmap trong thư mục** on a folder to scan pair names in that subtree (bounded, read-only, skips symlinks, reports partial scans). **Khôi phục JSON từ bản sao** restores a matching backup into a missing/empty companion; never overwrites nonempty JSON.
 
 - To copy a saved pair to another folder, select **Chọn cặp Mindmap để sao chép**, then **Dán cặp Mindmap** in the target folder. The source remains untouched; inconsistent source pairs are refused. No destructive move/delete or third workspace file.
+
+### Smart convergence (P20)
+
+Tree layout automatically places a visible multi-source result after its sources while keeping the Markdown hierarchy. Compatible arrows share an orthogonal trunk when unobstructed; other styles and obstructed routes retain independent paths. Two-sided and Org chart keep their own layouts. See [P20](docs/projects/connected-mindmap/P20.md) for limitations and acceptance status.

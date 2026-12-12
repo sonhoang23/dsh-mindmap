@@ -178,3 +178,7 @@ Fit tính cả đường nối và nhãn đang hiển thị; xếp hạng graph 
 - Chọn **Quét cặp Mindmap trong thư mục** để kiểm tra tên cặp tệp trong thư mục và thư mục con (giới hạn lượt quét, chỉ đọc tên, bỏ qua liên kết mềm, báo kết quả không đầy đủ). **Khôi phục JSON từ bản sao** chỉ khôi phục bản sao khớp MD vào JSON thiếu/rỗng, không ghi đè dữ liệu.
 
 - Sao chép sang thư mục khác: chọn **Chọn cặp Mindmap để sao chép** tại file nguồn, rồi **Dán cặp Mindmap** tại thư mục đích. Giữ nguyên cặp nguồn; từ chối cặp không khớp phiên bản. Không tự di chuyển/xóa hoặc thêm file cấu hình thứ ba.
+
+### Hội tụ thông minh (P20)
+
+Trong Tree, node kết quả của nhiều nguồn tự bố trí ở tầng tiếp theo; cấu trúc Markdown không đổi. Các đường cùng kiểu dùng chung trục vuông góc khi không vướng node; đường khác kiểu hoặc bị cản vẫn vẽ riêng. Two-sided và Org chart giữ bố cục riêng. Xem [P20](docs/projects/connected-mindmap/P20.md) về giới hạn và nghiệm thu.

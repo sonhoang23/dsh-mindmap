@@ -183,3 +183,8 @@ A successful build and unit tests do not substitute for a manual DSH Web accepta
 - Benchmark-driven correction: avoid rebuilding the complete topological order for each backwards edge. Extended browser checks remain pending.
 
 - P16 follow-up: restore matching JSON backup into missing/empty companion; bounded read-only subtree pair-name inspection using documented fs.tree; report ambiguous/partial results. No automatic destructive lifecycle.
+
+### P20 — Hybrid convergence (source, verification pending)
+
+- Automatically place convergent target subtrees beyond visible source nodes in Tree mode; preserve underlying Markdown and unrelated branch positions.
+- Share compatible orthogonal convergence paths across live display, selection, Fit and exports; retain independent fallback routes. Add regression coverage; live DSH acceptance and generated bundle refresh pending.
