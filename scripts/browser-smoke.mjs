@@ -93,9 +93,24 @@ try{
       await page.getByRole('button',{name:'Làm lại',exact:true}).click()
       await page.waitForFunction(()=>!document.querySelector('markmap-view')?.markdown?.includes('Temporary sibling'))
       // Select three branches and perform the real pointer drag to blank canvas.
-      await select(0)
-      await page.getByRole('button',{name:'Chọn nhiều node để hội tụ',exact:true}).click()
-      await select(1);await select(2)
+      // Use a deterministic tree layout and actual marquee pointer gesture;
+      // node toolbars can overlap another branch after undo/redo.
+      await page.getByRole('combobox',{name:'Bố cục sơ đồ',exact:true}).selectOption('tree')
+      await page.getByRole('button',{name:'Kéo vùng chọn',exact:true}).click()
+      const area=await page.waitForFunction(()=>{
+        const el=document.querySelector('markmap-view'),mm=el.mm
+        const root=mm.screenRect(mm.tree.id),rs=mm.tree.children.map(n=>mm.screenRect(n.id))
+        if(rs.length!==3||!root||rs.some(r=>!r))return false
+        const x=Math.min(...rs.map(r=>r.x))-3,y=Math.min(...rs.map(r=>r.y))-3
+        const right=Math.max(...rs.map(r=>r.x+r.width))+3,bottom=Math.max(...rs.map(r=>r.y+r.height))+3
+        const start=document.elementFromPoint(x,y)
+        if(x<=root.x+root.width||!start?.classList.contains('dsh-mm-marquee-layer'))return false
+        return {x,y,right,bottom}
+      }).then(h=>h.jsonValue())
+      await page.mouse.move(area.x,area.y)
+      await page.mouse.down()
+      await page.mouse.move(area.right,area.bottom,{steps:12})
+      await page.mouse.up()
       const port=page.getByRole('button',{name:'Kéo để hội tụ 3 node',exact:true}).first()
       await port.waitFor()
       const from=await port.boundingBox()
