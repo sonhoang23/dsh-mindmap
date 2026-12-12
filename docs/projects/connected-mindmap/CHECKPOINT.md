@@ -26,3 +26,5 @@ P07 CI 48734286285: 121/122 tests, renderer identity mismatch because upstream p
 P07 source and automated checks passed at 1c58ebd7492eb80bb67d169d618e471cda72cc2c. [CI 48734431856](https://github.com/sonhoang23/dsh-mindmap/actions/runs/48734431856): 122/122 tests across 19 files, full check succeeded. Compact syntax is opt-in via `relations` (including `relations: []`); legacy maps stay legacy. Native and Better Sidebar desktop/mobile live acceptance remains pending. No release/version bump.
 
 Owner approved JSON sidecar and automatic UUID identity. See [storage checkpoint](../mindmap-storage/CHECKPOINT.md). Legacy and compact inline support retained for migration/compatibility.
+
+P14 owner approved. Atomic connection/retarget commands and direct overlay added; preview event integration and multi-selection done. No new dependency/schema. Final CI and live acceptance pending; see DIRECT-UX.md.

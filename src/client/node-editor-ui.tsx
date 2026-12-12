@@ -18,6 +18,7 @@ interface Props {
   onSave():void; onExport():void; onExit():void; onFocusCanvas():void
   onOpenLink?:()=>void
   onRelations():void
+  multiMode?:boolean;multiCount?:number;onToggleMulti?():void
   clipboard?:{mode:'copy'|'cut';label:string;stale:boolean}
   onCapture(ref:NodeRef,mode:'copy'|'cut'):boolean
   onAdvanced(ref:NodeRef,action:AdvancedAction):boolean
@@ -146,7 +147,8 @@ export function NodeEditorUI(p:Props) {
   const btn=(text:string,label:string,action:()=>void,disabled=false,extra:Record<string,unknown>={})=>h('button',{type:'button',title:label,'aria-label':label,onClick:action,disabled,...extra},text)
   const view=p.geometry.viewport,anchor=p.geometry.anchor
   const visible=Boolean(anchor&&intersects(anchor,view))
-  const toolbar=placeOverlay(view,anchor,p.compact?288:254,p.compact?52:38,'toolbar')
+  const toolbarAnchor=anchor?{...anchor,y:anchor.y-12,height:anchor.height+24}:undefined
+  const toolbar=placeOverlay(view,toolbarAnchor,p.compact?288:254,p.compact?52:38,'toolbar')
   const menu=placeOverlay(view,anchor,p.compact?270:248,285,'menu')
   const moveBox=placeOverlay(view,anchor,p.compact?280:264,240,'menu')
   const inputBox=input?inlineEditorRect(p.geometry,input.mode,input.value,p.compact,Boolean(error)):undefined
@@ -156,9 +158,10 @@ export function NodeEditorUI(p:Props) {
       btn('↶','Hoàn tác',()=>act('undo'),p.busy||!p.canUndo),
       btn('↷','Làm lại',()=>act('redo'),p.busy||!p.canRedo),
       btn((p.writable?'Lưu':'Xuất MD')+(p.dirty?' •':''),p.writable?'Lưu Markdown':'Xuất bản sao Markdown',()=>act('save'),p.busy||p.writable&&!p.dirty&&!input),
-      btn('⛓','Liên kết node',()=>{if(!inputRef.current||finish())p.onRelations()},p.busy),
+      btn('⛓','Liên kết node (chỉnh nâng cao)',()=>{if(!inputRef.current||finish())p.onRelations()},p.busy),
+      p.onToggleMulti?btn(p.multiMode?'✓ '+(p.multiCount??0):'⊞','Chọn nhiều node để hội tụ',()=>{if(!inputRef.current||finish())p.onToggleMulti?.()},p.busy,{'aria-pressed':Boolean(p.multiMode)}):null,
       btn('☷','Chọn node bằng danh sách',()=>{setMore(false);setPicker(v=>!v)},p.busy),
-      !p.compact&&!node?h('small',null,'Double click để sửa · Tab thêm con'):null),
+      !p.compact&&!node?h('small',null,p.multiMode?'Chọn nhiều · kéo cổng để hội tụ':'Ctrl/Shift chọn nhiều · kéo cổng để nối'):null),
     picker?h('div',{ref:menuRef,className:'dsh-mm-direct-menu dsh-mm-picker',role:'group','aria-label':'Danh sách node'},
       h('label',null,'Chọn node',h('select',{value:node?.ref.id??'',onChange:(e:{target:{value:string}})=>{p.onSelect(e.target.value||undefined);setPicker(false);p.onFocusCanvas()},disabled:p.busy||!p.map},
         h('option',{value:''},'Chọn node'),
