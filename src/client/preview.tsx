@@ -439,7 +439,7 @@ export function MindmapPanel(props: MindmapPanelProps) {
   }, [])
   useEffect(() => { schedule() }, [dirty, saving, autoPersist, editing])
   useEffect(() => { props.onDirtyChange?.(dirty) }, [dirty, props.onDirtyChange])
-  useLayoutEffect(()=>{props.onEditorStatus?.({dirty,editing:editing||view==='markdown',saving,saveState:saving?'saving':stateStatus==='error'?'failed':stateStatus==='saved'?'saved':'idle',editable:Boolean(onSave&&baseline!==undefined)})},[dirty,editing,view,saving,stateStatus,Boolean(onSave&&baseline!==undefined),props.onEditorStatus])
+  useLayoutEffect(()=>{props.onEditorStatus?.({dirty:dirty||hasPending(),editing:editing||view==='markdown',saving,saveState:saving?'saving':stateStatus==='error'?'failed':stateStatus==='saved'?'saved':'idle',editable:Boolean(onSave&&baseline!==undefined)})},[dirty,editing,view,saving,stateStatus,Boolean(onSave&&baseline!==undefined),props.onEditorStatus])
 
   // Successful actions should not leave persistent notices over the map.
   // Keep errors and actionable warnings until the user dismisses them.
@@ -1239,6 +1239,7 @@ export function MindmapPanel(props: MindmapPanelProps) {
       setFeedback(prepared.warning?'Đã lưu Markdown gốc; chưa gộp cấu hình: '+prepared.warning:'Đã lưu Markdown.')
     } catch (error) {
       pending.current=mergeStatePatch(captured,pending.current)
+      setStateStatus('error')
       setFeedback('Không thể lưu: ' + (error instanceof Error ? error.message : String(error)) + '. Bản nháp vẫn còn; dùng MD ↓ để xuất bản sao trước khi nạp lại.')
     } finally {
       writing.current = false

@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased — P15 usability and reliability
+
+- Fix result-node creation for synthetic roots, multiple H1, nested lists, mixed syntax and nearest common ancestors. Add atomic group actions, marquee, auto-pan, improved graph ordering and endpoint fan-out, independent line filters, capability-aware CRUD and compact toolbars. Preserve drafts through host refresh, explicit UUID recovery and clean pair save/reopen. Add realistic fixture and regression coverage; actual host desktop/mobile acceptance remains pending.
+
 ## Unreleased — P14 direct relation interaction
 
 - Drag connection ports to link nodes or create an inline result; modifier/touch multi-selection and atomic many-to-one commands. Contextual edge toolbar, retarget handles, low-zoom touch targets and cancel/revision guards. Preserve legacy menus, shared history, branch dragging and Markdown + JSON storage.

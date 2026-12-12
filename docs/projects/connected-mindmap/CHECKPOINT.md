@@ -38,3 +38,5 @@ P14.1–P14.8 source implementation complete; final source commit 9a4544d7b653d3
 P15.01–03: replace mandatory mapped H1 with validated nearest-parent placement, document-root append, structural creation under read-only headings and mixed fallback. Regression tests authored; CI pending.
 
 P15.05–08 group commands, marquee, viewport edge pan, graph column reordering, separated relation endpoints, independent persisted reading filters and camera retention implemented; intermediate CIs passed. Final UX audit adds structural add for synthetic/read-only roots, compact scrollable toolbar, inline label close/apply, deduplicated host status updates, viewport-clamped marquee and batch large-map relation writes; final CI pending.
+
+P15 automated source CI 48919828922 passed 168/168 across 26 files. Final pending-config protection and warning refresh, direct synthetic-root CRUD and group UUID integrity regressions, bilingual documentation, real-world fixture and live checklist added. Final CI pending. Actual user DSH/mobile unavailable; no claim of live verification.

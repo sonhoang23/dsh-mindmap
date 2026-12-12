@@ -3,6 +3,7 @@ import {buildNodeSourceMap} from '../src/client/node-source-map.ts'
 import {connectNodes,retargetRelation,toggleSelected,connectionPorts,gestureMoved,changeGroup,selectedBranches,marqueeRect,marqueeSelection,edgePanDelta} from '../src/client/direct-relations.ts'
 import {readRelations} from '../src/client/relations.ts'
 import {EditHistory} from '../src/client/edit-history.ts'
+import {executeNodeCommand} from '../src/client/node-editor.ts'
 import {hydrateSidecar,splitMindmap} from '../src/client/sidecar.ts'
 const body='# Root\n## A\n## B\n## C\n## D\n'
 const map=(s=hydrateSidecar(body))=>buildNodeSourceMap(s,0)
@@ -144,4 +145,29 @@ it('batches many convergence edges in a large map without adding inline IDs',()=
  const frame=connectNodes(m,{sources:ids,target},[])
  expect(readRelations(frame.source,map(frame.source)).links).toHaveLength(100)
  expect(splitMindmap(frame.source).markdown).toBe(body)
+})
+
+describe('P15 CRUD and relation integrity',()=>{
+ it('adds directly to a synthetic root, renames and deletes the new child without modifying old nodes',()=>{
+  const m=map(hydrateSidecar('## A\n## B\n## C\n'))
+  const root=m.byId.get(m.rootId)!
+  expect(root.kind).toBe('root')
+  const added=executeNodeCommand(m,m.source,m.revision,root.ref,{kind:'addChild',label:'Result'})
+  if(!added.ok)throw Error(added.message)
+  const renamed=executeNodeCommand(added.map,added.markdown,added.map.revision,added.selection,{kind:'rename',label:'Kết quả'})
+  if(!renamed.ok)throw Error(renamed.message)
+  const deleted=executeNodeCommand(renamed.map,renamed.markdown,renamed.map.revision,renamed.selection,{kind:'deleteSubtree'})
+  if(!deleted.ok)throw Error(deleted.message)
+  expect(deleted.map.nodes.map(n=>n.rawLabel)).toEqual(m.nodes.map(n=>n.rawLabel))
+ })
+ it('retains linked UUIDs on group move, creates no copied links, and deletes only incident links',()=>{
+  const m=map(),frame=connectNodes(m,{sources:sources(m),target:by(m,'D')},[]),before=map(frame.source)
+  const initial=readRelations(frame.source,before).links
+  const moved=changeGroup(before,sources(before),'move',[],by(before,'D')),next=map(moved.source)
+  expect(readRelations(moved.source,next).links.map(e=>[e.id,e.from,e.to])).toEqual(initial.map(e=>[e.id,e.from,e.to]))
+  const dup=changeGroup(before,[by(before,'A'),by(before,'B')],'duplicate',[])
+  expect(readRelations(dup.source,map(dup.source)).links).toHaveLength(3)
+  const del=changeGroup(before,[by(before,'A'),by(before,'B')],'delete',[])
+  expect(readRelations(del.source,map(del.source)).links.map(e=>e.id)).toEqual([initial[2]!.id])
+ })
 })

@@ -13,3 +13,5 @@ Do not claim live acceptance or automatic paired rename/move/delete. Keep the ex
 
 ## Save conflict regression
 Owner reports `Không thể lưu cấu hình: File đã thay đổi..` after moving map. Exact string is legacy timestamp preflight, not proof of external content change. Introduce per-open legacy baseline and full-content verification for timestamp-only changes, bounded safe CAS retry, sidecar equivalent; CI/live verification pending.
+
+P15 extends dirty/edit reporting to Better Sidebar, protects pending state, compares active pair on host reload/own-save echoes, explicit UUID recovery and pair convergence save/reopen. Existing storage contract (Markdown + one JSON, legacy explicit migration, Native read-only export) unchanged. No actual host acceptance claimed.

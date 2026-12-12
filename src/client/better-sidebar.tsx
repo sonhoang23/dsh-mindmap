@@ -147,6 +147,7 @@ type LoadedPair={store?:PairStore;legacyStore?:LegacyStore;legacy:boolean;md:Ver
 function SidebarMindmap({ path, scope, service, content, mtimeMs,onToolbarState }: SidebarProps) {
   const [loaded,setLoaded]=useState<LoadedPair>()
   const [error,setError]=useState('')
+  const [storeWarning,setStoreWarning]=useState('')
   const [reload,setReload]=useState(0)
   const [generation,setGeneration]=useState(0)
   const active=useRef<LoadedPair|undefined>()
@@ -182,7 +183,7 @@ function SidebarMindmap({ path, scope, service, content, mtimeMs,onToolbarState 
       }
       const store=legacy?undefined:new PairStore(io,md,side)
       const legacyStore=legacy&&!side?new LegacyStore({read:()=>io.readMarkdown(),write:(text,mtime)=>io.writeMarkdown(text,mtime)},md,async()=>{if(await io.readSidecar())throw Error('Có JSON đi kèm; nạp lại trước khi lưu hoặc chuyển đổi.')}):undefined
-      if(!controller.signal.aborted){const next={store,legacyStore,legacy,md,side,io};active.current=next;setLoaded(next);setGeneration(v=>v+1)}
+      if(!controller.signal.aborted){const next={store,legacyStore,legacy,md,side,io};active.current=next;setStoreWarning(store?.warning??'');setLoaded(next);setGeneration(v=>v+1)}
     })().catch(e=>{if(!controller.signal.aborted)setError(e instanceof Error?e.message:String(e))})
     return()=>controller.abort()
   },[service,scope.sessionId,scope.cwd,path,content,mtimeMs,reload])
@@ -197,10 +198,10 @@ function SidebarMindmap({ path, scope, service, content, mtimeMs,onToolbarState 
     reloadPair()
   }
   return h(MindmapPanel,{key:path+':'+generation,path,content:store?.content??md.content,mtimeMs:store?.mtimeMs??md.mtimeMs,
-    sidecarMode:Boolean(store),onEditorStatus:report,storageWarning:error||(store?.warning??(side&&!store?'Có chuyển đổi dang dở; chọn Tách cấu hình để tiếp tục.':undefined)),
+    sidecarMode:Boolean(store),onEditorStatus:report,storageWarning:error||storeWarning||(side&&!store?'Có chuyển đổi dang dở; chọn Tách cấu hình để tiếp tục.':undefined),
     onReload:reloadPair,onOpenLink:openLink,
-    onSave:store?(draft,expected)=>store.save(draft,expected):legacyStore?(draft,expected)=>legacyStore.save(draft,expected):undefined,
-    onPersistState:store?(patch,expected)=>store.persist(patch,expected):legacyStore?(patch,expected)=>legacyStore.persist(patch,expected):undefined,
+    onSave:store?async(draft,expected)=>{const stamp=await store.save(draft,expected);setStoreWarning(store.warning??'');return stamp}:legacyStore?(draft,expected)=>legacyStore.save(draft,expected):undefined,
+    onPersistState:store?async(patch,expected)=>{const value=await store.persist(patch,expected);setStoreWarning(store.warning??'');return value}:legacyStore?(patch,expected)=>legacyStore.persist(patch,expected):undefined,
     onMigrate:store?undefined:migrate})
 }
 export function registerBetterSidebar(ctx: Context): void {
