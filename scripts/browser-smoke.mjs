@@ -371,7 +371,15 @@ try{
       const result=page.getByRole('textbox',{name:'Nội dung node mới',exact:true})
       await result.fill('Touch result')
       await page.getByRole('button',{name:'✓ Tạo',exact:true}).tap()
-      await page.waitForFunction(()=>document.querySelector('markmap-view')?.markdown?.includes('Touch result')&&document.querySelectorAll('.dsh-mm-relation-overlay > g > g').length===1)
+      try{
+        await page.waitForFunction(()=>document.querySelector('markmap-view')?.markdown?.includes('Touch result')&&document.querySelectorAll('.dsh-mm-relation-overlay > g > g').length===1)
+      }catch(error){
+        console.error('Mobile touch creation diagnostic',JSON.stringify(await page.evaluate(()=>{
+          const el=document.querySelector('markmap-view'),mm=el?.mm
+          return {source:el?.markdown,feedback:[...document.querySelectorAll('.dsh-mindmap-feedback,[role="alert"],.dsh-mm-connect-new')].map(e=>e.textContent),input:document.querySelector('.dsh-mm-connect-new input')?.value,edges:document.querySelectorAll('.dsh-mm-relation-overlay > g > g').length,folded:[...(mm?.foldedIds??[])],visible:[...(mm?.result?.layout?.byId?.keys()??[])],layout:mm?.options?.layout,active:document.activeElement?.outerHTML?.slice(0,500)}
+        })))
+        throw error
+      }
       await page.getByRole('button',{name:'Hoàn tác',exact:true}).tap()
       await page.waitForFunction(()=>!document.querySelector('markmap-view')?.markdown?.includes('Touch result'))
       console.log('Browser mobile touch port drag, create and undo passed')
