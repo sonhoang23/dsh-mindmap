@@ -1,6 +1,6 @@
 import { describe,expect,it } from 'vitest'
 import { parse } from '@markmap/parse'
-import { graphRanks,connectedLayout } from '../src/client/relation-layout.ts'
+import { graphRanks,connectedLayout,orderGraphColumns } from '../src/client/relation-layout.ts'
 import { relationDefaults } from '../src/client/relations.ts'
 import { readDocumentState,patchMarkdownState } from '../src/client/mindmap-state.ts'
 const link=(id:string,source:string,target:string)=>({...relationDefaults,id,source,target,from:'a1',to:'a2'})
@@ -30,4 +30,14 @@ describe('experimental connected layout',()=>{
     expect(readDocumentState(source)).toMatchObject({markmap:{layout:'two-sided'},reading:{graphLayout:true}})
     expect(readDocumentState(patchMarkdownState(source,{reading:{graphLayout:null}})).reading.graphLayout).toBeUndefined()
   })
+})
+
+it('orders related columns deterministically and persists independent reading filters',()=>{
+ const columns=[['a','b'],['d','c']]
+ const order=orderGraphColumns(columns,[{source:'a',target:'c'},{source:'b',target:'d'}])
+ expect(order).toEqual([['a','b'],['c','d']])
+ expect(columns).toEqual([['a','b'],['d','c']])
+ const source=patchMarkdownState('# Root',{reading:{hideRelations:true,hideStructural:true}})
+ expect(readDocumentState(source).reading).toMatchObject({hideRelations:true,hideStructural:true})
+ expect(readDocumentState(patchMarkdownState(source,{reading:{hideStructural:null}})).reading.hideStructural).toBeUndefined()
 })

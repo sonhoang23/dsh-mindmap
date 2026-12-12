@@ -15,14 +15,29 @@ function arrow(tip:Point,from:Point):Point[]{
   const dx=tip.x-from.x,dy=tip.y-from.y,d=Math.hypot(dx,dy)||1,ux=dx/d,uy=dy/d
   return [{x:tip.x-9*ux-4*uy,y:tip.y-9*uy+4*ux},tip,{x:tip.x-9*ux+4*uy,y:tip.y-9*uy-4*ux}]
 }
-export function relationGeometry(a:Rect,b:Rect,e:ResolvedRelation):RelationGeometry|undefined{
+export type RelationLane={source:number;target:number}
+/** Deterministic endpoint fan-out, shared by live overlay, tools and export. */
+export function relationLanes(links:readonly ResolvedRelation[]):Map<string,RelationLane>{
+  const out=new Map(links.map(e=>[e.id,{source:0,target:0}]))
+  for(const end of ['source','target'] as const){
+    const groups=new Map<string,ResolvedRelation[]>(),other=end==='source'?'target':'source'
+    for(const e of links){const g=groups.get(e[end])??[];g.push(e);groups.set(e[end],g)}
+    for(const g of groups.values()){
+      if(g.length<2)continue
+      g.sort((a,b)=>a[other].localeCompare(b[other])||a.id.localeCompare(b.id))
+      g.forEach((e,i)=>{out.get(e.id)![end]=.7*(i/(g.length-1)-.5)})
+    }
+  }
+  return out
+}
+export function relationGeometry(a:Rect,b:Rect,e:ResolvedRelation,lane:RelationLane={source:0,target:0}):RelationGeometry|undefined{
   if(!valid(a)||!valid(b))return
   const ac=center(a),bc=center(b),dx=bc.x-ac.x,dy=bc.y-ac.y
   if(Math.abs(dx)+Math.abs(dy)<1)return
   const horizontal=Math.abs(dx)>=Math.abs(dy)
   const sign=horizontal?Math.sign(dx):Math.sign(dy)
-  const start=horizontal?{x:ac.x+sign*a.width/2,y:ac.y}:{x:ac.x,y:ac.y+sign*a.height/2}
-  const end=horizontal?{x:bc.x-sign*b.width/2,y:bc.y}:{x:bc.x,y:bc.y-sign*b.height/2}
+  const start=horizontal?{x:ac.x+sign*a.width/2,y:ac.y+a.height*lane.source}:{x:ac.x+a.width*lane.source,y:ac.y+sign*a.height/2}
+  const end=horizontal?{x:bc.x-sign*b.width/2,y:bc.y+b.height*lane.target}:{x:bc.x+b.width*lane.target,y:bc.y-sign*b.height/2}
   const bend=Math.max(16,Math.min(160,Math.abs(horizontal?end.x-start.x:end.y-start.y)*.45))
   // Reciprocal edges bend to opposite sides. Parallel incoming edges converge
   // at the same target without adding a second structural parent.
@@ -54,10 +69,11 @@ export function withRelations(result:RenderResult,links:readonly ResolvedRelatio
   const extra:RenderResult['primitives']=[]
   let bounds=result.bounds
   const background=scheme==='dark'?'#16181c':'#ffffff'
+  const lanes=relationLanes(links)
   for(const e of links){
     const a=result.layout.byId.get(e.source)?.rect,b=result.layout.byId.get(e.target)?.rect
     if(!a||!b)continue // folded endpoints are not exported
-    const g=relationGeometry(a,b,e)
+    const g=relationGeometry(a,b,e,lanes.get(e.id))
     if(!g)continue
     bounds=merge(bounds,g.bounds)
     const dash=relationDash(e)

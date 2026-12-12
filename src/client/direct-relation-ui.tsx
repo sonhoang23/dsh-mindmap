@@ -2,7 +2,7 @@ import {createElement as h,useEffect,useRef,useState} from 'react'
 import type {NodeSourceMap} from './node-source-map.ts'
 import type {ResolvedRelation,RelationAppearance} from './relations.ts'
 import type {ConnectionGesture} from './direct-relations.ts'
-import {relationGeometry,curvePath} from './relation-geometry.ts'
+import {relationGeometry,curvePath,relationLanes} from './relation-geometry.ts'
 import type {Point,Rect,RelationGeometry} from './relation-geometry.ts'
 import {intersects,placeOverlay} from './editor-geometry.ts'
 import {connectionPorts,gestureMoved} from './direct-relations.ts'
@@ -14,6 +14,8 @@ type Props={
   edge?:ResolvedRelation;compact:boolean;busy:boolean;warning?:string;
   onBegin(gesture:ConnectionGesture,revision:number):boolean;
   onDropTarget(x:number,y:number,gesture:ConnectionGesture):ConnectionDrop;
+  onPan?(x:number,y:number):boolean;
+  links:readonly ResolvedRelation[];
   onConnect(gesture:ConnectionGesture,revision:number,target:string):boolean;
   onCreate(sources:readonly string[],revision:number,label:string):boolean;
   onUpdate(id:string,appearance:RelationAppearance):void;onDelete(id:string):void;
@@ -21,7 +23,7 @@ type Props={
   onForm(active:boolean):void
 }
 type Snapshot={view:Rect;nodes:{id:string;rect:Rect}[];edge?:RelationGeometry}
-type Drag={pointer:number;handle:HTMLButtonElement;gesture:ConnectionGesture;revision:number;start:Point;origins:Point[];moved:boolean}
+type Drag={pointer:number;handle:HTMLButtonElement;key:string;port:Point;title:string;endpoint:boolean;gesture:ConnectionGesture;revision:number;start:Point;origins:Point[];moved:boolean}
 type Preview={origins:Point[];point:Point;drop:ConnectionDrop}
 type NewNode={sources:readonly string[];revision:number;point:Point}
 const middle=(r:Rect)=>({x:r.x+r.width/2,y:r.y+r.height/2})
@@ -52,6 +54,9 @@ function EdgeToolbar({edge,compact,rect,disabled,onUpdate,onDelete,onAdvanced,on
 export function DirectRelationUI(p:Props){
   const live=useRef(p);live.current=p
   const drag=useRef<Drag|undefined>()
+  const [dragging,setDragging]=useState(false)
+  const panFrame=useRef(0),panPoint=useRef<Point|undefined>()
+  const stopPan=()=>{cancelAnimationFrame(panFrame.current);panFrame.current=0;panPoint.current=undefined}
   const [snapshot,setSnapshot]=useState<Snapshot>({view:{x:0,y:0,width:0,height:0},nodes:[]})
   const [preview,setPreview]=useState<Preview|undefined>()
   const [newNode,setNewNode]=useState<NewNode|undefined>()
@@ -77,7 +82,7 @@ export function DirectRelationUI(p:Props){
         const a=local(p.edge.source),b=local(p.edge.target),k=mm.transform.k
         if(a&&b&&Number.isFinite(k)&&k>0){
           const world=(r:Rect)=>({x:r.x/k,y:r.y/k,width:r.width/k,height:r.height/k})
-          const g=relationGeometry(world(a),world(b),p.edge)
+          const g=relationGeometry(world(a),world(b),p.edge,relationLanes(p.links).get(p.edge.id))
           const scale=(q:Point)=>({x:q.x*k,y:q.y*k})
           if(g)edge={...g,start:scale(g.start),end:scale(g.end),c1:scale(g.c1),c2:scale(g.c2),label:scale(g.label)}
         }
@@ -93,8 +98,8 @@ export function DirectRelationUI(p:Props){
     window.visualViewport?.addEventListener('resize',schedule);window.visualViewport?.addEventListener('scroll',schedule)
     animate()
     return()=>{cancelAnimationFrame(raf);offZoom();offFold();ro?.disconnect();el.removeEventListener('render',animate);window.visualViewport?.removeEventListener('resize',schedule);window.visualViewport?.removeEventListener('scroll',schedule)}
-  },[p.elementRef,p.generation,p.map?.revision,sourceKey,edgeKey,p.compact])
-  const release=(s:Drag)=>{drag.current=undefined;if(s.handle.hasPointerCapture(s.pointer))s.handle.releasePointerCapture(s.pointer)}
+  },[p.elementRef,p.generation,p.map?.revision,sourceKey,edgeKey,p.compact,p.links])
+  const release=(s:Drag)=>{drag.current=undefined;stopPan();setDragging(false);if(s.handle.hasPointerCapture(s.pointer))s.handle.releasePointerCapture(s.pointer)}
   const cancelDrag=()=>{if(drag.current)release(drag.current);setPreview(undefined)}
   const cancelNew=()=>{setNewNode(undefined);setError('');setLabel('');live.current.onForm(false);live.current.onFocusCanvas()}
   useEffect(()=>{
@@ -106,12 +111,19 @@ export function DirectRelationUI(p:Props){
   useEffect(()=>{if(drag.current&&drag.current.revision!==p.map?.revision)cancelDrag();if(newNode&&newNode.revision!==p.map?.revision)cancelNew()},[p.map?.revision])
   useEffect(()=>{if(newNode)text.current?.focus({preventScroll:true})},[newNode])
   const localPoint=(x:number,y:number)=>{const b=p.elementRef.current?.getBoundingClientRect();return {x:x-(b?.left??0),y:y-(b?.top??0)}}
+  const updatePreview=(s:Drag,x:number,y:number)=>{
+    const el=live.current.elementRef.current,mm=el?.mm
+    const ids=s.gesture.kind==='connect'?s.gesture.sources:live.current.edge?[s.gesture.end==='source'?live.current.edge.target:live.current.edge.source]:[]
+    const origins=ids.flatMap(id=>{const r=mm?.screenRect(id);return r?[localPoint(r.x+r.width/2,r.y+r.height/2)]:[]})
+    setPreview({origins:origins.length?origins:s.origins,point:localPoint(x,y),drop:live.current.onDropTarget(x,y,s.gesture)})
+  }
+  const panTick=()=>{panFrame.current=0;const s=drag.current,q=panPoint.current;if(!s?.moved||!q)return;if(live.current.onPan?.(q.x,q.y)){updatePreview(s,q.x,q.y);panFrame.current=requestAnimationFrame(panTick)}}
   const move=(e:React.PointerEvent<HTMLButtonElement>)=>{
     const s=drag.current;if(!s||s.pointer!==e.pointerId)return
     e.preventDefault();e.stopPropagation()
     const pt=localPoint(e.clientX,e.clientY)
     if(gestureMoved(s.start,pt))s.moved=true
-    if(s.moved)setPreview({origins:s.origins,point:pt,drop:live.current.onDropTarget(e.clientX,e.clientY,s.gesture)})
+    if(s.moved){updatePreview(s,e.clientX,e.clientY);panPoint.current={x:e.clientX,y:e.clientY};if(!panFrame.current)panFrame.current=requestAnimationFrame(panTick)}
   }
   const finish=(e:React.PointerEvent<HTMLButtonElement>)=>{
     const s=drag.current;if(!s||s.pointer!==e.pointerId)return
@@ -127,7 +139,7 @@ export function DirectRelationUI(p:Props){
     }
   }
   const handle=(key:string,point:Point,gesture:ConnectionGesture,origins:Point[],title:string,endpoint=false)=>{
-    if(!validPoint(point,snapshot.view))return null
+    if(!dragging&&!validPoint(point,snapshot.view))return null
     return h('button',{key,type:'button',className:'dsh-mm-connect-port'+(endpoint?' dsh-mm-endpoint-port':''),
       style:{left:point.x,top:point.y},title,'aria-label':title,disabled:p.busy||!!p.warning||!!newNode,
       onClick:(e:React.MouseEvent)=>{e.stopPropagation();if(e.detail===0&&gesture.kind==='connect')p.onAdvanced('')},
@@ -135,15 +147,16 @@ export function DirectRelationUI(p:Props){
         if(e.button!==0||drag.current||p.map===undefined||!p.onBegin(gesture,p.map.revision))return
         e.preventDefault();e.stopPropagation()
         const button=e.currentTarget
-        drag.current={pointer:e.pointerId,handle:button,gesture,revision:p.map.revision,start:localPoint(e.clientX,e.clientY),origins,moved:false}
-        try{button.setPointerCapture(e.pointerId)}catch{cancelDrag()}
+        drag.current={pointer:e.pointerId,handle:button,key,port:point,title,endpoint,gesture,revision:p.map.revision,start:localPoint(e.clientX,e.clientY),origins,moved:false}
+        try{button.setPointerCapture(e.pointerId);setDragging(true)}catch{cancelDrag()}
       },onPointerMove:move,onPointerUp:finish,
       onPointerCancel:(e:React.PointerEvent<HTMLButtonElement>)=>{if(drag.current?.pointer===e.pointerId)cancelDrag()},
       onLostPointerCapture:()=>{if(drag.current)cancelDrag()}},h('span',{'aria-hidden':true}))
   }
   const view=snapshot.view,primary=snapshot.nodes.find(n=>n.id===p.selected)??snapshot.nodes.at(-1)
   const active=primary&&p.map?.byId.get(primary.id)?.label&&intersects(primary.rect,view)
-  const sourcePorts=active&&!p.edge&&!newNode?connectionPorts(primary.rect,view,p.compact).map((point,i)=>handle('source-'+i,point,{kind:'connect',sources:[...p.sources]},
+  const frozen=dragging?drag.current:undefined
+  const sourcePorts=frozen?[handle(frozen.key,frozen.port,frozen.gesture,frozen.origins,frozen.title,frozen.endpoint)]:active&&!p.edge&&!newNode?connectionPorts(primary.rect,view,p.compact).map((point,i)=>handle('source-'+i,point,{kind:'connect',sources:[...p.sources]},
     snapshot.nodes.map(n=>n.id===primary.id?point:middle(n.rect)),p.sources.length>1?'Kéo để hội tụ '+p.sources.length+' node':'Kéo để nối node')):[]
   const edge=snapshot.edge,toolbar=edge&&p.edge?placeOverlay(view,{...edge.label,width:1,height:1},p.compact?310:320,p.compact?164:126,'toolbar'):undefined
   const newBox=newNode?placeOverlay(view,{...newNode.point,width:1,height:1},p.compact?340:300,110,'inline'):undefined
@@ -159,8 +172,8 @@ export function DirectRelationUI(p:Props){
     ...snapshot.nodes.filter(n=>n.id!==p.selected&&intersects(n.rect,view)).map(n=>h('div',{key:n.id,className:'dsh-mm-multi-highlight',style:{left:n.rect.x,top:n.rect.y,width:n.rect.width,height:n.rect.height},'aria-hidden':true})),
     ...sourcePorts,
     edge&&p.edge? h('svg',{className:'dsh-mm-connect-preview','aria-hidden':true},h('path',{d:curvePath(edge),stroke:'#2683eb',strokeWidth:3,fill:'none',opacity:.65})):null,
-    edge&&p.edge&&!newNode?handle('edge-source',edge.start,{kind:'endpoint',id:p.edge.id,end:'source'},[edge.end],'Kéo đổi node nguồn',true):null,
-    edge&&p.edge&&!newNode?handle('edge-target',edge.end,{kind:'endpoint',id:p.edge.id,end:'target'},[edge.start],'Kéo đổi node đích',true):null,
+    !frozen&&edge&&p.edge&&!newNode?handle('edge-source',edge.start,{kind:'endpoint',id:p.edge.id,end:'source'},[edge.end],'Kéo đổi node nguồn',true):null,
+    !frozen&&edge&&p.edge&&!newNode?handle('edge-target',edge.end,{kind:'endpoint',id:p.edge.id,end:'target'},[edge.start],'Kéo đổi node đích',true):null,
     preview&&endpoint?h('svg',{className:'dsh-mm-connect-preview','aria-hidden':true},
       ...preview.origins.map((a,i)=>h('path',{key:i,d:'M '+a.x+' '+a.y+' L '+endpoint.x+' '+endpoint.y,stroke:preview.drop.kind==='invalid'?'#dc2626':'#2683eb',strokeWidth:2,strokeDasharray:'6 4',fill:'none'}))):null,
     destination?h('div',{className:'dsh-mm-connect-target',style:{left:destination.x,top:destination.y,width:destination.width,height:destination.height}}):null,

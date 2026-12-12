@@ -4,7 +4,7 @@ import { resolveMarkdownLink } from './links.ts'
 import { deepestParentLevel, shouldRefitView, readMobilePreferences, writeMobilePreferences, readingFoldLevel } from './mobile.ts'
 import type { MobileView } from './mobile.ts'
 import type { FoldTreeNode } from './mobile.ts'
-import { toSVGString } from '@markmap/render'
+import { toSVGString,classicTheme } from '@markmap/render'
 import { toPNG } from '@markmap/canvas'
 import { exportAdaptivePng } from './png-export.ts'
 import { applyInitialLevel, defaultPreferences, exportScheme, initialLevels, readInitialLevel, resolveViewerOptions, visibleWarnings, savedAppearance, preferencePatch, layoutSelectionPatch } from './viewer-options.ts'
@@ -250,7 +250,8 @@ export function MindmapPanel(props: MindmapPanelProps) {
   const [selectedId, setSelectedId] = useState<string | undefined>(undefined)
   const [revision, setRevision] = useState(history.revision)
   const [editing, setEditing] = useState(false)
-  const [showRelations,setShowRelations] = useState(true)
+  const [showRelations,setShowRelations] = useState(opening.reading.hideRelations!==true)
+  const [showStructural,setShowStructural]=useState(opening.reading.hideStructural!==true)
   const [relationPanel,setRelationPanel] = useState(false)
   const [relationEdge,setRelationEdge] = useState<string|undefined>()
   const [directEdge,setDirectEdge] = useState<string|undefined>()
@@ -283,7 +284,7 @@ export function MindmapPanel(props: MindmapPanelProps) {
     try { return buildNodeSourceMap(draft, revision) } catch { return undefined }
   }, [editing, draft, revision])
   const relations=useMemo(()=>mayHaveRelations(draft)?readRelations(draft,editorMap):{links:[]},[draft,editorMap])
-  useEffect(()=>{setRelationPanel(false);setRelationEdge(undefined);setShowRelations(true);chooseDirectEdge();changeMulti([],false);setMarqueeMode(false)},[path,mapEpoch])
+  useEffect(()=>{setRelationPanel(false);setRelationEdge(undefined);chooseDirectEdge();changeMulti([],false);setMarqueeMode(false)},[path,mapEpoch])
   useEffect(()=>{if(!editing){setRelationPanel(false);setRelationEdge(undefined);chooseDirectEdge();changeMulti([],false);setMarqueeMode(false)}},[editing])
   editorMapRef.current=editorMap
   const restoreFrame = useRef<EditFrame | undefined>(undefined)
@@ -465,6 +466,7 @@ export function MindmapPanel(props: MindmapPanelProps) {
     appearanceEdits.current = {}
     reading.current = next.reading
     setGraphLayout(next.reading.graphLayout===true)
+    setShowRelations(next.reading.hideRelations!==true);setShowStructural(next.reading.hideStructural!==true)
     camera.current = next.reading.viewport
     setPreferences(appearance.preferences)
     setLayout(appearance.layout)
@@ -611,7 +613,9 @@ export function MindmapPanel(props: MindmapPanelProps) {
     // while the renderer is still applying the new layout.
     const wasRestoring = restoring.current
     if (refit) restoring.current = true
-    try { mm.setOptions(graphLayout?{...resolved.options,layout:connectedLayout(relations.links)}:resolved.options) }
+    const theme=resolved.options.theme??classicTheme
+    const options=showStructural?resolved.options:{...resolved.options,theme:{...theme,edge:{...theme.edge,render:()=>[]}}}
+    try { mm.setOptions(graphLayout?{...options,layout:connectedLayout(relations.links)}:options) }
     finally { restoring.current = wasRestoring }
     setWarnings(visibleWarnings([...(element.warnings ?? []), ...resolved.warnings]))
     if (frame) {
@@ -653,7 +657,7 @@ export function MindmapPanel(props: MindmapPanelProps) {
       // Existing folds remain intact; if the panel is hidden Markmap defers Fit.
       mm.fit()
     } else if (request) layoutFitRequest.current = undefined
-  }, [view, draft, preferences, layout, graphLayout, nodeWidth, autoWidth, initialLevel, path, mapEpoch])
+  }, [view, draft, preferences, layout, graphLayout, showStructural, nodeWidth, autoWidth, initialLevel, path, mapEpoch])
 
 
   // Subscribe to the public renderer events (not private SVG DOM state).
@@ -911,9 +915,10 @@ export function MindmapPanel(props: MindmapPanelProps) {
     if (remapFolds && latest.current.rememberBranches && frame.folded.length <= 4096)
       queueState({ reading: { collapsed: [...frame.folded] } })
   }
+  const revealRelations=()=>{setShowRelations(true);if(reading.current.hideRelations)queueState({reading:{hideRelations:null}})}
   const openRelations=(edge?:string)=>{
     if(directForm.current||!allowLeaveForm())return
-    chooseDirectEdge();setRelationEdge(edge);setRelationPanel(true);setShowRelations(true)
+    chooseDirectEdge();setRelationEdge(edge);setRelationPanel(true);revealRelations()
   }
   const runRelationCommand=(command:RelationCommand)=>{
     if(!editing||directForm.current||writing.current||saving||history.revision!==revision||history.current.source!==latest.current.draft)return false
@@ -932,7 +937,7 @@ export function MindmapPanel(props: MindmapPanelProps) {
   const openDirectEdge=(id:string)=>{
     if(directForm.current||!allowLeaveForm())return
     if(!selectEditorNode(undefined))return
-    setRelationPanel(false);chooseDirectEdge(id);setShowRelations(true);mapRef.current?.focus({preventScroll:true})
+    setRelationPanel(false);chooseDirectEdge(id);revealRelations();mapRef.current?.focus({preventScroll:true})
   }
   const directSnapshot=(rev:number)=>{
     const map=editorMapRef.current
@@ -967,7 +972,7 @@ export function MindmapPanel(props: MindmapPanelProps) {
       if(state.warning)throw Error(state.warning)
       if(gesture.kind==='connect'&&gesture.sources.some(id=>!map.byId.get(id)?.label))throw Error('Node nguồn không hợp lệ.')
       if(gesture.kind==='endpoint'&&!state.links.some(e=>e.id===gesture.id))throw Error('Liên kết đã đổi.')
-      setRelationPanel(false);setShowRelations(true);return true
+      setRelationPanel(false);revealRelations();return true
     }catch(error){setFeedback('Không thể nối: '+String(error));return false}
   }
   const connectionTarget=(x:number,y:number,gesture:ConnectionGesture):ConnectionDrop=>{
@@ -999,7 +1004,7 @@ export function MindmapPanel(props: MindmapPanelProps) {
       const frame=connectNodes(map,request,history.current.folded)
       if(frame.source===map.source){selectEditorNode(frame.selected,true);return true}
       history.commit(frame);applyEditFrame(frame,true)
-      setShowRelations(true)
+      revealRelations()
       // Preserve current zoom/pan; layout updates still run normally.
       setFeedback('Đã nối '+request.sources.length+' node.');return true
     }catch(error){setFeedback('Không thể nối: '+String(error));return false}
@@ -1216,6 +1221,7 @@ export function MindmapPanel(props: MindmapPanelProps) {
       const appearance = savedAppearance(nextState.markmap)
       setLayout(appearance.layout)
       setGraphLayout(nextState.reading.graphLayout===true)
+      setShowRelations(nextState.reading.hideRelations!==true);setShowStructural(nextState.reading.hideStructural!==true)
       setNodeWidth(appearance.width)
       setPreferences(appearance.preferences)
       if (JSON.stringify(readDocumentState(saved).reading) !== JSON.stringify(readDocumentState(draft).reading)) {
@@ -1386,7 +1392,8 @@ export function MindmapPanel(props: MindmapPanelProps) {
     button('Xuất JSON cấu hình',()=>exportPair('json'),undefined,saving),
     props.onImportSidecar?button('Nhập JSON cấu hình',()=>localAction(props.onImportSidecar),undefined,saving):null,
     props.onMigrate?button('Tách cấu hình sang JSON',()=>{void migrateStorage()},undefined,saving||dirty):null,
-    h('label',null,h('input',{type:'checkbox',checked:showRelations,onChange:(e:{target:{checked:boolean}})=>{setShowRelations(e.target.checked);if(!e.target.checked)chooseDirectEdge()}}),'Hiện liên kết node'),
+    h('label',null,h('input',{type:'checkbox',checked:showRelations,onChange:(e:{target:{checked:boolean}})=>{setShowRelations(e.target.checked);if(!e.target.checked)chooseDirectEdge();queueState({reading:{hideRelations:e.target.checked?null:true}})}}),'Hiện quan hệ logic'),
+    h('label',null,h('input',{type:'checkbox',checked:showStructural,onChange:(e:{target:{checked:boolean}})=>{setShowStructural(e.target.checked);queueState({reading:{hideStructural:e.target.checked?null:true}})}}),'Hiện đường phân cấp'),
     h('p', { className: 'dsh-mindmap-settings-note' }, props.sidecarMode?'Cấu hình được lưu vào JSON nếu file có quyền ghi. Markdown không thay đổi.':'Tùy chỉnh được lưu ở frontmatter của định dạng cũ.'),
     selectPreference('theme', 'Theme', [['classic', 'Classic'], ['cards', 'Cards'], ['minimal', 'Minimal']]),
     selectPreference('scheme', 'Chế độ màu', [['light', 'Light'], ['dark', 'Dark'], ['auto', 'Auto (hệ thống)']]),
@@ -1447,7 +1454,7 @@ export function MindmapPanel(props: MindmapPanelProps) {
       if (!window.confirm('Xóa các tùy chọn Markmap được quản lý và trạng thái đọc của file này?')) return
       setPreferences(defaultPreferences)
       setLayout('document')
-      setGraphLayout(false)
+      setGraphLayout(false);setShowRelations(true);setShowStructural(true)
       setNodeWidth('auto')
       setInitialLevel('document')
       setMobilePreferences(previous => ({ ...previous, mode: readMobilePreferences().mode }))
@@ -1484,6 +1491,7 @@ export function MindmapPanel(props: MindmapPanelProps) {
     const appearance = savedAppearance(next.markmap)
     reading.current = next.reading
     setGraphLayout(next.reading.graphLayout===true)
+    setShowRelations(next.reading.hideRelations!==true);setShowStructural(next.reading.hideStructural!==true)
     camera.current = next.reading.viewport
     setPreferences(appearance.preferences)
     setLayout(appearance.layout)
@@ -1695,7 +1703,7 @@ export function MindmapPanel(props: MindmapPanelProps) {
       view==='mindmap'&&showRelations&&relations.links.length?h(RelationOverlay,{elementRef:mapRef,generation:path+':'+mapEpoch,links:relations.links,editing,onSelect:openDirectEdge}):null,
       editing&&view==='mindmap'&&!relationPanel?h(MarqueeLayer,{elementRef:mapRef,map:editorMap,generation:path+':'+mapEpoch,active:marqueeMode,busy:saving,compact,onSelect:selectMarquee,onExit:()=>setMarqueeMode(false),canStart:canStartMarquee}):null,
       editing&&view==='mindmap'&&!relationPanel&&!marqueeMode?h(DirectRelationUI,{elementRef:mapRef,generation:path+':'+mapEpoch,map:editorMap,selected:selectedId,sources:multiIds.length?multiIds:selectedId?[selectedId]:[],edge:relations.links.find(e=>e.id===directEdge),compact,busy:saving,warning:relations.warning,
-        onBegin:beginConnection,onDropTarget:connectionTarget,onConnect:(gesture,rev,target)=>gesture.kind==='connect'?commitConnection({sources:gesture.sources,target},rev):commitEndpoint(gesture,rev,target),onCreate:(sources,rev,label)=>commitConnection({sources,label},rev),onUpdate:updateDirectEdge,onDelete:deleteDirectEdge,onAdvanced:id=>openRelations(id||undefined),onCancel:()=>chooseDirectEdge(),onFocusCanvas:()=>mapRef.current?.focus({preventScroll:true}),onForm:active=>{directForm.current=active}}):null,
+        links:relations.links,onBegin:beginConnection,onDropTarget:connectionTarget,onPan:panNearEdge,onConnect:(gesture,rev,target)=>gesture.kind==='connect'?commitConnection({sources:gesture.sources,target},rev):commitEndpoint(gesture,rev,target),onCreate:(sources,rev,label)=>commitConnection({sources,label},rev),onUpdate:updateDirectEdge,onDelete:deleteDirectEdge,onAdvanced:id=>openRelations(id||undefined),onCancel:()=>chooseDirectEdge(),onFocusCanvas:()=>mapRef.current?.focus({preventScroll:true}),onForm:active=>{directForm.current=active}}):null,
       view==='mindmap'&&relations.warning?h('div',{className:'dsh-mindmap-feedback dsh-mindmap-error',role:'status'},relations.warning,editing?button('Khôi phục',()=>openRelations(),undefined,saving):null):null,
       editing&&view==='mindmap'&&relationPanel?h(RelationEditor,{map:editorMap,state:relations,selected:selectedId,edgeId:relationEdge,busy:saving,onClose:()=>{setRelationPanel(false);setRelationEdge(undefined)},onEdge:setRelationEdge,onCommit:runRelationCommand}):null,
       editing && view==='mindmap' && selectedId ? h('div',{ref:highlightRef,className:'dsh-mm-node-highlight','aria-hidden':true}) : null,

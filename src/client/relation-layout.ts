@@ -37,6 +37,32 @@ export function graphRanks(ids:readonly string[],structural:readonly Constraint[
   }
   return ready.length===ids.length?ranks:new Map()
 }
+/** Two deterministic barycentric sweeps cluster related nodes in nearby
+ * ranks. This is a heuristic, not an optimal obstacle-routing solver. */
+export function orderGraphColumns(columns:readonly (readonly string[])[],edges:readonly Constraint[]):string[][]{
+  const order=columns.map(c=>[...c]),rank=new Map<string,number>()
+  order.forEach((c,i)=>c.forEach(id=>rank.set(id,i)))
+  const neighbors=new Map<string,string[]>()
+  for(const e of edges){
+    if(!rank.has(e.source)||!rank.has(e.target)||rank.get(e.source)===rank.get(e.target))continue
+    for(const [a,b] of [[e.source,e.target],[e.target,e.source]] as const){const list=neighbors.get(a)??[];list.push(b);neighbors.set(a,list)}
+  }
+  const positions=new Map<string,number>()
+  const update=(i:number)=>order[i]!.forEach((id,j)=>positions.set(id,(j+.5)/order[i]!.length))
+  order.forEach((_,i)=>update(i))
+  const sweep=(indices:number[],forward:boolean)=>{
+    for(const i of indices){
+      const score=new Map(order[i]!.map(id=>{
+        const n=(neighbors.get(id)??[]).filter(a=>forward?rank.get(a)!<i:rank.get(a)!>i)
+        return [id,n.length?n.reduce((sum,a)=>sum+positions.get(a)!,0)/n.length:positions.get(id)!]
+      }))
+      order[i]!.sort((a,b)=>score.get(a)!-score.get(b)!);update(i)
+    }
+  }
+  const indices=order.map((_,i)=>i)
+  sweep(indices,true);sweep([...indices].reverse(),false);sweep(indices,true)
+  return order
+}
 export function connectedLayout(links:readonly ResolvedRelation[]):Layout{
   return {name:'dsh-connected-graph',layout(root,options){
     const base=treeLayout.layout(root,options)
@@ -49,7 +75,10 @@ export function connectedLayout(links:readonly ResolvedRelation[]):Layout{
     for(const n of base.nodes){const rank=ranks.get(n.node.id)!;const col=columns.get(rank)??[];col.push(n);columns.set(rank,col)}
     let x=0,minY=Infinity,maxY=-Infinity,right=0
     const rowGap=Math.max(22,(options.siblingGap??5)*3),colGap=Math.max(80,options.levelGap??80)
-    for(const [,nodes] of [...columns].sort((a,b)=>a[0]-b[0])){
+    const sorted=[...columns].sort((a,b)=>a[0]-b[0]),byId=base.byId
+    const ordered=orderGraphColumns(sorted.map(([,nodes])=>nodes.map(n=>n.node.id)),[...structural,...links])
+    for(const ids of ordered){
+      const nodes=ids.map(id=>byId.get(id)!)
       const height=nodes.reduce((sum,n)=>sum+n.rect.height,0)+rowGap*(nodes.length-1)
       let y=-height/2,width=0
       for(const n of nodes){
