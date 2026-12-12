@@ -1,0 +1,29 @@
+name: P19 isolated bundle refresh
+on:
+  push:
+    branches: [build/p19-bundle-9e8d628]
+permissions:
+  contents: write
+jobs:
+  bundle:
+    if: github.ref == 'refs/heads/build/p19-bundle-9e8d628' && github.event.head_commit.message == 'ci(P19): isolated one-time generated bundle refresh, not merged into main'
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 10
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm run check
+      - name: Commit generated lib only
+        run: |
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add -- lib/
+          if git diff --cached --quiet; then exit 0; fi
+          git commit -m 'build(P19): regenerate checked client bundle'
+          git push origin HEAD:refs/heads/build/p19-bundle-9e8d628
