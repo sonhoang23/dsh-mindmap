@@ -1416,7 +1416,7 @@ export function MindmapPanel(props: MindmapPanelProps) {
     h('p',{className:'dsh-mindmap-settings-note'},props.sidecarMode?'Nội dung Markdown thuần · cấu hình JSON đi kèm.':'Định dạng cấu hình inline cũ.'),
     button('Xuất cặp MD + JSON',()=>exportPair('both'),undefined,saving),
     button('Xuất JSON cấu hình',()=>exportPair('json'),undefined,saving),
-    props.onImportSidecar?button('Nhập JSON cấu hình',()=>localAction(props.onImportSidecar),undefined,saving):null,
+    props.onImportSidecar?button('Nhập JSON cấu hình',()=>localAction(props.onImportSidecar,true),undefined,saving):null,
     props.onMigrate?button('Tách cấu hình sang JSON',()=>{void migrateStorage()},undefined,saving||dirty):null,
     h('label',null,h('input',{type:'checkbox',checked:showRelations,onChange:(e:{target:{checked:boolean}})=>{setShowRelations(e.target.checked);if(!e.target.checked)chooseDirectEdge();queueState({reading:{hideRelations:e.target.checked?null:true}})}}),'Hiện quan hệ logic'),
     h('label',null,h('input',{type:'checkbox',checked:showStructural,onChange:(e:{target:{checked:boolean}})=>{setShowStructural(e.target.checked);queueState({reading:{hideStructural:e.target.checked?null:true}})}}),'Hiện đường phân cấp'),
@@ -1549,7 +1549,7 @@ export function MindmapPanel(props: MindmapPanelProps) {
       if(prepared.warning)throw Error(prepared.warning)
       const pair=splitMindmap(prepared.source)
       const name=path.split(/[\\/]/).pop()??'mindmap.mindmap.md'
-      const mdName=props.sidecarMode||/\\.mindmap\\.md$/i.test(name)?name:fileStem(path)+'.mindmap.md'
+      const mdName=props.sidecarMode||/\.mindmap\.(md|markdown)$/i.test(name)?name:fileStem(path)+'.mindmap.md'
       if(kind!=='json')download(new Blob([pair.markdown],{type:'text/markdown;charset=utf-8'}),mdName)
       if(kind!=='md')download(new Blob([serializeSidecar({version:1,current:pair.record})],{type:'application/json;charset=utf-8'}),sidecarPath(mdName))
       setFeedback(kind==='both'?'Đã yêu cầu tải hai file. Nếu trình duyệt chặn file thứ hai, chọn Xuất JSON cấu hình.':kind==='md'?'Đã yêu cầu tải Markdown thuần. Xuất thêm JSON để giữ liên kết.':'Đã yêu cầu tải JSON cấu hình.')
@@ -1586,9 +1586,9 @@ export function MindmapPanel(props: MindmapPanelProps) {
       setFeedback('Đã tải bản nháp Markdown gốc, chưa gộp cấu hình: ' + (error instanceof Error ? error.message : String(error)))
     }
   }
-  const localAction = (action?: () => void) => {
-    if(directForm.current||!allowLeaveForm())return
-    if (latest.current.dirty && !window.confirm('Bản nháp đã thay đổi. Tiếp tục và bỏ bản nháp?')) return
+  const localAction = (action?: () => void,deferConfirmation=false) => {
+    if(directForm.current||writing.current||!allowLeaveForm())return
+    if (!deferConfirmation&&(latest.current.dirty||hasPending()) && !window.confirm('Bản nháp hoặc cấu hình chưa lưu. Tiếp tục và bỏ thay đổi?')) return
     action?.()
   }
   const mapAction = (action: 'fit' | 'zoomIn' | 'zoomOut' | 'expandAll') => {
@@ -1680,6 +1680,7 @@ export function MindmapPanel(props: MindmapPanelProps) {
       button('Mindmap', () => switchView('mindmap'), view === 'mindmap'),
       button('Markdown', () => switchView('markdown'), view === 'markdown'),
       view === 'mindmap' ? button(editing ? 'Đọc' : 'Chỉnh sửa node', toggleEditor, editing, saving) : null,
+      view === 'mindmap' ? mapControl('Fit', 'Vừa màn hình (cả đường nối)', 'fit') : null,
       layoutSelect(),
       nodeWidthSelect(),
       !compact ? h('div', { className: 'dsh-mindmap-mobile-menu', ref: mobileMenuRef },

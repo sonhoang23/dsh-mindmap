@@ -24,6 +24,92 @@ const server=createServer(async(req,res)=>{
   }catch(e){res.statusCode=500;res.end(String(e))}
 })
 await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve))
+
+// Better Sidebar integration fixture: public viewer registration + session-
+// scoped JSON envelopes and CAS write semantics, without a real DSH host.
+async function testIntegrated(browser,url){
+  const context=await browser.newContext({viewport:{width:1200,height:800}})
+  const page=await context.newPage()
+  page.setDefaultTimeout(12000)
+  const path='/workspace/demo.mindmap.md',companion='/workspace/demo.mindmap.json'
+  const initial='# Root\n## A\n## B\n'
+  let tick=1
+  const disk=new Map([[path,{content:initial,mtimeMs:tick}]])
+  const writes=[],errors=[]
+  const state=(p)=>disk.get(p)
+  const ok=(value)=>({ok:true,value}),fail=(code,message)=>({ok:false,error:{code,message}})
+  await page.route('**/sidebar/**',async route=>{
+    const request=route.request(),u=new URL(request.url())
+    let payload
+    if(u.pathname.endsWith('/api/fs.read')){
+      payload=request.postDataJSON()
+      const file=state(payload.path)
+      await route.fulfill({status:file?200:400,json:file?ok({kind:'text',size:Buffer.byteLength(file.content),...file}):fail('fs-error','File not found: "'+payload.path+'"')})
+    }else if(u.pathname.endsWith('/api/fs.createFile')){
+      payload=request.postDataJSON()
+      const target=payload.path+'/'+payload.name
+      if(state(target)){await route.fulfill({status:400,json:fail('fs-error','exists')});return}
+      disk.set(target,{content:'',mtimeMs:++tick})
+      await route.fulfill({json:ok({path:target})})
+    }else if(u.pathname.endsWith('/write')){
+      const target=u.searchParams.get('path'),old=state(target),expected=Number(u.searchParams.get('expectedMtimeMs'))
+      if(!old||old.mtimeMs!==expected){await route.fulfill({status:409,json:fail('fs-conflict','File changed')});return}
+      const file={content:request.postData(),mtimeMs:++tick}
+      disk.set(target,file);writes.push(target)
+      await route.fulfill({json:ok({ok:true,mtimeMs:file.mtimeMs})})
+    }else await route.fulfill({status:404,json:fail('unsupported','Unexpected route '+u.pathname)})
+  })
+  try{
+    page.on('pageerror',e=>errors.push(e.message))
+    await page.goto(url)
+    await page.evaluate(({path,initial})=>{
+      const components={},viewers={},dispose=()=>{},slots={inject:(_name,fn)=>fn(),register:(d,c)=>{components[d.key]=c;return dispose}}
+      const betterSidebar={
+        hostRouteUrl:route=>new URL(route,location.href).href,
+        registerFileViewer:d=>{viewers[d.id]=d;return dispose},
+        registerFileAction:()=>dispose,registerTabAction:()=>dispose,registerTab:()=>dispose,
+        getFileViewers:()=>[],isViewerEnabled:()=>true,
+        openFile:()=>{},openTab:()=>{},
+      }
+      const scope={slots,documentPreviews:{register:()=>dispose},sidebarRightTabs:{register:()=>dispose},effect:fn=>fn(),betterSidebar}
+      const ctx={effect:fn=>fn(),inject:(_keys,fn)=>{fn(scope);return {dispose}}}
+      window.plugin.apply(ctx)
+      const viewer=viewers['dsh-mindmap:auto']
+      if(!viewer)throw Error('Better Sidebar viewer missing')
+      const root=ReactDOM.createRoot(document.getElementById('root'))
+      window.toolbarStatus=[]
+      window.mountIntegrated=(body,mtimeMs,generation)=>root.render(React.createElement(viewer.component,{key:generation,path,content:body,mtimeMs,scope:{sessionId:'browser'},onToolbarState:s=>window.toolbarStatus.push(s)}))
+      window.mountIntegrated(initial,1,1)
+    },{path,initial})
+    await page.waitForFunction(()=>document.querySelector('markmap-view')?.mm?.result?.layout?.byId?.size===3)
+    await page.getByRole('button',{name:'Markdown',exact:true}).click()
+    const editor=page.getByRole('textbox',{name:'Chỉnh sửa Markdown',exact:true})
+    await editor.fill(initial+'## Saved via host\n')
+    await page.getByRole('button',{name:'Lưu •',exact:true}).click()
+    await page.waitForFunction(()=>window.toolbarStatus.some(s=>s.saveState==='saved'))
+    assert(state(path).content.includes('Saved via host'),'Markdown written')
+    assert(!/dshRelations:|markmap:/.test(state(path).content),'clean Markdown')
+    assert.equal(JSON.parse(state(companion).content).version,1)
+    assert(writes.includes(companion)&&writes.includes(path),'both files saved')
+    const saved={...state(path)}
+    // Reopen from disk, then mutate the actual backing MD behind a dirty draft.
+    await page.evaluate(({content,mtimeMs})=>window.mountIntegrated(content,mtimeMs,2),saved)
+    await page.waitForFunction(()=>document.querySelector('markmap-view')?.markdown?.includes('Saved via host'))
+    await page.getByRole('button',{name:'Markdown',exact:true}).click()
+    await editor.fill(saved.content+'## Local draft\n')
+    const external=saved.content+'## External change\n'
+    disk.set(path,{content:external,mtimeMs:++tick})
+    const before=writes.length
+    await page.getByRole('button',{name:'Lưu •',exact:true}).click()
+    await page.getByText(/Không thể lưu:.*thay đổi bên ngoài/).waitFor()
+    assert.equal(await editor.inputValue(),saved.content+'## Local draft\n')
+    assert.equal(state(path).content,external)
+    assert.equal(writes.length,before,'no write on conflict')
+    assert.deepEqual(errors,[])
+    console.log('Browser simulated Better Sidebar save, reopen and conflict draft protection passed')
+  }finally{await context.close()}
+}
+
 let browser
 try{
   browser=await chromium.launch({headless:true})
@@ -48,11 +134,13 @@ try{
       window.plugin.apply(ctx)
       const Document=components['dsh-mindmap:document']
       if(!Document)throw Error('Native document was not registered')
-      ReactDOM.createRoot(document.getElementById('root')).render(React.createElement(Document,{
-        resourceAddress:'dsh-resource://file/session/browser/test.mindmap.md',
-        content:{kind:'bytes',data:new TextEncoder().encode(source)},
+      const root=ReactDOM.createRoot(document.getElementById('root'))
+      window.mountNative=(body,name='test.mindmap.md')=>root.render(React.createElement(Document,{
+        key:name,resourceAddress:'dsh-resource://file/session/browser/'+name,
+        content:{kind:'bytes',data:new TextEncoder().encode(body)},
         useTabInfo:()=>({tab:{actions:{openResource:()=>{}}}}),
       }))
+      window.mountNative(source)
     },source)
     await page.waitForFunction(()=>document.querySelector('markmap-view')?.mm?.result?.layout?.byId?.size>=4)
     const canvas=page.locator('markmap-view')
@@ -180,11 +268,28 @@ try{
       const record=JSON.parse(await readFile(await json.path(),'utf8'))
       assert.equal(record.current.graph.edges.length,3)
       console.log('Browser desktop CRUD, undo/redo, pointer convergence, and two-file export passed')
+      // Reopen the downloaded clean Markdown in a new document and import
+      // its actual downloaded JSON through the public file picker.
+      await page.evaluate(body=>window.mountNative(body,'reopened.mindmap.md'),exported)
+      await page.waitForFunction(()=>document.querySelector('markmap-view')?.markdown?.includes('Result from three')&&!document.querySelector('.dsh-mm-relation-overlay'))
+      await page.getByRole('button',{name:'Tùy chỉnh',exact:true}).click()
+      const [chooser]=await Promise.all([page.waitForEvent('filechooser'),page.getByRole('button',{name:'Nhập JSON cấu hình',exact:true}).click()])
+      await chooser.setFiles(await json.path())
+      await page.waitForFunction(()=>document.querySelectorAll('.dsh-mm-relation-overlay > g > g').length===3)
+      await page.getByRole('button',{name:'Vừa màn hình (cả đường nối)',exact:true}).click()
+      await page.waitForFunction(()=>{
+        const el=document.querySelector('markmap-view'),mm=el?.mm
+        if(!mm?.result)return false
+        const b=el.getBoundingClientRect()
+        return [...mm.result.layout.byId.keys()].every(id=>{const r=mm.screenRect(id);return r&&r.x>=b.left-1&&r.y>=b.top-1&&r.x+r.width<=b.right+1&&r.y+r.height<=b.bottom+1})
+      })
+      console.log('Browser portable pair reopen/import and desktop Fit passed')
     }
     assert.deepEqual(errors,[],'uncaught browser errors')
     console.log('Browser '+(mobile?'mobile touch viewport':'desktop')+' native fixture passed')
     await context.close()
   }
+  await testIntegrated(browser,'http://127.0.0.1:'+server.address().port)
 }finally{
   await browser?.close()
   await new Promise(resolve=>server.close(resolve))
