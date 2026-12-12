@@ -291,6 +291,16 @@ try{
       const edges=page.locator('.dsh-mm-relation-overlay > g > g')
       await page.waitForFunction(()=>document.querySelectorAll('.dsh-mm-relation-overlay > g > g').length===3)
       assert.equal(await edges.count(),3)
+      // P20: verify the actual result rectangle and bundled arrow, not only the edge count.
+      await page.waitForFunction(()=>{
+        const mm=document.querySelector('markmap-view')?.mm
+        if(!mm?.result||mm.tree.children.length!==4)return false
+        const sources=mm.tree.children.slice(0,3).map(n=>mm.result.layout.byId.get(n.id)?.rect)
+        const target=mm.result.layout.byId.get(mm.tree.children[3].id)?.rect
+        const paths=[...document.querySelectorAll('.dsh-mm-relation-overlay > g > g > path:first-child')]
+        return target&&sources.every(r=>r&&target.x>r.x+r.width)&&paths.length===3&&paths.every(p=>p.getAttribute('d')?.includes(' L '))
+      })
+      console.log('P20 actual Tree convergence: result lies beyond sources and orthogonal paths render')
       await page.getByRole('button',{name:'Hoàn tác',exact:true}).click()
       await page.waitForFunction(()=>!document.querySelector('markmap-view')?.markdown?.includes('Result from three'))
       await page.getByRole('button',{name:'Làm lại',exact:true}).click()
