@@ -131,3 +131,17 @@ describe('P16 explicit interrupted-create repair',()=>{
     expect(m.calls).toEqual(['create','json'])
   })
 })
+
+it('does not acknowledge config-only save when Markdown changes during JSON write',async()=>{
+  const m=memory(),store=new PairStore(m.io,m.md())
+  const write=m.io.writeSidecar
+  m.io.writeSidecar=async(content,expected)=>{
+    const stamp=await write(content,expected)
+    m.externalMD()
+    return stamp
+  }
+  await expect(store.persist({markmap:{layout:'tree'}},1)).rejects.toThrow('thay đổi')
+  expect(m.md().content).toContain('external')
+  expect(m.calls).not.toContain('md')
+  expect(selectSidecar(parseSidecar(m.side()!.content),m.md().content).changed).toBe(true)
+})

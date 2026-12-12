@@ -166,3 +166,7 @@ pnpm run check
 ```
 
 A successful build and unit tests do not substitute for a manual DSH Web acceptance run. For the current verification checklist see [development](./docs/development.md), and for historical failure modes see [troubleshooting](./docs/troubleshooting.md).
+
+### Unreleased — P16
+- Complete new pairs; scoped companion/orphan inspection and confirmed zero-byte repair, retaining nonempty JSON.
+- Guard browser close while unsaved and detect Markdown changes during config-only write. Live host acceptance remains pending.

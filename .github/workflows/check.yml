@@ -24,6 +24,14 @@ jobs:
           cache: pnpm
       - run: pnpm install --frozen-lockfile
       - run: pnpm run check
+      - name: Install isolated browser-test dependencies
+        run: |
+          npm install --prefix "$RUNNER_TEMP/mindmap-browser" --no-save --no-package-lock playwright@1.51.1 react@18.2.0 react-dom@18.2.0
+          "$RUNNER_TEMP/mindmap-browser/node_modules/.bin/playwright" install --with-deps chromium
+      - name: Browser smoke (actual bundle, simulated public native host)
+        env:
+          MINDMAP_BROWSER_DEPS: ${{ runner.temp }}/mindmap-browser
+        run: node scripts/browser-smoke.mjs
       - name: Retain verified generated client for review
         uses: actions/upload-artifact@v4
         with:

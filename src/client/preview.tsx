@@ -437,6 +437,18 @@ export function MindmapPanel(props: MindmapPanelProps) {
       flush()
     }
   }, [])
+  // Browser refresh/close guard; host tab closure still relies on its public
+  // dirty-state contract. Do not persist an unconfirmed form or create a draft file.
+  useEffect(() => {
+    if(!dirty&&!saving&&!editing&&stateStatus!=='pending'&&stateStatus!=='error')return
+    const guard=(event:BeforeUnloadEvent)=>{
+      if(!latest.current.dirty&&!writing.current&&!formActive.current&&!directForm.current&&
+        !(latest.current.persist&&hasPending()))return
+      event.preventDefault();event.returnValue=''
+    }
+    window.addEventListener('beforeunload',guard)
+    return ()=>window.removeEventListener('beforeunload',guard)
+  },[dirty,saving,editing,stateStatus])
   useEffect(() => { schedule() }, [dirty, saving, autoPersist, editing])
   useEffect(() => { props.onDirtyChange?.(dirty) }, [dirty, props.onDirtyChange])
   useLayoutEffect(()=>{props.onEditorStatus?.({dirty:dirty||hasPending(),editing:editing||view==='markdown',saving,saveState:saving?'saving':stateStatus==='error'?'failed':stateStatus==='saved'?'saved':'idle',editable:Boolean(onSave&&baseline!==undefined)})},[dirty,editing,view,saving,stateStatus,Boolean(onSave&&baseline!==undefined),props.onEditorStatus])

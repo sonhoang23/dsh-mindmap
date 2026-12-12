@@ -70,7 +70,7 @@ export class PairStore{
       await this.writeSide(serializeSidecar(stage))
       if(next.markdown!==this.md.content){
         this.md=await writeVerified({read:()=>this.io.readMarkdown(),write:(text,mtime)=>this.io.writeMarkdown(text,mtime)},fresh.md,next.markdown,'Markdown')
-      }else this.md=fresh.md
+      }else this.md=verifyText(fresh.md,await this.io.readMarkdown(),'Markdown')
       this.current=next.record;this.virtual=virtual
       // A failed cleanup is recoverable: either record is selected by the
       // content hash. Do not report data loss when both payloads are saved.
