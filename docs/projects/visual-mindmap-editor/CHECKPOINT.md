@@ -134,4 +134,4 @@ Owner approved scoped relation IDs/metadata in Markdown. See [Connected Mindmap 
 - Reviewed the batch migration preview and found skipped-file details are capped at five, with no notice that more examples were hidden. Added an explicit omitted count and narrower-subfolder guidance without changing candidate selection, backup, writes, or stop-on-error behavior. Updated tests, both READMEs, changelog and storage checkpoint.
 - Local typecheck, 203/203 threaded tests across 29 files, build and bundle audit pass. `pnpm run check` itself remains blocked by sandbox `spawn EPERM` for Vitest forks; see storage checkpoint for exact fallback commands.
 - Live DSH/browser/device/screen-reader checks remain unavailable in this session. This P21 UI change does not close DI-A11/A12 or any prior MM-EDITOR live acceptance.
-- Next: verify final diff and commit; resume DI-A11/A12 only with live DSH/browser accessibility available.
+- P21 preview clarity implementation committed as `7605a9b` (`fix(P21): clarify skipped migration preview`). Next: push after a fresh upstream check; resume DI-A11/A12 only with live DSH/browser accessibility available.
