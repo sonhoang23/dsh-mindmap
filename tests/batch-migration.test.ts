@@ -1,5 +1,5 @@
 import {describe,it,expect} from 'vitest'
-import {planBatchMigration,executeBatchMigration,migrationBackup,isLegacyMigrationCandidate,matchingMindmapCompanion} from '../src/client/batch-migration.ts'
+import {planBatchMigration,executeBatchMigration,migrationBackup,migrationSkipSummary,isLegacyMigrationCandidate,matchingMindmapCompanion} from '../src/client/batch-migration.ts'
 import {parseSidecar,sourceFingerprint} from '../src/client/sidecar.ts'
 import type {PairIO,VersionedText} from '../src/client/sidecar-store.ts'
 import type {PairEntry} from '../src/client/pair-scan.ts'
@@ -21,6 +21,15 @@ function fixture(initial:Record<string,string>){
  return {disk,io,list,writes}
 }
 describe('P21 batch migration',()=>{
+  it('makes omitted skip details explicit without bloating the confirmation',()=>{
+   const skipped=Array.from({length:7},(_,i)=>({path:'/ws/'+i+'.md',reason:'already paired'}))
+   expect(migrationSkipSummary([])).toEqual([])
+   expect(migrationSkipSummary(skipped.slice(0,5))).toHaveLength(5)
+   expect(migrationSkipSummary(skipped)).toEqual([
+    ...skipped.slice(0,5).map(x=>x.path+': '+x.reason),
+    '2 mục bỏ qua khác chưa hiển thị; hãy quét thư mục con để xem chi tiết.',
+   ])
+  })
  it('only scans legacy maps; backs up exact decoded originals; converts in place and leaves ordinary Markdown alone',async()=>{
   const m=fixture({'/ws/a.md':old,'/ws/sub/b.mindmap.md':old,'/ws/ordinary.md':'---\nrelations: generic\n---\n# Ordinary\n','/ws/clean.mindmap.md':'# Clean\n'})
   const plan=await planBatchMigration('/ws',m.list,m.io)

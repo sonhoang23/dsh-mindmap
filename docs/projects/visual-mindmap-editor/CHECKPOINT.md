@@ -127,3 +127,11 @@ Owner approved scoped relation IDs/metadata in Markdown. See [Connected Mindmap 
 - Local `pnpm run check` was attempted but Vitest's default forks could not spawn (`spawn EPERM`) under the session sandbox. Re-ran each exact check stage safely: `pnpm run typecheck`; `pnpm exec vitest run --pool=threads --maxWorkers=1` (143/143 across 23 files); `pnpm run build` (success, browser bundle audit passed). `lib/client.js` regenerated and is tracked. Large-map smoke (Windows Node v24.22.3): 101 nodes parse 17.21ms / five edits 47.96ms; 1001 nodes parse 44.22ms / five edits 213.76ms; not UI latency.
 - Logs: no tracked `*.log` or `logs/` directory; upstream workflow status/steps available from GitHub API, but raw logs were not read. Live UI was not tested: CUA enumerated Edge windows, but browser integration is false and the selected window facade lacks the advertised tree/screenshot operations. Native/integrated/mobile/screen-reader acceptance remains LIVE_PENDING.
 - Next: live-test DI-A11/DI-A12 (search behavior, large maps, keyboard and screen reader) and remaining desktop/mobile/native acceptance; do not release without the separate gate.
+
+## 2026-12-14 — P21 migration preview clarity
+
+- Synced local `main` with upstream `f6aff81` using a normal merge after the default Git transport lacked credentials; no preexisting working-tree changes were present.
+- Reviewed the batch migration preview and found skipped-file details are capped at five, with no notice that more examples were hidden. Added an explicit omitted count and narrower-subfolder guidance without changing candidate selection, backup, writes, or stop-on-error behavior. Updated tests, both READMEs, changelog and storage checkpoint.
+- Local typecheck, 203/203 threaded tests across 29 files, build and bundle audit pass. `pnpm run check` itself remains blocked by sandbox `spawn EPERM` for Vitest forks; see storage checkpoint for exact fallback commands.
+- Live DSH/browser/device/screen-reader checks remain unavailable in this session. This P21 UI change does not close DI-A11/A12 or any prior MM-EDITOR live acceptance.
+- Next: verify final diff and commit; resume DI-A11/A12 only with live DSH/browser accessibility available.

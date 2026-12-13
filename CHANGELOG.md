@@ -192,3 +192,4 @@ A successful build and unit tests do not substitute for a manual DSH Web accepta
 - Fix false Windows CRLF save conflicts by verifying the exact host-restored write payload and acknowledged token, retaining strict checks for external changes to MD/JSON.
 
 - P21: explicit folder-level legacy migration with bounded read-only preview, downloadable original-text backup, CAS writes, first-error stop, and matching companion detection for plain Markdown in Better Sidebar.
+- P21 usability: batch migration preview now says how many skipped-file examples are hidden and directs users to scan a narrower subfolder for details.

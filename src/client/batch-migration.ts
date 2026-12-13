@@ -31,6 +31,12 @@ export function validateLegacyMigration(source:string):void{
   const pair=splitMindmap(source)
   if(hasInlineMindmap(pair.markdown))throw Error('Không thể tách toàn bộ cấu hình nội tuyến.')
 }
+/** Keep the blocking confirmation readable while making truncated skip lists explicit. */
+export function migrationSkipSummary(skipped:MigrationPlan['skipped'],limit=5):string[]{
+  const examples=skipped.slice(0,Math.max(0,limit)).map(x=>x.path+': '+x.reason)
+  const omitted=skipped.length-examples.length
+  return omitted>0?[...examples,omitted+' mục bỏ qua khác chưa hiển thị; hãy quét thư mục con để xem chi tiết.']:examples
+}
 /** Ordinary Markdown with a valid, matching companion can reopen as a Mindmap.
  * A malformed or mismatching companion never hijacks an ordinary viewer. */
 export function matchingMindmapCompanion(source:string,json:string):boolean{

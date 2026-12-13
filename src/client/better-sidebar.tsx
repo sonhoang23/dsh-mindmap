@@ -2,7 +2,7 @@
 import { createElement as h, useEffect, useState, useCallback,useRef } from 'react'
 import { sidecarPath,companionCandidates,preparePairCopy,hasInlineMindmap,parseSidecar,sourceFingerprint,splitMindmap,serializeSidecar,selectSidecar,hydrateSidecar } from './sidecar.ts'
 import { scanPairNames } from './pair-scan.ts'
-import {planBatchMigration,executeBatchMigration,migrationBackup,migrationPathKey,matchingMindmapCompanion} from './batch-migration.ts'
+import {planBatchMigration,executeBatchMigration,migrationBackup,migrationPathKey,migrationSkipSummary,matchingMindmapCompanion} from './batch-migration.ts'
 import type { PairListing } from './pair-scan.ts'
 import { PairStore,migratePair,recoverEmptySidecar,restoreSidecarBackup } from './sidecar-store.ts'
 import { LegacyStore,verifyText } from './versioned-save.ts'
@@ -501,7 +501,7 @@ export function registerSidebar(service: BetterSidebarService): () => void {
             const response=await fetch(service.hostRouteUrl('sidebar/api/fs.tree'),{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify(routePayload(scope,path))})
             return readEnvelope<PairListing>(response)
           },io,isMindmapOpen)
-          const notes=[plan.incomplete?'Phạm vi quét chưa đầy đủ; chỉ xử lý danh sách dưới đây.':'Đã quét phạm vi cho phép.',plan.skipped.length+' mục bỏ qua.',...plan.skipped.slice(0,5).map(x=>x.path+': '+x.reason)]
+          const notes=[plan.incomplete?'Phạm vi quét chưa đầy đủ; chỉ xử lý danh sách dưới đây.':'Đã quét phạm vi cho phép.',plan.skipped.length+' mục bỏ qua.',...migrationSkipSummary(plan.skipped)]
           if(!plan.ready.length){window.alert(['Không có Mindmap cũ đủ điều kiện.',...notes].join('\n'));return}
           if(!window.confirm(['Có '+plan.ready.length+' Mindmap đủ điều kiện chuyển đổi:',...plan.ready.map(x=>x.path),...notes,'Tải bản sao lưu nội dung gốc trước khi tiếp tục?'].join('\n')))return
           const url=URL.createObjectURL(new Blob([migrationBackup(plan)],{type:'application/json;charset=utf-8'}))
@@ -529,4 +529,3 @@ export function registerSidebar(service: BetterSidebarService): () => void {
 
     return () => { disposers.reverse().forEach(dispose => dispose()) }
 }
-
