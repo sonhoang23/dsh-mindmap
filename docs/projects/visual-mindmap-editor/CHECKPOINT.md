@@ -135,3 +135,10 @@ Owner approved scoped relation IDs/metadata in Markdown. See [Connected Mindmap 
 - Local typecheck, 203/203 threaded tests across 29 files, build and bundle audit pass. `pnpm run check` itself remains blocked by sandbox `spawn EPERM` for Vitest forks; see storage checkpoint for exact fallback commands.
 - Live DSH/browser/device/screen-reader checks remain unavailable in this session. This P21 UI change does not close DI-A11/A12 or any prior MM-EDITOR live acceptance.
 - P21 preview clarity implementation committed as `7605a9b` (`fix(P21): clarify skipped migration preview`); handoff evidence is `90e7588`. `origin/main` was refreshed to `f6aff81`, which is an ancestor of local `main`; push was attempted but Git could not read a GitHub username, so no push occurred. Local branch remains ahead (including prior local merges). Next: configure GitHub credentials and push normally, then resume DI-A11/A12 only with live DSH/browser accessibility available.
+
+## 2026-12-16 — scheduled UX review
+
+- Started clean on `main` at `faf4498`; GitHub API confirms upstream `main` at `f6aff81`, already an ancestor. Git fetch failed with `SEC_E_NO_CREDENTIALS`; no pull was claimed.
+- Open issues #4–#10 were reviewed. The requested theme, color scheme/palette, spacing, initial fold level, warnings and Fit/zoom controls are already represented in source and unit coverage; no incremental code change met the benefit/evidence bar. This does not satisfy their remaining live acceptance criteria.
+- `pnpm run check` hit Vitest fork `spawn EPERM`. Separate checks passed: typecheck, 203/203 threaded tests across 29 files, build and client bundle audit. Generated client was unchanged. GitHub Actions endpoint timed out; raw CI logs were not read.
+- CUA enumerated Edge windows, but they were unrelated to Mindmap; browser integration is unavailable. Native/integrated UI, mobile and screen-reader acceptance remain pending. No repository root `*.log` files found. No release decision.
