@@ -78,4 +78,4 @@ P16–P19 follow-up: CI [48923963701](https://github.com/sonhoang23/dsh-mindmap/
 
 - P21 batch migration: unit tests cover bounded read-only planning, backup contents, conflict-stop behavior and visible skip-summary truncation; the browser fixture covers integration flow and draft protection. Local 203/203 threaded tests, typecheck/build/audit pass; real DSH folder-menu and download acceptance remain pending.
 
-- 2026-12-21 viewport persistence regression: source-level fix skips Markmap redraw after reading-only viewport/fold persistence. Full threaded suite 204/204; typecheck/build/audit passed. No live DSH reproduction or confirmation performed; the reported host experience remains pending live retest.
+- 2026-12-21 viewport persistence regression (`d858769`): source-level fix skips Markmap redraw after reading-only viewport/fold persistence. Full threaded suite 204/204; typecheck/build/audit passed. No live DSH reproduction or confirmation performed; the reported host experience remains pending live retest.
