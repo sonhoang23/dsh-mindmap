@@ -42,7 +42,7 @@ import type { Direction, DropPreview, EditorGeometry } from './editor-geometry.t
 import type { Markmap } from '@markmap/view'
 import { advancedNodeCommand, captureBranch, moveBranchTo } from './advanced-node-editor.ts'
 import type { AdvancedAction, BranchClipboard } from './advanced-node-editor.ts'
-import { canAutosaveState, hasStatePatch, prepareEditorSave } from './editor-persistence.ts'
+import { canAutosaveState, hasStatePatch, isReadingOnlyStatePatch, prepareEditorSave } from './editor-persistence.ts'
 
 interface ZoomTransform {
   k: number; x: number; y: number
@@ -343,6 +343,7 @@ export function MindmapPanel(props: MindmapPanelProps) {
   const blocked = useRef(false)
   const mounted = useRef(true)
   const renderedDraft = useRef<string | undefined>(undefined)
+  const stateOnlyRenderDraft = useRef<string | undefined>(undefined)
   const camera = useRef<ViewportState | undefined>(opening.reading.viewport)
   const reading = useRef(opening.reading)
   const interacted = useRef(false)
@@ -403,6 +404,8 @@ export function MindmapPanel(props: MindmapPanelProps) {
         draft: latest.current.draft === current.draft ? next.content : latest.current.draft }
       appearanceEdits.current = { ...pending.current.markmap }
       if (mounted.current) {
+        if (current.draft !== next.content && latest.current.draft === next.content && isReadingOnlyStatePatch(patch))
+          stateOnlyRenderDraft.current = next.content
         renderedDraft.current = next.content
         syncHistory(next.content, patch)
         setSaved(next.content)
@@ -631,6 +634,9 @@ export function MindmapPanel(props: MindmapPanelProps) {
     // Override only the effective in-memory view through Markmap's public API.
     const mm = element.mm
     if (!mm) return
+    const savedStateOnlyDraft = stateOnlyRenderDraft.current
+    stateOnlyRenderDraft.current = undefined
+    const skipStateOnlyRedraw = savedStateOnlyDraft === draft
     const request = layoutFitRequest.current
     const refit = request?.path === path && request.epoch === mapEpoch
     // Layout coordinates are not interchangeable. Do not persist a zoom emitted
@@ -641,7 +647,10 @@ export function MindmapPanel(props: MindmapPanelProps) {
     const moved=new Set<string>()
     const hybrid=!graphLayout&&showRelations&&relations.links.length>0&&(!resolved.options.layout||resolved.options.layout.name==='tree')
     const options=showStructural&&!hybrid?resolved.options:{...resolved.options,theme:{...theme,edge:{...theme.edge,render:(...args:Parameters<typeof theme.edge.render>)=>!showStructural||moved.has(args[2].target.id)?[]:theme.edge.render(...args)}}}
-    try { mm.setOptions(graphLayout?{...options,layout:connectedLayout(relations.links)}:hybrid?{...options,layout:hybridLayout(relations.links,moved)}:options) }
+    try {
+      if (!skipStateOnlyRedraw)
+        mm.setOptions(graphLayout?{...options,layout:connectedLayout(relations.links)}:hybrid?{...options,layout:hybridLayout(relations.links,moved)}:options)
+    }
     finally { restoring.current = wasRestoring }
     setWarnings(visibleWarnings([...(element.warnings ?? []), ...resolved.warnings]))
     if (frame) {

@@ -13,6 +13,7 @@
 | DI7 | Keyboard-accessible branch movement | LIVE_PENDING |
 | DI8 | Searchable, ancestry-aware move destinations | LIVE_PENDING |
 | DI9 | Accent-insensitive move destination search | LIVE_PENDING |
+| DI-A13 | Viewport-only persistence without renderer redraw | LIVE_PENDING |
 
 Design: public screenRect and render/zoom/fold events drive CSS-pixel overlay. No shadow DOM edits. New node is provisional until valid text is applied, so cancel leaves Markdown/undo untouched. Leaf deletion without dialog, subtree deletion still confirms; undo available. Escape deselects canvas, then Tab traverses normally; inputs preserve native focus/IME. Keep advanced functions hidden in more menu and accessible picker available. Drag begins on dedicated handle, not canvas body, to preserve pan and pinch. All live interaction still requires DSH acceptance.
 

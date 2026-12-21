@@ -4,6 +4,10 @@ import type { StatePatch } from './mindmap-state.ts'
 export function hasStatePatch(patch:StatePatch) {
   return Boolean(Object.keys(patch.markmap??{}).length||Object.keys(patch.reading??{}).length)
 }
+/** Reading-state persistence (viewport/folds) must not redraw the renderer. */
+export function isReadingOnlyStatePatch(patch:StatePatch) {
+  return Object.keys(patch.reading??{}).length>0&&!Object.keys(patch.markmap??{}).length
+}
 export function canAutosaveState(state:{editing:boolean;dirty:boolean;autoPersist:boolean;writable:boolean;writing:boolean;blocked:boolean;pending:boolean},force=false){
   return !state.editing&&!state.dirty&&(state.autoPersist||force)&&state.writable&&!state.writing&&!state.blocked&&state.pending
 }

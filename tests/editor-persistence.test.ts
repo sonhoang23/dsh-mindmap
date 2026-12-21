@@ -1,8 +1,15 @@
 import { describe, expect, it } from 'vitest'
-import { canAutosaveState, prepareEditorSave } from '../src/client/editor-persistence.ts'
+import { canAutosaveState, isReadingOnlyStatePatch, prepareEditorSave } from '../src/client/editor-persistence.ts'
 import { readDocumentState } from '../src/client/mindmap-state.ts'
 const saved='---\nmarkmap: {wrapWidth: 280}\n---\n# Root\n'
 describe('editor content save coordination',()=>{
+  it('identifies viewport/fold-only persistence so it does not redraw the map',()=>{
+    expect(isReadingOnlyStatePatch({reading:{viewport:[1.5,40,60]}})).toBe(true)
+    expect(isReadingOnlyStatePatch({reading:{collapsed:['root']}})).toBe(true)
+    expect(isReadingOnlyStatePatch({markmap:{layout:'tree'},reading:{viewport:[1.5,40,60]}})).toBe(false)
+    expect(isReadingOnlyStatePatch({markmap:{wrapWidth:400}})).toBe(false)
+    expect(isReadingOnlyStatePatch({})).toBe(false)
+  })
   it('pauses automatic state writes during an unconfirmed edit and dirty draft; even forced state save cannot overwrite content',()=>{
     const base={editing:false,dirty:false,autoPersist:true,writable:true,writing:false,blocked:false,pending:true}
     expect(canAutosaveState(base)).toBe(true)

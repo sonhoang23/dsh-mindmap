@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased — Quiet viewport persistence
+
+- Avoid redrawing the Markmap renderer after saving only viewport/fold reading state; real content or appearance changes still update the map.
+
 ## Unreleased — P16–P19 lifecycle and verification
 
 - Explicit complete pair creation, cross-folder copy, bounded read-only subtree scan, matching backup restoration, journal readback and conflict-safe draft retention.
