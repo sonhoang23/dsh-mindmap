@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased — Searchable node picker and inline Editing export
+
+- Add case- and Vietnamese-accent-insensitive search with ancestor breadcrumbs to the Editing-mode node picker (`☷`) so users can jump to matching or read-only nodes on large maps.
+- Fix Editing-mode `Xuất MD` / `Ctrl+S` on non-writable inline documents (`sidecarMode: false`) by invoking `exportMarkdown()` through `dispatchEditorExport`.
+
 ## Unreleased — Quiet viewport persistence
 
 - Avoid redrawing the Markmap renderer after saving only viewport/fold reading state; real content or appearance changes still update the map.

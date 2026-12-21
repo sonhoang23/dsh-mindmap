@@ -1,8 +1,15 @@
 import { describe, expect, it } from 'vitest'
-import { canAutosaveState, isReadingOnlyStatePatch, prepareEditorSave } from '../src/client/editor-persistence.ts'
+import { canAutosaveState, dispatchEditorExport, isReadingOnlyStatePatch, prepareEditorSave } from '../src/client/editor-persistence.ts'
 import { readDocumentState } from '../src/client/mindmap-state.ts'
 const saved='---\nmarkmap: {wrapWidth: 280}\n---\n# Root\n'
 describe('editor content save coordination',()=>{
+  it('executes the right export callback in non-writable Editing mode for pair and inline files',()=>{
+    let pairs=0,markdowns=0
+    dispatchEditorExport(true,{exportPair:()=>{pairs++},exportMarkdown:()=>{markdowns++}})
+    dispatchEditorExport(false,{exportPair:()=>{pairs++},exportMarkdown:()=>{markdowns++}})
+    expect(pairs).toBe(1)
+    expect(markdowns).toBe(1)
+  })
   it('identifies viewport/fold-only persistence so it does not redraw the map',()=>{
     expect(isReadingOnlyStatePatch({reading:{viewport:[1.5,40,60]}})).toBe(true)
     expect(isReadingOnlyStatePatch({reading:{collapsed:['root']}})).toBe(true)

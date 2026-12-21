@@ -43,17 +43,32 @@ function breadcrumb(map:NodeSourceMap,node:SourceNode,segments:ReadonlyMap<strin
   return labels.join(' › ')
 }
 
+function searchNodeTargets(
+  map:NodeSourceMap,
+  query:string,
+  include:(node:SourceNode)=>boolean,
+  format?:(node:SourceNode,pathLabel:string)=>string,
+):MoveTargetOption[]{
+  const needle=searchKey(query.trim())
+  const labelsByNode=segmentLabels(map)
+  return map.nodes.flatMap(node=>{
+    if(!include(node))return []
+    const raw=breadcrumb(map,node,labelsByNode)
+    const label=format?format(node,raw):raw
+    if(needle&&!searchKey(label).includes(needle))return []
+    return [{ref:node.ref,label}]
+  })
+}
+
 /** Search safe move destinations by visible label or ancestor path. */
 export function findMoveTargets(map:NodeSourceMap,from:NodeRef,query=''):MoveTargetOption[]{
   if(from.revision!==map.revision)return []
   const source=map.byId.get(from.id)
   if(!source)return []
-  const needle=searchKey(query.trim())
-  const labelsByNode=segmentLabels(map)
-  return map.nodes.flatMap(node=>{
-    if(node.ref.id===source.ref.id||node.path.length>source.path.length&&source.path.every((part,index)=>node.path[index]===part))return []
-    const label=breadcrumb(map,node,labelsByNode)
-    if(needle&&!searchKey(label).includes(needle))return []
-    return [{ref:node.ref,label}]
-  })
+  return searchNodeTargets(map,query,node=>!(node.ref.id===source.ref.id||node.path.length>source.path.length&&source.path.every((part,index)=>node.path[index]===part)))
+}
+
+/** Search all mapped and read-only nodes by label or ancestor path for picker navigation. */
+export function findPickerTargets(map:NodeSourceMap,query=''):MoveTargetOption[]{
+  return searchNodeTargets(map,query,()=>true,(node,label)=>node.label?label:`${label} (chỉ đọc)`)
 }

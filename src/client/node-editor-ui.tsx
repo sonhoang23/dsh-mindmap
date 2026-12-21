@@ -6,7 +6,7 @@ import type { EditorShortcut } from './editor-shortcuts.ts'
 import type { AdvancedAction } from './advanced-node-editor.ts'
 import { inlineEditorRect, intersects, placeOverlay } from './editor-geometry.ts'
 import type { DropPosition, DropPreview, EditorGeometry, Rect } from './editor-geometry.ts'
-import { findMoveTargets } from './move-targets.ts'
+import { findMoveTargets, findPickerTargets } from './move-targets.ts'
 
 export type EditorRequest = { action: EditorShortcut | 'updateNotes' | 'deletePromote' | 'more'; sequence:number }
 interface Props {
@@ -43,6 +43,7 @@ export function NodeEditorUI(p:Props) {
   const inputRef=useRef<InputState|undefined>()
   const [more,setMore]=useState(false)
   const [picker,setPicker]=useState(false)
+  const [pickerQuery,setPickerQuery]=useState('')
   const [moveMode,setMoveMode]=useState(false)
   const [moveTarget,setMoveTarget]=useState('')
   const [moveQuery,setMoveQuery]=useState('')
@@ -51,6 +52,7 @@ export function NodeEditorUI(p:Props) {
   const textRef=useRef<HTMLTextAreaElement|null>(null)
   const formRef=useRef<HTMLFormElement|null>(null)
   const menuRef=useRef<HTMLDivElement|null>(null)
+  const pickerQueryRef=useRef<HTMLInputElement|null>(null)
   const moveQueryRef=useRef<HTMLInputElement|null>(null)
   const composing=useRef(false)
   const suppressDragClick=useRef(false)
@@ -118,7 +120,7 @@ export function NodeEditorUI(p:Props) {
     if(action==='escape'){if(inputRef.current){close(true);return}if(more){setMore(false);p.onFocusCanvas();return}p.onSelect(undefined);return}
     if(p.busy)return
     if(inputRef.current&&!finish())return
-    if(action==='more'){setMore(v=>!v);return}
+    if(action==='more'){setPicker(false);setMoveMode(false);setMore(v=>!v);return}
     setMore(false)
     if(action==='undo'||action==='redo'){p.onHistory(action);p.onFocusCanvas();return}
     if(action==='save'){if(p.writable)p.onSave();else p.onExport();return}
@@ -151,6 +153,7 @@ export function NodeEditorUI(p:Props) {
      document.addEventListener('pointerdown',outside);document.addEventListener('keydown',esc)
      return()=>{document.removeEventListener('pointerdown',outside);document.removeEventListener('keydown',esc)}
    },[more,picker,moveMode])
+  useLayoutEffect(()=>{if(picker)pickerQueryRef.current?.focus()},[picker])
   useLayoutEffect(()=>{if(moveMode)moveQueryRef.current?.focus()},[moveMode])
   const btn=(text:string,label:string,action:()=>void,disabled=false,extra:Record<string,unknown>={})=>h('button',{type:'button',title:label,'aria-label':label,onClick:action,disabled,...extra},text)
   const view=p.geometry.viewport,anchor=p.geometry.anchor
@@ -160,6 +163,7 @@ export function NodeEditorUI(p:Props) {
   const menu=placeOverlay(view,anchor,p.compact?270:248,285,'menu')
   const moveBox=placeOverlay(view,anchor,p.compact?280:264,240,'menu')
   const inputBox=input?inlineEditorRect(p.geometry,input.mode,input.value,p.compact,Boolean(error)):undefined
+  const pickerTargets=useMemo(()=>p.map&&picker?findPickerTargets(p.map,pickerQuery):[],[p.map,picker,pickerQuery])
   const moveTargets=useMemo(()=>node&&p.map&&moveMode?findMoveTargets(p.map,node.ref,moveQuery):[],[node?.ref.id,node?.ref.revision,p.map,moveMode,moveQuery])
   return h('div',{className:'dsh-mm-direct-layer','aria-label':'Công cụ chỉnh sửa trực tiếp'},
     h('div',{className:'dsh-mm-global-editor',role:'group','aria-label':'Lịch sử và lưu'},
@@ -169,7 +173,7 @@ export function NodeEditorUI(p:Props) {
       btn('⛓','Liên kết node (chỉnh nâng cao)',()=>{if(!inputRef.current||finish())p.onRelations()},p.busy),
       p.onToggleMulti?btn(p.multiMode||(p.multiCount??0)>1?'✓ '+(p.multiCount??0):'⊞','Chọn nhiều node để hội tụ',()=>{if(!inputRef.current||finish())p.onToggleMulti?.()},p.busy,{'aria-pressed':Boolean(p.multiMode)}):null,
       p.onMarquee?btn('▧','Kéo vùng chọn',()=>{if(!inputRef.current||finish())p.onMarquee?.()},p.busy,{'aria-pressed':Boolean(p.marqueeMode)}):null,
-      btn('☷','Chọn node bằng danh sách',()=>{setMore(false);setPicker(v=>!v)},p.busy),
+      btn('☷','Chọn node bằng danh sách',()=>{setMore(false);setMoveMode(false);setPickerQuery('');setPicker(v=>!v)},p.busy,{'aria-expanded':picker,'aria-haspopup':'true'}),
       !p.compact&&!node?h('small',null,p.multiMode?'Kéo cổng để hội tụ':'Ctrl/Shift chọn nhiều'):null),
     !p.marqueeMode&&(p.multiCount??0)>1?h('div',{className:'dsh-mm-direct-toolbar dsh-mm-group-toolbar',style:boxStyle(placeOverlay(view,toolbarAnchor,p.compact?312:320,p.compact?100:84,'toolbar')),role:'group','aria-label':'Thao tác nhóm',},
       h('div',{style:{display:'flex',flexWrap:'wrap',gap:3,width:'100%',alignItems:'center'}},
@@ -179,11 +183,23 @@ export function NodeEditorUI(p:Props) {
         btn('Nhân bản','Nhân bản các nhánh',()=>p.onGroupAction?.('duplicate'),p.busy),
         btn('Xóa','Xóa các nhánh đã chọn',()=>p.onGroupAction?.('delete'),p.busy),
         btn('×','Bỏ chọn nhóm',()=>p.onToggleMulti?.(),p.busy))):null,
-    picker?h('div',{ref:menuRef,className:'dsh-mm-direct-menu dsh-mm-picker',role:'group','aria-label':'Danh sách node'},
-      h('label',null,'Chọn node',h('select',{value:node?.ref.id??'',onChange:(e:{target:{value:string}})=>{p.onSelect(e.target.value||undefined);setPicker(false);p.onFocusCanvas()},disabled:p.busy||!p.map},
-        h('option',{value:''},'Chọn node'),
-        ...(p.map?.nodes.map(n=>h('option',{key:n.ref.id,value:n.ref.id},'　'.repeat(Math.min(10,n.path.length))+(n.rawLabel??n.kind+' (chỉ đọc)')))??[]))),
-      btn('Đóng','Đóng danh sách',()=>setPicker(false))):null,
+    picker?h('div',{ref:menuRef,className:'dsh-mm-direct-menu dsh-mm-picker',role:'group','aria-label':'Danh sách node',onKeyDown:(e:React.KeyboardEvent<HTMLDivElement>)=>{if(e.key==='Escape'){e.preventDefault();e.stopPropagation();setPicker(false);p.onFocusCanvas()}}},
+      h('strong',null,'Tìm và chọn node'),
+      h('label',null,'Tìm node theo tên hoặc nhánh',
+        h('input',{ref:pickerQueryRef,type:'search',value:pickerQuery,placeholder:'Ví dụ: Beta › Shared',disabled:p.busy||!p.map,spellCheck:false,
+          onChange:(e:{target:{value:string}})=>setPickerQuery(e.target.value),
+          onKeyDown:(e:React.KeyboardEvent<HTMLInputElement>)=>{
+            if(!e.nativeEvent.isComposing&&e.key==='Enter'&&pickerTargets.length===1){
+              e.preventDefault();e.stopPropagation()
+              p.onSelect(pickerTargets[0].ref.id);setPicker(false);p.onFocusCanvas()
+            }
+          }})),
+      h('small',{role:'status'},pickerTargets.length+' node phù hợp'),
+      h('label',null,'Danh sách node',h('select',{value:pickerTargets.some(target=>target.ref.id===node?.ref.id)?(node?.ref.id??''):'',onChange:(e:{target:{value:string}})=>{p.onSelect(e.target.value||undefined);setPicker(false);p.onFocusCanvas()},disabled:p.busy||!p.map||pickerTargets.length===0},
+        h('option',{value:''},pickerTargets.length?'Chọn node':'Không có node khớp'),
+        ...pickerTargets.map(target=>h('option',{key:target.ref.id,value:target.ref.id},target.label)))),
+      h('div',{className:'dsh-mm-move-actions'},
+        btn('Đóng','Đóng danh sách',()=>{setPicker(false);p.onFocusCanvas()}))):null,
     !p.marqueeMode&&node&&!input&&(view.width>0||Boolean(dragPointer.current))?h('div',{className:'dsh-mm-direct-toolbar',style:boxStyle(toolbar),role:'group','aria-label':'Thao tác node đang chọn'},
       !visible?btn('◎','Đưa node vào vùng nhìn',()=>{p.onSelect(node.ref.id);p.onFocusCanvas()},p.busy):null,
       btn('✎','Sửa tên (F2)',()=>act('rename'),!editable),
@@ -199,7 +215,7 @@ export function NodeEditorUI(p:Props) {
         'aria-haspopup':'true','aria-expanded':moveMode,
         onPointerDown:(e:React.PointerEvent<HTMLButtonElement>)=>{
           if(e.button!==0||dragPointer.current||!p.onDragStart(node.ref))return
-          e.preventDefault();e.stopPropagation();setMore(false)
+          e.preventDefault();e.stopPropagation();setMore(false);setPicker(false)
           const handle=e.currentTarget
           dragPointer.current={id:e.pointerId,startX:e.clientX,startY:e.clientY,handle,moved:false}
           try{handle.setPointerCapture(e.pointerId)}catch{dragEnd(true)}

@@ -1,6 +1,6 @@
 import {describe,expect,it} from 'vitest'
 import {buildNodeSourceMap} from '../src/client/node-source-map.ts'
-import {findMoveTargets} from '../src/client/move-targets.ts'
+import {findMoveTargets,findPickerTargets} from '../src/client/move-targets.ts'
 
 const source='# Root\n## Alpha\n### Shared\n- moving\n  - nested\n## Beta\n### Shared\n'
 
@@ -52,5 +52,17 @@ describe('searchable move destinations',()=>{
     expect(targets.some(target=>target.ref.id===moving.ref.id)).toBe(false)
     expect(targets.some(target=>target.label.endsWith('nested'))).toBe(false)
     expect(findMoveTargets(map,{...moving.ref,revision:4})).toEqual([])
+  })
+
+  it('searches all editable and read-only nodes in the picker with breadcrumb and diacritic folding',()=>{
+    const mixed=buildNodeSourceMap('---\ntitle: Tài liệu\n---\n# Gốc\n## Định hướng\n### Chia sẻ\n<div>khối</div>\n## Khác\n### Chia sẻ\n',0)
+    const all=findPickerTargets(mixed)
+    expect(all.some(target=>target.label.includes('(chỉ đọc)'))).toBe(true)
+    expect(findPickerTargets(mixed,'dinh huong › chia se').map(target=>target.label)).toEqual([
+      '(root) › Gốc › Định hướng › Chia sẻ',
+    ])
+    const readOnly=findPickerTargets(mixed,'chi doc')
+    expect(readOnly.length).toBeGreaterThan(0)
+    expect(readOnly.every(target=>target.label.includes('(chỉ đọc)'))).toBe(true)
   })
 })

@@ -20,3 +20,8 @@ export function prepareEditorSave(saved:string,draft:string,queued:StatePatch,in
   try{return {source:patchMarkdownState(draft,patch),applied:patch,remaining:{}}}
   catch(error){return {source:draft,remaining:patch,warning:error instanceof Error?error.message:String(error)}}
 }
+/** Run the non-writable Editing-mode export action for pair or inline documents. */
+export function dispatchEditorExport(sidecarMode:boolean,actions:{exportPair():void;exportMarkdown():void}){
+  if(sidecarMode)actions.exportPair()
+  else actions.exportMarkdown()
+}

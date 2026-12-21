@@ -42,7 +42,7 @@ import type { Direction, DropPreview, EditorGeometry } from './editor-geometry.t
 import type { Markmap } from '@markmap/view'
 import { advancedNodeCommand, captureBranch, moveBranchTo } from './advanced-node-editor.ts'
 import type { AdvancedAction, BranchClipboard } from './advanced-node-editor.ts'
-import { canAutosaveState, hasStatePatch, isReadingOnlyStatePatch, prepareEditorSave } from './editor-persistence.ts'
+import { canAutosaveState, dispatchEditorExport, hasStatePatch, isReadingOnlyStatePatch, prepareEditorSave } from './editor-persistence.ts'
 
 interface ZoomTransform {
   k: number; x: number; y: number
@@ -162,10 +162,10 @@ const CSS = [
   '.dsh-mm-direct-toolbar .dsh-mm-add {background:#2678d9;color:#fff;font-size:22px;font-weight:600;}',
   '.dsh-mm-direct-menu {z-index:3;display:grid;grid-template-columns:1fr 1fr;gap:4px;padding:7px;overflow:auto;}',
   '.dsh-mm-direct-menu strong,.dsh-mm-direct-menu small,.dsh-mm-direct-menu label {grid-column:1/-1;overflow-wrap:anywhere;}',
-  '.dsh-mm-direct-menu button {text-align:left;} .dsh-mm-picker {top:48px;left:8px;max-width:calc(100% - 16px);max-height:60%;}',
+  '.dsh-mm-direct-menu button {text-align:left;} .dsh-mm-picker {top:48px;left:8px;grid-template-columns:1fr;width:min(300px,calc(100% - 16px));max-width:calc(100% - 16px);max-height:65%;}',
   '.dsh-mm-move-menu {grid-template-columns:1fr;max-height:70%;} .dsh-mm-move-actions {display:flex;justify-content:flex-end;gap:6px;} .dsh-mm-move-actions button {min-height:36px;}',
-  '.dsh-mm-move-menu input {width:100%;min-height:36px;box-sizing:border-box;color:inherit;background:var(--dsw-alias-bg-base,#fff);border:1px solid #8887;border-radius:5px;padding:5px 8px;font:inherit;}',
-  '.dsh-mindmap-compact .dsh-mm-move-menu input,.dsh-mindmap-compact .dsh-mm-move-menu select {min-height:44px;font-size:16px;}',
+  '.dsh-mm-move-menu input,.dsh-mm-picker input {width:100%;min-height:36px;box-sizing:border-box;color:inherit;background:var(--dsw-alias-bg-base,#fff);border:1px solid #8887;border-radius:5px;padding:5px 8px;font:inherit;}',
+  '.dsh-mindmap-compact .dsh-mm-move-menu input,.dsh-mindmap-compact .dsh-mm-move-menu select,.dsh-mindmap-compact .dsh-mm-picker input,.dsh-mindmap-compact .dsh-mm-picker select {min-height:44px;font-size:16px;}',
   '.dsh-mm-direct-menu select {width:100%;min-height:36px;color:inherit;background:var(--dsw-alias-bg-base,#fff);border:1px solid #8887;border-radius:5px;}',
   '.dsh-mm-inline {z-index:4;display:flex;flex-direction:column;gap:6px;padding:8px;border:2px solid #2683eb;overflow:auto;min-height:0;}',
   '.dsh-mm-inline textarea {display:block;width:100%;flex:1 1 auto;min-width:0;min-height:32px;resize:none;border:1px solid var(--dsw-alias-border-subtle,#8887);border-radius:5px;outline:0;background:transparent;color:inherit;padding:8px;font-family:inherit;font-size:16px;line-height:1.5;box-sizing:border-box;white-space:pre-wrap;overflow-wrap:anywhere;overflow:auto;}',
@@ -1770,7 +1770,7 @@ export function MindmapPanel(props: MindmapPanelProps) {
           )
         : null,
       editing && view==='mindmap' ? h(NodeEditorUI, { map:editorMap, selected:multiIds.length>1||directEdge?undefined:selectedId, busy:saving, dirty, compact, geometry,multiMode,multiCount:multiIds.length,onToggleMulti:toggleMultiMode,groupTarget,onGroupTarget:chooseGroupTarget,onGroupAction:runGroup,marqueeMode,onMarquee:toggleMarquee, writable:Boolean(onSave && baseline!==undefined), canUndo:history.canUndo,canRedo:history.canRedo,request:editorRequest,
-      onSelect:(id?:string)=>selectEditorNode(id,true),onCommand:runNodeCommand,onHistory:historyAction,onSave:()=>{void save()},onExport:()=>props.sidecarMode?exportPair('both'):exportMarkdown,exportPair:Boolean(props.sidecarMode),onExit:toggleEditor,
+      onSelect:(id?:string)=>selectEditorNode(id,true),onCommand:runNodeCommand,onHistory:historyAction,onSave:()=>{void save()},onExport:()=>dispatchEditorExport(Boolean(props.sidecarMode),{exportPair:()=>exportPair('both'),exportMarkdown}),exportPair:Boolean(props.sidecarMode),onExit:toggleEditor,
       clipboard:branchClipboard?{mode:branchClipboard.mode,label:branchClipboard.branch.tree.node.rawLabel??'Nhánh',stale:branchClipboard.mode==='cut'&&(branchClipboard.cutRevision!==revision||branchClipboard.cutSource!==draft)}:undefined,
       onCapture:captureEditorBranch,onAdvanced:runAdvancedCommand,onClearClipboard:()=>setBranchClipboard(undefined),onFormActive:(active:boolean,finish?:()=>boolean)=>{formActive.current=active;finishForm.current=finish},onFocusCanvas:()=>mapRef.current?.focus({preventScroll:true}),
       onRelations:()=>openRelations(),dragPreview,onDragStart:beginBranchDrag,onDragMove:previewBranchDrop,onDragEnd:finishBranchDrag,onPan:panNearEdge,onMove:moveBranchByKeyboard,
