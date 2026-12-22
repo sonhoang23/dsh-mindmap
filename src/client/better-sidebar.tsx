@@ -150,6 +150,20 @@ interface SidebarProps {
   path: string; scope: Scope; service: BetterSidebarService; content: string; mtimeMs?: number; onReload?: () => void; onToolbarState?:FileViewerProps['onToolbarState']
 }
 type LoadedPair={store?:PairStore;legacyStore?:LegacyStore;legacy:boolean;md:VersionedText;side?:VersionedText;io:PairIO}
+/** Map MindmapPanel editor status to Better Sidebar toolbar state.
+ * Never emit `saveState: 'saved'` while in `preview` mode, because Better
+ * Sidebar reloads the entire viewer tab whenever preview transitions to saved. */
+export function sidebarToolbarState(s: Parameters<NonNullable<MindmapPanelProps['onEditorStatus']>>[0]) {
+  return {
+    modes: false as const,
+    mode: s.editing ? 'edit' as const : 'preview' as const,
+    dirty: s.dirty || s.saving,
+    editable: false as const,
+    saveState: s.editing
+      ? s.saveState
+      : (s.saveState === 'failed' ? 'failed' as const : 'idle' as const),
+  }
+}
 function SidebarMindmap({ path, scope, service, content, mtimeMs,onToolbarState }: SidebarProps) {
   useEffect(()=>{const key=migrationPathKey(path);mountedMindmaps.set(key,(mountedMindmaps.get(key)??0)+1);return()=>{const n=(mountedMindmaps.get(key)??1)-1;if(n)mountedMindmaps.set(key,n);else mountedMindmaps.delete(key)}},[path])
   const [loaded,setLoaded]=useState<LoadedPair>()
@@ -163,7 +177,7 @@ function SidebarMindmap({ path, scope, service, content, mtimeMs,onToolbarState 
   const lastReported=useRef('')
   const report=useCallback<NonNullable<MindmapPanelProps['onEditorStatus']>>(s=>{
     status.current=s
-    const value={modes:false,mode:s.editing?'edit' as const:'preview' as const,dirty:s.dirty||s.saving,editable:false,saveState:s.saveState}
+    const value=sidebarToolbarState(s)
     const key=JSON.stringify(value)
     if(lastReported.current!==key){lastReported.current=key;onToolbarState?.(value)}
   },[onToolbarState])
