@@ -72,3 +72,16 @@ export function findMoveTargets(map:NodeSourceMap,from:NodeRef,query=''):MoveTar
 export function findPickerTargets(map:NodeSourceMap,query=''):MoveTargetOption[]{
   return searchNodeTargets(map,query,()=>true,(node,label)=>node.label?label:`${label} (chỉ đọc)`)
 }
+
+/** Step an active listbox index with wrap-around when navigating filtered targets. */
+export function stepTargetIndex(current:number,length:number,delta:-1|1):number{
+  if(length<=0)return -1
+  if(current<0||current>=length)return delta>0?0:length-1
+  return (current+delta+length)%length
+}
+
+/** Cap visible listbox DOM items on huge maps while reporting omitted matches. */
+export function limitTargets(targets:readonly MoveTargetOption[],limit=150):{items:readonly MoveTargetOption[];truncated:number}{
+  if(targets.length<=limit)return {items:targets,truncated:0}
+  return {items:targets.slice(0,limit),truncated:targets.length-limit}
+}

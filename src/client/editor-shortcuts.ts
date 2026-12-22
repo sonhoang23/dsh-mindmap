@@ -1,4 +1,4 @@
-export type EditorShortcut = 'rename' | 'addSibling' | 'addChild' | 'deleteSubtree' | 'undo' | 'redo' | 'save' | 'escape' | 'promote' | 'demote' | 'moveUp' | 'moveDown' | 'duplicate' | 'copy' | 'cut' | 'paste' | 'navigateLeft' | 'navigateRight' | 'navigateUp' | 'navigateDown'
+export type EditorShortcut = 'rename' | 'addSibling' | 'addChild' | 'deleteSubtree' | 'undo' | 'redo' | 'save' | 'escape' | 'promote' | 'demote' | 'moveUp' | 'moveDown' | 'duplicate' | 'copy' | 'cut' | 'paste' | 'navigateLeft' | 'navigateRight' | 'navigateUp' | 'navigateDown' | 'pickNode'
 export interface KeyInput { key: string; ctrlKey?: boolean; metaKey?: boolean; altKey?: boolean; shiftKey?: boolean; isComposing?: boolean; defaultPrevented?: boolean }
 export function editorShortcut(e: KeyInput, selected = false): EditorShortcut | undefined {
   if (e.isComposing || e.defaultPrevented || e.key === 'Process') return
@@ -24,6 +24,7 @@ export function editorShortcut(e: KeyInput, selected = false): EditorShortcut | 
   if (mod || e.altKey) return
   if (key === 'escape') return 'escape'
   if (key === 'f2') return 'rename'
+  if (!e.shiftKey && key === '/') return 'pickNode'
   if (!e.shiftKey && key === 'enter') return 'addSibling'
   if (!e.shiftKey && key === 'delete') return 'deleteSubtree'
   // Tab edits only on a selected canvas node. Escape deselects; ordinary

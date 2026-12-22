@@ -6,7 +6,7 @@ import type { EditorShortcut } from './editor-shortcuts.ts'
 import type { AdvancedAction } from './advanced-node-editor.ts'
 import { inlineEditorRect, intersects, placeOverlay } from './editor-geometry.ts'
 import type { DropPosition, DropPreview, EditorGeometry, Rect } from './editor-geometry.ts'
-import { findMoveTargets, findPickerTargets } from './move-targets.ts'
+import { findMoveTargets, findPickerTargets, limitTargets, stepTargetIndex } from './move-targets.ts'
 
 export type EditorRequest = { action: EditorShortcut | 'updateNotes' | 'deletePromote' | 'more'; sequence:number }
 interface Props {
@@ -44,6 +44,7 @@ export function NodeEditorUI(p:Props) {
   const [more,setMore]=useState(false)
   const [picker,setPicker]=useState(false)
   const [pickerQuery,setPickerQuery]=useState('')
+  const [pickerIndex,setPickerIndex]=useState(0)
   const [moveMode,setMoveMode]=useState(false)
   const [moveTarget,setMoveTarget]=useState('')
   const [moveQuery,setMoveQuery]=useState('')
@@ -121,6 +122,7 @@ export function NodeEditorUI(p:Props) {
     if(p.busy)return
     if(inputRef.current&&!finish())return
     if(action==='more'){setPicker(false);setMoveMode(false);setMore(v=>!v);return}
+    if(action==='pickNode'){setMore(false);setMoveMode(false);setPickerQuery('');setPickerIndex(0);setPicker(true);return}
     setMore(false)
     if(action==='undo'||action==='redo'){p.onHistory(action);p.onFocusCanvas();return}
     if(action==='save'){if(p.writable)p.onSave();else p.onExport();return}
@@ -161,10 +163,21 @@ export function NodeEditorUI(p:Props) {
   const toolbarAnchor=anchor?{...anchor,y:anchor.y-12,height:anchor.height+24}:undefined
   const toolbar=placeOverlay(view,toolbarAnchor,p.compact?288:254,p.compact?52:38,'toolbar')
   const menu=placeOverlay(view,anchor,p.compact?270:248,285,'menu')
-  const moveBox=placeOverlay(view,anchor,p.compact?280:264,240,'menu')
+  const moveBox=placeOverlay(view,anchor,p.compact?280:276,310,'menu')
   const inputBox=input?inlineEditorRect(p.geometry,input.mode,input.value,p.compact,Boolean(error)):undefined
   const pickerTargets=useMemo(()=>p.map&&picker?findPickerTargets(p.map,pickerQuery):[],[p.map,picker,pickerQuery])
+  const pickerVisible=useMemo(()=>limitTargets(pickerTargets),[pickerTargets])
   const moveTargets=useMemo(()=>node&&p.map&&moveMode?findMoveTargets(p.map,node.ref,moveQuery):[],[node?.ref.id,node?.ref.revision,p.map,moveMode,moveQuery])
+  const moveVisible=useMemo(()=>limitTargets(moveTargets),[moveTargets])
+  useEffect(()=>{setPickerIndex(pickerVisible.items.length?0:-1)},[picker,pickerQuery,pickerVisible.items.length])
+  useEffect(()=>{if(moveMode&&!moveTargets.some(target=>target.ref.id===moveTarget))setMoveTarget(moveTargets[0]?.ref.id??'')},[moveMode,moveTargets,moveTarget])
+  const activePicker=pickerVisible.items[pickerIndex]
+  const pickNode=(id?:string)=>{p.onSelect(id);setPicker(false);p.onFocusCanvas()}
+  const confirmMove=()=>{
+    const target=p.map?.byId.get(moveTarget)
+    if(!node||!target){setError('Chọn node đích trước khi di chuyển.');return}
+    if(p.onMove(node.ref,target.ref,movePosition)){setMoveMode(false);p.onFocusCanvas()}
+  }
   return h('div',{className:'dsh-mm-direct-layer','aria-label':'Công cụ chỉnh sửa trực tiếp'},
     h('div',{className:'dsh-mm-global-editor',role:'group','aria-label':'Lịch sử và lưu'},
       btn('↶','Hoàn tác',()=>act('undo'),p.busy||!p.canUndo),
@@ -173,7 +186,7 @@ export function NodeEditorUI(p:Props) {
       btn('⛓','Liên kết node (chỉnh nâng cao)',()=>{if(!inputRef.current||finish())p.onRelations()},p.busy),
       p.onToggleMulti?btn(p.multiMode||(p.multiCount??0)>1?'✓ '+(p.multiCount??0):'⊞','Chọn nhiều node để hội tụ',()=>{if(!inputRef.current||finish())p.onToggleMulti?.()},p.busy,{'aria-pressed':Boolean(p.multiMode)}):null,
       p.onMarquee?btn('▧','Kéo vùng chọn',()=>{if(!inputRef.current||finish())p.onMarquee?.()},p.busy,{'aria-pressed':Boolean(p.marqueeMode)}):null,
-      btn('☷','Chọn node bằng danh sách',()=>{setMore(false);setMoveMode(false);setPickerQuery('');setPicker(v=>!v)},p.busy,{'aria-expanded':picker,'aria-haspopup':'true'}),
+      btn('☷','Chọn node bằng danh sách (/)',()=>{setMore(false);setMoveMode(false);setPickerQuery('');setPickerIndex(0);setPicker(v=>!v)},p.busy,{'aria-expanded':picker,'aria-haspopup':'true'}),
       !p.compact&&!node?h('small',null,p.multiMode?'Kéo cổng để hội tụ':'Ctrl/Shift chọn nhiều'):null),
     !p.marqueeMode&&(p.multiCount??0)>1?h('div',{className:'dsh-mm-direct-toolbar dsh-mm-group-toolbar',style:boxStyle(placeOverlay(view,toolbarAnchor,p.compact?312:320,p.compact?100:84,'toolbar')),role:'group','aria-label':'Thao tác nhóm',},
       h('div',{style:{display:'flex',flexWrap:'wrap',gap:3,width:'100%',alignItems:'center'}},
@@ -186,18 +199,29 @@ export function NodeEditorUI(p:Props) {
     picker?h('div',{ref:menuRef,className:'dsh-mm-direct-menu dsh-mm-picker',role:'group','aria-label':'Danh sách node',onKeyDown:(e:React.KeyboardEvent<HTMLDivElement>)=>{if(e.key==='Escape'){e.preventDefault();e.stopPropagation();setPicker(false);p.onFocusCanvas()}}},
       h('strong',null,'Tìm và chọn node'),
       h('label',null,'Tìm node theo tên hoặc nhánh',
-        h('input',{ref:pickerQueryRef,type:'search',value:pickerQuery,placeholder:'Ví dụ: Beta › Shared',disabled:p.busy||!p.map,spellCheck:false,
+        h('input',{ref:pickerQueryRef,type:'search',role:'combobox','aria-expanded':true,'aria-controls':'dsh-mm-picker-list','aria-activedescendant':activePicker?'dsh-mm-pick-'+activePicker.ref.id:undefined,value:pickerQuery,placeholder:'Ví dụ: Beta › Shared',disabled:p.busy||!p.map,spellCheck:false,
           onChange:(e:{target:{value:string}})=>setPickerQuery(e.target.value),
           onKeyDown:(e:React.KeyboardEvent<HTMLInputElement>)=>{
-            if(!e.nativeEvent.isComposing&&e.key==='Enter'&&pickerTargets.length===1){
+            if(e.nativeEvent.isComposing)return
+            if(e.key==='ArrowDown'||e.key==='ArrowUp'){
               e.preventDefault();e.stopPropagation()
-              p.onSelect(pickerTargets[0].ref.id);setPicker(false);p.onFocusCanvas()
+              setPickerIndex(prev=>stepTargetIndex(prev,pickerVisible.items.length,e.key==='ArrowDown'?1:-1))
+              return
+            }
+            if(e.key==='Enter'&&activePicker){
+              e.preventDefault();e.stopPropagation()
+              pickNode(activePicker.ref.id)
             }
           }})),
-      h('small',{role:'status'},pickerTargets.length+' node phù hợp'),
-      h('label',null,'Danh sách node',h('select',{value:pickerTargets.some(target=>target.ref.id===node?.ref.id)?(node?.ref.id??''):'',onChange:(e:{target:{value:string}})=>{p.onSelect(e.target.value||undefined);setPicker(false);p.onFocusCanvas()},disabled:p.busy||!p.map||pickerTargets.length===0},
-        h('option',{value:''},pickerTargets.length?'Chọn node':'Không có node khớp'),
-        ...pickerTargets.map(target=>h('option',{key:target.ref.id,value:target.ref.id},target.label)))),
+      h('small',{role:'status'},pickerVisible.truncated?`Hiển thị ${pickerVisible.items.length} / ${pickerTargets.length} node — nhập thêm để lọc`:pickerTargets.length+' node phù hợp'),
+      h('div',{id:'dsh-mm-picker-list',className:'dsh-mm-target-list',role:'listbox','aria-label':'Danh sách node'},
+        pickerVisible.items.length===0?h('small',null,'Không có node khớp'):pickerVisible.items.map((target,index):React.ReactNode=>{
+          const active=index===pickerIndex
+          return h('button',{key:target.ref.id,id:'dsh-mm-pick-'+target.ref.id,type:'button',role:'option','aria-selected':active,disabled:p.busy||!p.map,
+            ref:active?(el:HTMLButtonElement|null):void=>{el?.scrollIntoView?.({block:'nearest'})}:undefined,
+            onMouseEnter:()=>setPickerIndex(index),
+            onClick:()=>pickNode(target.ref.id)},target.label)
+        })),
       h('div',{className:'dsh-mm-move-actions'},
         btn('Đóng','Đóng danh sách',()=>{setPicker(false);p.onFocusCanvas()}))):null,
     !p.marqueeMode&&node&&!input&&(view.width>0||Boolean(dragPointer.current))?h('div',{className:'dsh-mm-direct-toolbar',style:boxStyle(toolbar),role:'group','aria-label':'Thao tác node đang chọn'},
@@ -234,21 +258,32 @@ export function NodeEditorUI(p:Props) {
     ):null,
     node&&!input&&moveMode?h('div',{ref:menuRef,className:'dsh-mm-direct-menu dsh-mm-move-menu',style:boxStyle(moveBox),role:'group','aria-label':'Di chuyển nhánh',onKeyDown:(e:React.KeyboardEvent<HTMLDivElement>)=>{if(e.key==='Escape'){e.preventDefault();e.stopPropagation();setMoveMode(false);p.onFocusCanvas()}}},
       h('strong',null,'Di chuyển nhánh'),
-      h('label',null,'Tìm node theo tên hoặc nhánh',h('input',{ref:moveQueryRef,type:'search',value:moveQuery,placeholder:'Ví dụ: Beta › Shared',onChange:(e:{target:{value:string}})=>{setMoveQuery(e.target.value);setMoveTarget('')},disabled:p.busy,spellCheck:false})),
-      h('small',{role:'status'},moveTargets.length+' node phù hợp'),
-      h('label',null,'Node đích',h('select',{value:moveTarget,onChange:(e:{target:{value:string}})=>{setMoveTarget(e.target.value);setError('')},disabled:p.busy||moveTargets.length===0},
-        h('option',{value:''},moveTargets.length?'Chọn node đích':'Không có node khớp'),
-        ...moveTargets.map(target=>h('option',{key:target.ref.id,value:target.ref.id},target.label)))),
+      h('label',null,'Tìm node theo tên hoặc nhánh',h('input',{ref:moveQueryRef,type:'search',role:'combobox','aria-expanded':true,'aria-controls':'dsh-mm-move-list','aria-activedescendant':moveTarget?'dsh-mm-move-'+moveTarget:undefined,value:moveQuery,placeholder:'Ví dụ: Beta › Shared',onChange:(e:{target:{value:string}})=>{setMoveQuery(e.target.value);setMoveTarget('')},
+        onKeyDown:(e:React.KeyboardEvent<HTMLInputElement>)=>{
+          if(e.nativeEvent.isComposing)return
+          if(e.key==='ArrowDown'||e.key==='ArrowUp'){
+            e.preventDefault();e.stopPropagation()
+            const current=moveVisible.items.findIndex(target=>target.ref.id===moveTarget)
+            const next=stepTargetIndex(current,moveVisible.items.length,e.key==='ArrowDown'?1:-1)
+            if(next>=0){setMoveTarget(moveVisible.items[next]!.ref.id);setError('')}
+            return
+          }
+          if(e.key==='Enter'&&moveTarget){e.preventDefault();e.stopPropagation();confirmMove()}
+        },disabled:p.busy,spellCheck:false})),
+      h('small',{role:'status'},moveVisible.truncated?`Hiển thị ${moveVisible.items.length} / ${moveTargets.length} node — nhập thêm để lọc`:moveTargets.length+' node phù hợp'),
+      h('div',{id:'dsh-mm-move-list',className:'dsh-mm-target-list',role:'listbox','aria-label':'Node đích'},
+        moveVisible.items.length===0?h('small',null,'Không có node khớp'):moveVisible.items.map((target):React.ReactNode=>{
+          const active=target.ref.id===moveTarget
+          return h('button',{key:target.ref.id,id:'dsh-mm-move-'+target.ref.id,type:'button',role:'option','aria-selected':active,disabled:p.busy,
+            ref:active?(el:HTMLButtonElement|null):void=>{el?.scrollIntoView?.({block:'nearest'})}:undefined,
+            onClick:()=>{setMoveTarget(target.ref.id);setError('')}},target.label)
+        })),
       h('label',null,'Vị trí',h('select',{value:movePosition,onChange:(e:{target:{value:string}})=>setMovePosition(e.target.value as DropPosition),disabled:p.busy},
         h('option',{value:'before'},'Trước node đích'),h('option',{value:'child'},'Làm node con'),h('option',{value:'after'},'Sau node đích'))),
       error?h('small',{className:'dsh-mm-inline-error',role:'alert'},error):null,
       h('div',{className:'dsh-mm-move-actions'},
         btn('Hủy','Hủy di chuyển',()=>{setMoveMode(false);p.onFocusCanvas()},p.busy),
-        h('button',{type:'button',disabled:p.busy||!moveTarget,onClick:()=>{
-          const target=p.map?.byId.get(moveTarget)
-          if(!node||!target){setError('Chọn node đích trước khi di chuyển.');return}
-          if(p.onMove(node.ref,target.ref,movePosition)){setMoveMode(false);p.onFocusCanvas()}
-        }},'Di chuyển'))):null,
+        h('button',{type:'button',disabled:p.busy||!moveTarget,onClick:confirmMove},'Di chuyển'))):null,
     node&&!input&&more?h('div',{ref:menuRef,className:'dsh-mm-direct-menu',style:boxStyle(menu),role:'group','aria-label':'Thao tác nâng cao'},
       h('strong',null,node.rawLabel??'Node chỉ đọc'),
       node.reason?h('small',{role:'status'},node.reason):null,

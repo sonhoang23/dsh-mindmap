@@ -3,6 +3,9 @@ import {editorShortcut,isTap} from '../src/client/editor-shortcuts.ts'
 describe('editor keyboard and pointer policy',()=>{
   it('maps edit shortcuts without stealing Tab or IME',()=>{
     expect(editorShortcut({key:'F2'})).toBe('rename')
+    expect(editorShortcut({key:'/'})).toBe('pickNode')
+    expect(editorShortcut({key:'/',ctrlKey:true})).toBeUndefined()
+    expect(editorShortcut({key:'/',isComposing:true})).toBeUndefined()
     expect(editorShortcut({key:'Enter'})).toBe('addSibling')
     expect(editorShortcut({key:'Insert'})).toBe('addChild')
     expect(editorShortcut({key:'Tab'})).toBeUndefined()

@@ -1,6 +1,6 @@
 import {describe,expect,it} from 'vitest'
 import {buildNodeSourceMap} from '../src/client/node-source-map.ts'
-import {findMoveTargets,findPickerTargets} from '../src/client/move-targets.ts'
+import {findMoveTargets,findPickerTargets,limitTargets,stepTargetIndex} from '../src/client/move-targets.ts'
 
 const source='# Root\n## Alpha\n### Shared\n- moving\n  - nested\n## Beta\n### Shared\n'
 
@@ -64,5 +64,16 @@ describe('searchable move destinations',()=>{
     const readOnly=findPickerTargets(mixed,'chi doc')
     expect(readOnly.length).toBeGreaterThan(0)
     expect(readOnly.every(target=>target.label.includes('(chỉ đọc)'))).toBe(true)
+  })
+
+  it('steps active listbox index with wrap-around and caps oversized target lists',()=>{
+    expect(stepTargetIndex(0,0,1)).toBe(-1)
+    expect(stepTargetIndex(-1,3,1)).toBe(0)
+    expect(stepTargetIndex(-1,3,-1)).toBe(2)
+    expect(stepTargetIndex(2,3,1)).toBe(0)
+    expect(stepTargetIndex(0,3,-1)).toBe(2)
+    const many=Array.from({length:160},(_,i)=>({ref:{id:`n${i}`,revision:0},label:`Node ${i}`}))
+    expect(limitTargets(many,150)).toEqual({items:many.slice(0,150),truncated:10})
+    expect(limitTargets(many.slice(0,5),150)).toEqual({items:many.slice(0,5),truncated:0})
   })
 })

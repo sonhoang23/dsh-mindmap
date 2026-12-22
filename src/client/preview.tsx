@@ -165,7 +165,11 @@ const CSS = [
   '.dsh-mm-direct-menu button {text-align:left;} .dsh-mm-picker {top:48px;left:8px;grid-template-columns:1fr;width:min(300px,calc(100% - 16px));max-width:calc(100% - 16px);max-height:65%;}',
   '.dsh-mm-move-menu {grid-template-columns:1fr;max-height:70%;} .dsh-mm-move-actions {display:flex;justify-content:flex-end;gap:6px;} .dsh-mm-move-actions button {min-height:36px;}',
   '.dsh-mm-move-menu input,.dsh-mm-picker input {width:100%;min-height:36px;box-sizing:border-box;color:inherit;background:var(--dsw-alias-bg-base,#fff);border:1px solid #8887;border-radius:5px;padding:5px 8px;font:inherit;}',
+  '.dsh-mm-target-list {display:flex;flex-direction:column;gap:2px;max-height:150px;overflow-y:auto;overscroll-behavior:contain;border:1px solid #8885;border-radius:5px;padding:3px;background:var(--dsw-alias-bg-base,#fff);}',
+  '.dsh-mm-target-list button {width:100%;text-align:left;padding:5px 7px;border:0;border-radius:4px;background:transparent;color:inherit;font:inherit;cursor:pointer;overflow-wrap:anywhere;}',
+  '.dsh-mm-target-list button[aria-selected="true"] {background:#2678d9;color:#fff;}',
   '.dsh-mindmap-compact .dsh-mm-move-menu input,.dsh-mindmap-compact .dsh-mm-move-menu select,.dsh-mindmap-compact .dsh-mm-picker input,.dsh-mindmap-compact .dsh-mm-picker select {min-height:44px;font-size:16px;}',
+  '.dsh-mindmap-compact .dsh-mm-target-list button {min-height:44px;padding:8px 10px;}',
   '.dsh-mm-direct-menu select {width:100%;min-height:36px;color:inherit;background:var(--dsw-alias-bg-base,#fff);border:1px solid #8887;border-radius:5px;}',
   '.dsh-mm-inline {z-index:4;display:flex;flex-direction:column;gap:6px;padding:8px;border:2px solid #2683eb;overflow:auto;min-height:0;}',
   '.dsh-mm-inline textarea {display:block;width:100%;flex:1 1 auto;min-width:0;min-height:32px;resize:none;border:1px solid var(--dsw-alias-border-subtle,#8887);border-radius:5px;outline:0;background:transparent;color:inherit;padding:8px;font-family:inherit;font-size:16px;line-height:1.5;box-sizing:border-box;white-space:pre-wrap;overflow-wrap:anywhere;overflow:auto;}',
@@ -1115,7 +1119,7 @@ export function MindmapPanel(props: MindmapPanelProps) {
     try{
       const map=buildNodeSourceMap(history.current.source,history.revision), clip=captureBranch(map,ref,mode)
       if(!clip){setFeedback('Không thể sao chép/cắt: nhánh chứa cấu trúc chưa hỗ trợ.');return false}
-      setBranchClipboard(clip);return true
+      setBranchClipboard(clip);setFeedback(mode==='cut'?'Đã cắt nhánh; chọn node đích và nhấn Ctrl+V để dán.':'Đã sao chép nhánh; chọn node đích và nhấn Ctrl+V để dán.');return true
     }catch(error){setFeedback('Không thể sao chép/cắt: '+String(error));return false}
   }
   const runAdvancedCommand = (ref:NodeRef,action:AdvancedAction) => {

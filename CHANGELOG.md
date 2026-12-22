@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased — Keyboard-navigable picker & move target listboxes (DI11)
+
+- Replace hidden `<select>` dropdowns in the Editing-mode node picker (`☷` or `/`) and branch-move destination menu (`⠿`) with visible, scrollable, ARIA-annotated `role="listbox"` option lists supporting `ArrowUp`/`ArrowDown`/`Enter` navigation and capped DOM rendering (150 items) on large maps.
+- Add `/` canvas shortcut in Editing mode to open the node picker directly, and status feedback when copying or cutting a branch (`Ctrl+C` / `Ctrl+X`).
+
 ## Unreleased — Searchable node picker and inline Editing export
 
 - Add case- and Vietnamese-accent-insensitive search with ancestor breadcrumbs to the Editing-mode node picker (`☷`) so users can jump to matching or read-only nodes on large maps.

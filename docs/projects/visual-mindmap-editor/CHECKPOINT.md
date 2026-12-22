@@ -1,11 +1,11 @@
 # MM-EDITOR — Resume checkpoint
 
 ## Current state
-- Date: 2026-12-22
+- Date: 2026-12-23
 - Branch: main
 - Reviewed implementation baseline: 9cccd8b0555e2126b4a08f3208a8ed1a9f8c5e94
-- Latest verified implementation: d85876957b520d3cce4eb2498c784d76225f8956 (CI 48929777189 on f6aff81; local `pnpm run check` 206/206 passed after DI10 edits)
-- Last completed work: DI10 searchable node picker (`findPickerTargets`) and non-sidecar Editing export fix (`dispatchEditorExport`) implemented and verified with `pnpm run check`. DI6–DI10 and DI-A01–DI-A14 remain `LIVE_PENDING` on real desktop/mobile DSH.
+- Latest verified implementation: 151323a6c10beabb5bf6b1491cf4f1f2721ad4c5 (plus DI11 local `pnpm run check` 209/209 passed across 30 files)
+- Last completed work: DI11 keyboard-navigable visible listboxes for node picker (`☷` / `/`) and move destination picker (`⠿`), `/` canvas shortcut, 150-item DOM cap (`limitTargets` / `stepTargetIndex`), and copy/cut status feedback. DI6–DI11 and DI-A01–DI-A15 remain `LIVE_PENDING` on real desktop/mobile DSH.
 - Task status: 17/34 DONE, 16/34 LIVE_PENDING, 1/34 BLOCKED (release gate). LIVE_PENDING includes live-only tasks, not completed acceptance.
 - Current phase: MM-DIRECT DI1–DI6 source complete / LIVE_PENDING; desktop/mobile acceptance and release review outstanding.
 - Next task: retest DI6 and remaining DI-A01–DI-A09 on desktop and real mobile; record evidence. Do not mark mobile accepted.
@@ -193,3 +193,11 @@ Owner approved scoped relation IDs/metadata in Markdown. See [Connected Mindmap 
 - Completed `dispatchEditorExport` wiring in `src/client/preview.tsx` and finished the searchable picker in `src/client/node-editor-ui.tsx` and `src/client/move-targets.ts` (formatting `(chỉ đọc)` before filtering so queries like `chi doc` match read-only nodes, auto-focusing search input, live match count status, single-match Enter jump, Escape focus restore, and compact 44px / 16px responsive CSS). Added unit tests in `tests/editor-persistence.test.ts` and `tests/move-targets.test.ts`, and updated `README.md`, `README.vi.md`, `CHANGELOG.md`, `docs/visual-editor.md`, `DIRECT-INTERACTION.md`, `ACCEPTANCE.md`, and `TASKS.md`.
 - Verification: `pnpm run check` passed (`tsc --noEmit`, 206/206 Vitest tests across 29 files, `tsdown` build, and `scripts/check-client-bundle.mjs` bundle audit). `lib/client.js` and `lib/index.js` updated; `dsh-profile-web` already links directly to this repo (`dsh-mindmap@link:E:/Coding/top1/dsh/dsh-mindmap`).
 - Limitations / blockers: Computer Use (`cua`) and Playwright JS package are unavailable in this runtime, so live DSH UI, native Files, Better Sidebar, mobile touch/keyboard, screen reader, and `scripts/browser-smoke.mjs` were not executed locally. DI-A01–DI-A14 and P21 live acceptance remain `LIVE_PENDING`.
+
+## 2026-12-23 — DI11 keyboard-navigable picker & move target listboxes
+
+- Started clean on `main` at `151323a` (1 commit ahead of `origin/main`). `git fetch origin` succeeded (`EXIT:0`) with no behind commits or conflicts; baseline `pnpm run check` passed 208/208 tests across 30 files.
+- UX/source audit found that both the Editing-mode node picker (`☷`) and the move destination picker (`⠿`) hid matching options inside native `<select>` elements and ignored `ArrowUp`/`ArrowDown`/`Enter` when multiple matches existed; also `Ctrl+C`/`Ctrl+X` had no visible/screen-reader confirmation.
+- Implemented DI11: replaced both `<select>` lists with visible, scrollable `role="listbox"` option lists (`stepTargetIndex` / `limitTargets` capped at 150 DOM items with remaining-count hint), `role="combobox"` + `aria-activedescendant` + `ArrowUp`/`ArrowDown`/`Enter` navigation, `/` canvas shortcut (`pickNode`) in `editor-shortcuts.ts`, 44px compact touch targets in `preview.tsx`, and copy/cut status feedback.
+- Verification: `pnpm run check` passed (`tsc --noEmit`, 209/209 Vitest tests across 30 files, `tsdown` build, and `scripts/check-client-bundle.mjs` bundle audit); `lib/client.js` (859.29 kB) rebuilt and verified.
+- Limitations / blockers: Computer Use (`cua`) is unavailable in this session, so live DSH desktop/mobile/screen-reader acceptance (`DI-A01`–`DI-A15`, `P21`) remains `LIVE_PENDING`.

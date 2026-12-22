@@ -59,6 +59,7 @@ All cases are TODO until evidence is recorded. Automated CI and live acceptance 
 | DI-A12 | Search accented/Vietnamese labels with diacritics omitted | Matches case/diacritic-insensitively (including đ/Đ); displayed names, source Markdown, validated move and undo remain unchanged |
 | DI-A13 | Pan/zoom or fold, wait for state persistence, then continue interacting | Viewport-only persistence does not redraw/reset the map; reopening restores saved state; content/appearance updates still render |
 | DI-A14 | Search node picker on large/read-only maps; export inline Mindmap via Editing `Xuất MD` / `Ctrl+S` | Picker filters by label/path/diacritics and jumps to selected node; inline Editing export downloads `.md` file |
+| DI-A15 | Keyboard-navigate node picker (`/`, `ArrowUp`/`ArrowDown`/`Enter`) and move destination listbox (`⠿`); copy/cut feedback | Visible listbox updates active option, jumps/moves on `Enter`, caps DOM at 150 items on large maps, and announces copy/cut |
 
 Automated evidence: CI 48269359970 passed 96 tests; first drag CI 48269819409 failed optional hit node ID type and was corrected in 6ae4ff6; [CI 48270071739](https://github.com/sonhoang23/dsh-mindmap/actions/runs/48270071739) passed 99/99, 15 test files, typecheck/build/bundle audit. Pure tests cover spatial geometry, viewport bounds, shortcut policy, exact-source before/after/child drag, descendant remap, stale/cycle/root/no-op. No browser/DSH interaction tests run; all DI live cases remain pending.
 
@@ -82,3 +83,5 @@ P16–P19 follow-up: CI [48923963701](https://github.com/sonhoang23/dsh-mindmap/
 - 2026-12-21 viewport persistence regression (`d858769`): source-level fix skips Markmap redraw after reading-only viewport/fold persistence. Full threaded suite 204/204; typecheck/build/audit passed. No live DSH reproduction or confirmation performed; the reported host experience remains pending live retest.
 
 - 2026-12-22 searchable node picker & inline Editing export (`DI10` / `DI-A14`): `pnpm run check` passed (typecheck, 206/206 Vitest tests across 29 files, build and client bundle audit). Automated tests cover `dispatchEditorExport` (both pair and inline modes) and `findPickerTargets` (editable + read-only nodes, breadcrumbs, duplicate ordinals, Vietnamese diacritic folding). Live DSH browser/device acceptance remains pending.
+
+- 2026-12-23 keyboard-navigable picker & move target listboxes (`DI11` / `DI-A15`): `pnpm run check` passed (typecheck, 209/209 Vitest tests across 30 files, build and client bundle audit). Automated tests cover `editorShortcut` (`/` -> `pickNode`, modifier/IME guards), `stepTargetIndex`, and `limitTargets`. Live DSH desktop/mobile/screen-reader acceptance remains `LIVE_PENDING`.
