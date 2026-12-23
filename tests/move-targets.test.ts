@@ -36,6 +36,7 @@ describe('searchable move destinations',()=>{
 
   it('searches labels and ancestors case-insensitively',()=>{
     expect(findMoveTargets(map,moving.ref,'bEtA › sHaReD').map(target=>target.label)).toEqual(['Root › Beta › Shared'])
+    expect(findMoveTargets(map,moving.ref,'beta shared').map(target=>target.label)).toEqual(['Root › Beta › Shared'])
     expect(findMoveTargets(map,moving.ref,'nested')).toEqual([])
   })
 
@@ -44,6 +45,7 @@ describe('searchable move destinations',()=>{
     const sourceNode=vietnamese.nodes.find(node=>node.rawLabel==='moving')!
     expect(findMoveTargets(vietnamese,sourceNode.ref,'kien thuc').map(target=>target.label)).toContain('Gốc › Kiến thức')
     expect(findMoveTargets(vietnamese,sourceNode.ref,'dinh huong').map(target=>target.label)).toContain('Gốc › Kiến thức › Định hướng')
+    expect(findMoveTargets(vietnamese,sourceNode.ref,'goc huong').map(target=>target.label)).toContain('Gốc › Kiến thức › Định hướng')
     expect(findMoveTargets(vietnamese,sourceNode.ref,'kiến thuc').map(target=>target.label)).toContain('Gốc › Kiến thức')
   })
 

@@ -49,13 +49,16 @@ function searchNodeTargets(
   include:(node:SourceNode)=>boolean,
   format?:(node:SourceNode,pathLabel:string)=>string,
 ):MoveTargetOption[]{
-  const needle=searchKey(query.trim())
+  const tokens=searchKey(query.trim()).split(/\s+/).filter(Boolean)
   const labelsByNode=segmentLabels(map)
   return map.nodes.flatMap(node=>{
     if(!include(node))return []
     const raw=breadcrumb(map,node,labelsByNode)
     const label=format?format(node,raw):raw
-    if(needle&&!searchKey(label).includes(needle))return []
+    if(tokens.length){
+      const haystack=searchKey(label)
+      if(!tokens.every(token=>haystack.includes(token)))return []
+    }
     return [{ref:node.ref,label}]
   })
 }

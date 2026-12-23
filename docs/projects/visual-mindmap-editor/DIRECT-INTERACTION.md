@@ -14,6 +14,8 @@
 | DI8 | Searchable, ancestry-aware move destinations | LIVE_PENDING |
 | DI9 | Accent-insensitive move destination search | LIVE_PENDING |
 | DI10 | Searchable node picker and inline Editing export fix | LIVE_PENDING |
+| DI11 | Keyboard-navigable picker and move target listboxes | LIVE_PENDING |
+| DI12 | Reading-mode node search, multi-word filtering, Escape fix | LIVE_PENDING |
 | DI-A13 | Viewport-only persistence without renderer redraw | LIVE_PENDING |
 
 Design: public screenRect and render/zoom/fold events drive CSS-pixel overlay. No shadow DOM edits. New node is provisional until valid text is applied, so cancel leaves Markdown/undo untouched. Leaf deletion without dialog, subtree deletion still confirms; undo available. Escape deselects canvas, then Tab traverses normally; inputs preserve native focus/IME. Keep advanced functions hidden in more menu and accessible picker available. Drag begins on dedicated handle, not canvas body, to preserve pan and pinch. All live interaction still requires DSH acceptance.
@@ -46,3 +48,7 @@ Search matching ignores Unicode combining marks and Vietnamese `đ`/`Đ`, so use
 ## DI10 — Searchable node picker and inline Editing export fix
 
 The Editing-mode node picker (`☷`) now filters all editable and read-only nodes by label or ancestor breadcrumb (case- and accent-insensitive, including `đ`/`Đ`) with live result count and single-match Enter jump. Also fixes `NodeEditorUI`'s `onExport` callback in `MindmapPanel` for non-sidecar inline documents so `Xuất MD` and `Ctrl+S` invoke `exportMarkdown()` instead of returning the function reference uncalled. Automated typecheck, unit tests, build, and bundle audit pass; live DSH/device interaction remains pending.
+
+## DI12 — Reading-mode node search & multi-word filtering
+
+Extracts `NodePickerMenu` so Reading mode (`!editing`) also exposes **Tìm node** in the desktop toolbar and compact/mobile menu, jumping to any node via `mm.focusNode(id, { animate: true })` (unfolding collapsed ancestors without mutating Markdown). Updates `searchNodeTargets` to match space-separated multi-word queries across ancestor breadcrumbs (case- and Vietnamese-accent-insensitive), and fixes `act('escape')` in `NodeEditorUI` to close an open `picker` or `moveMode` before deselecting. Automated typecheck, unit tests, build, and bundle audit pass; live DSH/device acceptance remains pending.

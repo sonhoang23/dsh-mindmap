@@ -34,7 +34,7 @@ import { buildNodeSourceMap } from './node-source-map.ts'
 import type { NodeRef } from './node-source-map.ts'
 import { executeNodeCommand } from './node-editor.ts'
 import type { NodeCommand } from './node-editor.ts'
-import { NodeEditorUI } from './node-editor-ui.tsx'
+import { NodeEditorUI, NodePickerMenu } from './node-editor-ui.tsx'
 import type { EditorRequest } from './node-editor-ui.tsx'
 import { editorShortcut, isTap } from './editor-shortcuts.ts'
 import { directionalNode, dropPosition } from './editor-geometry.ts'
@@ -162,7 +162,7 @@ const CSS = [
   '.dsh-mm-direct-toolbar .dsh-mm-add {background:#2678d9;color:#fff;font-size:22px;font-weight:600;}',
   '.dsh-mm-direct-menu {z-index:3;display:grid;grid-template-columns:1fr 1fr;gap:4px;padding:7px;overflow:auto;}',
   '.dsh-mm-direct-menu strong,.dsh-mm-direct-menu small,.dsh-mm-direct-menu label {grid-column:1/-1;overflow-wrap:anywhere;}',
-  '.dsh-mm-direct-menu button {text-align:left;} .dsh-mm-picker {top:48px;left:8px;grid-template-columns:1fr;width:min(300px,calc(100% - 16px));max-width:calc(100% - 16px);max-height:65%;}',
+  '.dsh-mm-direct-menu button {text-align:left;} .dsh-mm-picker {top:48px;left:8px;grid-template-columns:1fr;width:min(300px,calc(100% - 16px));max-width:calc(100% - 16px);max-height:65%;} .dsh-mm-reading-picker {top:8px;z-index:13;}',
   '.dsh-mm-move-menu {grid-template-columns:1fr;max-height:70%;} .dsh-mm-move-actions {display:flex;justify-content:flex-end;gap:6px;} .dsh-mm-move-actions button {min-height:36px;}',
   '.dsh-mm-move-menu input,.dsh-mm-picker input {width:100%;min-height:36px;box-sizing:border-box;color:inherit;background:var(--dsw-alias-bg-base,#fff);border:1px solid #8887;border-radius:5px;padding:5px 8px;font:inherit;}',
   '.dsh-mm-target-list {display:flex;flex-direction:column;gap:2px;max-height:150px;overflow-y:auto;overscroll-behavior:contain;border:1px solid #8885;border-radius:5px;padding:3px;background:var(--dsw-alias-bg-base,#fff);}',
@@ -183,7 +183,7 @@ const CSS = [
   '.dsh-mm-drop-before,.dsh-mm-drop-after {border:0;background:#dc2626;border-radius:2px;} .dsh-mm-drop-valid.dsh-mm-drop-before,.dsh-mm-drop-valid.dsh-mm-drop-after {background:#16a34a;}',
   '.dsh-mm-drag-ghost {pointer-events:none;position:absolute;z-index:6;box-sizing:border-box;padding:6px;background:var(--dsw-alias-bg-layer-1,#fff);color:inherit;border:1px solid #2683eb;border-radius:6px;box-shadow:0 3px 12px #0004;overflow:hidden;} .dsh-mm-drag-ghost strong,.dsh-mm-drag-ghost small {display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}',
   '.dsh-mm-new {border-style:dashed;}  .dsh-mm-notes textarea {min-height:32px;}',
-  '.dsh-mindmap-compact .dsh-mm-global-editor {top:58px;} .dsh-mindmap-compact .dsh-mm-picker {top:108px;}',
+  '.dsh-mindmap-compact .dsh-mm-global-editor {top:58px;} .dsh-mindmap-compact .dsh-mm-picker {top:108px;} .dsh-mindmap-compact .dsh-mm-reading-picker {top:58px;}',
   '.dsh-mindmap-compact .dsh-mm-direct-layer button {min-height:44px;} .dsh-mindmap-compact .dsh-mm-inline textarea,.dsh-mindmap-compact .dsh-mm-direct-menu select {font-size:16px;} .dsh-mindmap-compact .dsh-mm-inline-actions small {display:none;}',
 ].join('')
 
@@ -284,12 +284,18 @@ export function MindmapPanel(props: MindmapPanelProps) {
   const editorMapRef = useRef<ReturnType<typeof buildNodeSourceMap>|undefined>()
   const [dragPreview,setDragPreview] = useState<DropPreview|undefined>()
   const dragSession=useRef<{map:ReturnType<typeof buildNodeSourceMap>;from:NodeRef;key?:string;result?:ReturnType<typeof moveBranchTo>}|undefined>()
+  const [readingPicker, setReadingPicker] = useState(false)
   const editorMap = useMemo(() => {
     if (!editing && !mayHaveRelations(draft)) return
     try { return buildNodeSourceMap(draft, revision) } catch { return undefined }
   }, [editing, draft, revision])
+  const readingMap = useMemo(() => {
+    if (!readingPicker || editing || view !== 'mindmap') return undefined
+    try { return buildNodeSourceMap(draft, revision) } catch { return undefined }
+  }, [readingPicker, editing, view, draft, revision])
   const relations=useMemo(()=>mayHaveRelations(draft)?readRelations(draft,editorMap):{links:[]},[draft,editorMap])
-  useEffect(()=>{setRelationPanel(false);setRelationEdge(undefined);chooseDirectEdge();changeMulti([],false);setMarqueeMode(false)},[path,mapEpoch])
+  useEffect(()=>{setRelationPanel(false);setRelationEdge(undefined);chooseDirectEdge();changeMulti([],false);setMarqueeMode(false);setReadingPicker(false)},[path,mapEpoch])
+  useEffect(()=>{if(editing||view!=='mindmap')setReadingPicker(false)},[editing,view])
   useEffect(()=>{if(!editing){setRelationPanel(false);setRelationEdge(undefined);chooseDirectEdge();changeMulti([],false);setMarqueeMode(false)}},[editing])
   editorMapRef.current=editorMap
   const restoreFrame = useRef<EditFrame | undefined>(undefined)
@@ -1653,6 +1659,18 @@ export function MindmapPanel(props: MindmapPanelProps) {
     h('option', { value: 'all' }, 'All'),
   )
 
+  const jumpToReadingNode = (id: string) => {
+    const mm = mapRef.current?.mm
+    if (!mm) {
+      setFeedback('Sơ đồ chưa sẵn sàng. Hãy thử lại khi đã hiển thị.')
+      return
+    }
+    window.clearTimeout(readingTimer.current)
+    interacted.current = true
+    mm.focusNode(id, { animate: true })
+    setReadingPicker(false)
+  }
+
   const mapControl = (text: string, ariaLabel: string, action: 'fit' | 'zoomIn' | 'zoomOut') =>
     button(text, () => mapAction(action), undefined, false, {
       'aria-label': ariaLabel,
@@ -1672,6 +1690,7 @@ export function MindmapPanel(props: MindmapPanelProps) {
           setControlsVisible(true)
         }, mobilePreferences.autoHide),
         h('label', null, 'Level', foldLevelSelect()),
+        !editing ? button('Tìm node', () => { setMobileMenuOpen(false); setReadingPicker(true) }, readingPicker, false, { 'data-dsh-mm-picker-trigger': 'true' }) : null,
         mapControl('Vừa màn hình', 'Vừa màn hình', 'fit'),
         mapControl('Phóng to (+)', 'Phóng to sơ đồ', 'zoomIn'),
         mapControl('Thu nhỏ (−)', 'Thu nhỏ sơ đồ', 'zoomOut'),
@@ -1696,6 +1715,7 @@ export function MindmapPanel(props: MindmapPanelProps) {
       button('Mindmap', () => switchView('mindmap'), view === 'mindmap'),
       button('Markdown', () => switchView('markdown'), view === 'markdown'),
       view === 'mindmap' ? button(editing ? 'Đọc' : 'Chỉnh sửa node', toggleEditor, editing, saving) : null,
+      view === 'mindmap' && !editing ? button('Tìm node', () => setReadingPicker(v => !v), readingPicker, false, { 'data-dsh-mm-picker-trigger': 'true', 'aria-expanded': readingPicker, 'aria-haspopup': 'true', title: 'Tìm và nhảy tới node' }) : null,
       view === 'mindmap' ? mapControl('Fit', 'Vừa màn hình (cả đường nối)', 'fit') : null,
       layoutSelect(),
       nodeWidthSelect(),
@@ -1751,6 +1771,7 @@ export function MindmapPanel(props: MindmapPanelProps) {
       view==='mindmap'&&relations.warning?h('div',{className:'dsh-mindmap-feedback dsh-mindmap-error',role:'status'},relations.warning,editing?button('Khôi phục',()=>openRelations(),undefined,saving):null):null,
       editing&&view==='mindmap'&&relationPanel?h(RelationEditor,{map:editorMap,state:relations,selected:selectedId,edgeId:relationEdge,busy:saving,onClose:()=>{setRelationPanel(false);setRelationEdge(undefined)},onEdge:setRelationEdge,onCommit:runRelationCommand}):null,
       editing && view==='mindmap' && selectedId ? h('div',{ref:highlightRef,className:'dsh-mm-node-highlight','aria-hidden':true}) : null,
+      readingPicker && !editing && view === 'mindmap' ? h(NodePickerMenu, { map: readingMap, className: 'dsh-mm-reading-picker', onPick: jumpToReadingNode, onClose: () => setReadingPicker(false) }) : null,
       view === 'markdown' ? h('textarea', {
             className: 'dsh-mindmap-editor',
             value: cleanDraft,

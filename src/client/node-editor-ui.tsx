@@ -37,14 +37,73 @@ type InputMode='rename'|'addChild'|'addSibling'|'updateNotes'
 type InputState={mode:InputMode;ref:NodeRef;value:string;original:string}
 const labels:Record<InputMode,string>={rename:'Sửa tên node',addChild:'Node con mới',addSibling:'Node cùng cấp mới',updateNotes:'Ghi chú Markdown'}
 const boxStyle=(r:Rect)=>({left:r.x,top:r.y,width:r.width,maxHeight:r.height})
+
+export interface NodePickerMenuProps {
+  map?:NodeSourceMap
+  busy?:boolean
+  className?:string
+  onPick(id:string):void
+  onClose():void
+}
+
+/** Searchable, keyboard-navigable node picker shared by Reading and Editing modes. */
+export function NodePickerMenu({map,busy=false,className,onPick,onClose}:NodePickerMenuProps){
+  const [query,setQuery]=useState('')
+  const [index,setIndex]=useState(0)
+  const rootRef=useRef<HTMLDivElement|null>(null)
+  const queryRef=useRef<HTMLInputElement|null>(null)
+  const targets=useMemo(()=>map?findPickerTargets(map,query):[],[map,query])
+  const visible=useMemo(()=>limitTargets(targets),[targets])
+  const active=visible.items[index]
+  useEffect(()=>{setIndex(visible.items.length?0:-1)},[query,visible.items.length])
+  useLayoutEffect(()=>{queryRef.current?.focus()},[])
+  useEffect(()=>{
+    const outside=(e:PointerEvent)=>{
+      const target=e.target
+      if(target instanceof Element&&target.closest('[data-dsh-mm-picker-trigger="true"]'))return
+      if(rootRef.current&&!rootRef.current.contains(target as Node))onClose()
+    }
+    const esc=(e:KeyboardEvent)=>{if(e.key==='Escape'){e.preventDefault();e.stopPropagation();onClose()}}
+    document.addEventListener('pointerdown',outside)
+    document.addEventListener('keydown',esc)
+    return()=>{document.removeEventListener('pointerdown',outside);document.removeEventListener('keydown',esc)}
+  },[onClose])
+  return h('div',{ref:rootRef,className:'dsh-mm-direct-menu dsh-mm-picker'+(className?' '+className:''),role:'group','aria-label':'Danh sách node',onKeyDown:(e:React.KeyboardEvent<HTMLDivElement>)=>{if(e.key==='Escape'){e.preventDefault();e.stopPropagation();onClose()}}},
+    h('strong',null,'Tìm và chọn node'),
+    h('label',null,'Tìm node theo tên hoặc nhánh',
+      h('input',{ref:queryRef,type:'search',role:'combobox','aria-expanded':true,'aria-controls':'dsh-mm-picker-list','aria-activedescendant':active?'dsh-mm-pick-'+active.ref.id:undefined,value:query,placeholder:'Ví dụ: Beta Shared',disabled:busy||!map,spellCheck:false,
+        onChange:(e:{target:{value:string}})=>setQuery(e.target.value),
+        onKeyDown:(e:React.KeyboardEvent<HTMLInputElement>)=>{
+          if(e.nativeEvent.isComposing)return
+          if(e.key==='ArrowDown'||e.key==='ArrowUp'){
+            e.preventDefault();e.stopPropagation()
+            setIndex(prev=>stepTargetIndex(prev,visible.items.length,e.key==='ArrowDown'?1:-1))
+            return
+          }
+          if(e.key==='Enter'&&active){
+            e.preventDefault();e.stopPropagation()
+            onPick(active.ref.id)
+          }
+        }})),
+    h('small',{role:'status'},visible.truncated?`Hiển thị ${visible.items.length} / ${targets.length} node — nhập thêm để lọc`:targets.length+' node phù hợp'),
+    h('div',{id:'dsh-mm-picker-list',className:'dsh-mm-target-list',role:'listbox','aria-label':'Danh sách node'},
+      visible.items.length===0?h('small',null,'Không có node khớp'):visible.items.map((target,itemIndex):React.ReactNode=>{
+        const selected=itemIndex===index
+        return h('button',{key:target.ref.id,id:'dsh-mm-pick-'+target.ref.id,type:'button',role:'option','aria-selected':selected,disabled:busy||!map,
+          ref:selected?(el:HTMLButtonElement|null):void=>{el?.scrollIntoView?.({block:'nearest'})}:undefined,
+          onMouseEnter:()=>setIndex(itemIndex),
+          onClick:()=>onPick(target.ref.id)},target.label)
+      })),
+    h('div',{className:'dsh-mm-move-actions'},
+      h('button',{type:'button',title:'Đóng danh sách','aria-label':'Đóng danh sách',onClick:onClose},'Đóng')))
+}
+
 export function NodeEditorUI(p:Props) {
   const node=p.selected?p.map?.byId.get(p.selected):undefined
   const [input,setInput]=useState<InputState|undefined>()
   const inputRef=useRef<InputState|undefined>()
   const [more,setMore]=useState(false)
   const [picker,setPicker]=useState(false)
-  const [pickerQuery,setPickerQuery]=useState('')
-  const [pickerIndex,setPickerIndex]=useState(0)
   const [moveMode,setMoveMode]=useState(false)
   const [moveTarget,setMoveTarget]=useState('')
   const [moveQuery,setMoveQuery]=useState('')
@@ -53,7 +112,6 @@ export function NodeEditorUI(p:Props) {
   const textRef=useRef<HTMLTextAreaElement|null>(null)
   const formRef=useRef<HTMLFormElement|null>(null)
   const menuRef=useRef<HTMLDivElement|null>(null)
-  const pickerQueryRef=useRef<HTMLInputElement|null>(null)
   const moveQueryRef=useRef<HTMLInputElement|null>(null)
   const composing=useRef(false)
   const suppressDragClick=useRef(false)
@@ -118,11 +176,17 @@ export function NodeEditorUI(p:Props) {
     setMore(false);setMoveMode(false);setMoveTarget('')
   },[p.selected,p.map?.revision])
   const act=(action:EditorRequest['action'])=>{
-    if(action==='escape'){if(inputRef.current){close(true);return}if(more){setMore(false);p.onFocusCanvas();return}p.onSelect(undefined);return}
+    if(action==='escape'){
+      if(inputRef.current){close(true);return}
+      if(picker){setPicker(false);p.onFocusCanvas();return}
+      if(moveMode){setMoveMode(false);p.onFocusCanvas();return}
+      if(more){setMore(false);p.onFocusCanvas();return}
+      p.onSelect(undefined);return
+    }
     if(p.busy)return
     if(inputRef.current&&!finish())return
     if(action==='more'){setPicker(false);setMoveMode(false);setMore(v=>!v);return}
-    if(action==='pickNode'){setMore(false);setMoveMode(false);setPickerQuery('');setPickerIndex(0);setPicker(true);return}
+    if(action==='pickNode'){setMore(false);setMoveMode(false);setPicker(true);return}
     setMore(false)
     if(action==='undo'||action==='redo'){p.onHistory(action);p.onFocusCanvas();return}
     if(action==='save'){if(p.writable)p.onSave();else p.onExport();return}
@@ -149,13 +213,12 @@ export function NodeEditorUI(p:Props) {
   }
   useEffect(()=>{if(p.request)act(p.request.action)},[p.request?.sequence])
   useEffect(()=>{
-     if(!more&&!picker&&!moveMode)return
-     const outside=(e:PointerEvent)=>{const target=e.target;if(target instanceof Element&&target.closest('.dsh-mm-direct-toolbar,.dsh-mm-global-editor'))return;if(menuRef.current&&!menuRef.current.contains(target as Node)){setMore(false);setPicker(false);setMoveMode(false)}}
-     const esc=(e:KeyboardEvent)=>{if(e.key==='Escape'){setMore(false);setPicker(false);setMoveMode(false);p.onFocusCanvas()}}
+     if(!more&&!moveMode)return
+     const outside=(e:PointerEvent)=>{const target=e.target;if(target instanceof Element&&target.closest('.dsh-mm-direct-toolbar,.dsh-mm-global-editor'))return;if(menuRef.current&&!menuRef.current.contains(target as Node)){setMore(false);setMoveMode(false)}}
+     const esc=(e:KeyboardEvent)=>{if(e.key==='Escape'){setMore(false);setMoveMode(false);p.onFocusCanvas()}}
      document.addEventListener('pointerdown',outside);document.addEventListener('keydown',esc)
      return()=>{document.removeEventListener('pointerdown',outside);document.removeEventListener('keydown',esc)}
-   },[more,picker,moveMode])
-  useLayoutEffect(()=>{if(picker)pickerQueryRef.current?.focus()},[picker])
+   },[more,moveMode])
   useLayoutEffect(()=>{if(moveMode)moveQueryRef.current?.focus()},[moveMode])
   const btn=(text:string,label:string,action:()=>void,disabled=false,extra:Record<string,unknown>={})=>h('button',{type:'button',title:label,'aria-label':label,onClick:action,disabled,...extra},text)
   const view=p.geometry.viewport,anchor=p.geometry.anchor
@@ -165,13 +228,9 @@ export function NodeEditorUI(p:Props) {
   const menu=placeOverlay(view,anchor,p.compact?270:248,285,'menu')
   const moveBox=placeOverlay(view,anchor,p.compact?280:276,310,'menu')
   const inputBox=input?inlineEditorRect(p.geometry,input.mode,input.value,p.compact,Boolean(error)):undefined
-  const pickerTargets=useMemo(()=>p.map&&picker?findPickerTargets(p.map,pickerQuery):[],[p.map,picker,pickerQuery])
-  const pickerVisible=useMemo(()=>limitTargets(pickerTargets),[pickerTargets])
   const moveTargets=useMemo(()=>node&&p.map&&moveMode?findMoveTargets(p.map,node.ref,moveQuery):[],[node?.ref.id,node?.ref.revision,p.map,moveMode,moveQuery])
   const moveVisible=useMemo(()=>limitTargets(moveTargets),[moveTargets])
-  useEffect(()=>{setPickerIndex(pickerVisible.items.length?0:-1)},[picker,pickerQuery,pickerVisible.items.length])
   useEffect(()=>{if(moveMode&&!moveTargets.some(target=>target.ref.id===moveTarget))setMoveTarget(moveTargets[0]?.ref.id??'')},[moveMode,moveTargets,moveTarget])
-  const activePicker=pickerVisible.items[pickerIndex]
   const pickNode=(id?:string)=>{p.onSelect(id);setPicker(false);p.onFocusCanvas()}
   const confirmMove=()=>{
     const target=p.map?.byId.get(moveTarget)
@@ -186,7 +245,7 @@ export function NodeEditorUI(p:Props) {
       btn('⛓','Liên kết node (chỉnh nâng cao)',()=>{if(!inputRef.current||finish())p.onRelations()},p.busy),
       p.onToggleMulti?btn(p.multiMode||(p.multiCount??0)>1?'✓ '+(p.multiCount??0):'⊞','Chọn nhiều node để hội tụ',()=>{if(!inputRef.current||finish())p.onToggleMulti?.()},p.busy,{'aria-pressed':Boolean(p.multiMode)}):null,
       p.onMarquee?btn('▧','Kéo vùng chọn',()=>{if(!inputRef.current||finish())p.onMarquee?.()},p.busy,{'aria-pressed':Boolean(p.marqueeMode)}):null,
-      btn('☷','Chọn node bằng danh sách (/)',()=>{setMore(false);setMoveMode(false);setPickerQuery('');setPickerIndex(0);setPicker(v=>!v)},p.busy,{'aria-expanded':picker,'aria-haspopup':'true'}),
+      btn('☷','Chọn node bằng danh sách (/)',()=>{setMore(false);setMoveMode(false);setPicker(v=>!v)},p.busy,{'aria-expanded':picker,'aria-haspopup':'true','data-dsh-mm-picker-trigger':'true'}),
       !p.compact&&!node?h('small',null,p.multiMode?'Kéo cổng để hội tụ':'Ctrl/Shift chọn nhiều'):null),
     !p.marqueeMode&&(p.multiCount??0)>1?h('div',{className:'dsh-mm-direct-toolbar dsh-mm-group-toolbar',style:boxStyle(placeOverlay(view,toolbarAnchor,p.compact?312:320,p.compact?100:84,'toolbar')),role:'group','aria-label':'Thao tác nhóm',},
       h('div',{style:{display:'flex',flexWrap:'wrap',gap:3,width:'100%',alignItems:'center'}},
@@ -196,34 +255,7 @@ export function NodeEditorUI(p:Props) {
         btn('Nhân bản','Nhân bản các nhánh',()=>p.onGroupAction?.('duplicate'),p.busy),
         btn('Xóa','Xóa các nhánh đã chọn',()=>p.onGroupAction?.('delete'),p.busy),
         btn('×','Bỏ chọn nhóm',()=>p.onToggleMulti?.(),p.busy))):null,
-    picker?h('div',{ref:menuRef,className:'dsh-mm-direct-menu dsh-mm-picker',role:'group','aria-label':'Danh sách node',onKeyDown:(e:React.KeyboardEvent<HTMLDivElement>)=>{if(e.key==='Escape'){e.preventDefault();e.stopPropagation();setPicker(false);p.onFocusCanvas()}}},
-      h('strong',null,'Tìm và chọn node'),
-      h('label',null,'Tìm node theo tên hoặc nhánh',
-        h('input',{ref:pickerQueryRef,type:'search',role:'combobox','aria-expanded':true,'aria-controls':'dsh-mm-picker-list','aria-activedescendant':activePicker?'dsh-mm-pick-'+activePicker.ref.id:undefined,value:pickerQuery,placeholder:'Ví dụ: Beta › Shared',disabled:p.busy||!p.map,spellCheck:false,
-          onChange:(e:{target:{value:string}})=>setPickerQuery(e.target.value),
-          onKeyDown:(e:React.KeyboardEvent<HTMLInputElement>)=>{
-            if(e.nativeEvent.isComposing)return
-            if(e.key==='ArrowDown'||e.key==='ArrowUp'){
-              e.preventDefault();e.stopPropagation()
-              setPickerIndex(prev=>stepTargetIndex(prev,pickerVisible.items.length,e.key==='ArrowDown'?1:-1))
-              return
-            }
-            if(e.key==='Enter'&&activePicker){
-              e.preventDefault();e.stopPropagation()
-              pickNode(activePicker.ref.id)
-            }
-          }})),
-      h('small',{role:'status'},pickerVisible.truncated?`Hiển thị ${pickerVisible.items.length} / ${pickerTargets.length} node — nhập thêm để lọc`:pickerTargets.length+' node phù hợp'),
-      h('div',{id:'dsh-mm-picker-list',className:'dsh-mm-target-list',role:'listbox','aria-label':'Danh sách node'},
-        pickerVisible.items.length===0?h('small',null,'Không có node khớp'):pickerVisible.items.map((target,index):React.ReactNode=>{
-          const active=index===pickerIndex
-          return h('button',{key:target.ref.id,id:'dsh-mm-pick-'+target.ref.id,type:'button',role:'option','aria-selected':active,disabled:p.busy||!p.map,
-            ref:active?(el:HTMLButtonElement|null):void=>{el?.scrollIntoView?.({block:'nearest'})}:undefined,
-            onMouseEnter:()=>setPickerIndex(index),
-            onClick:()=>pickNode(target.ref.id)},target.label)
-        })),
-      h('div',{className:'dsh-mm-move-actions'},
-        btn('Đóng','Đóng danh sách',()=>{setPicker(false);p.onFocusCanvas()}))):null,
+    picker?h(NodePickerMenu,{map:p.map,busy:p.busy,onPick:pickNode,onClose:()=>{setPicker(false);p.onFocusCanvas()}}):null,
     !p.marqueeMode&&node&&!input&&(view.width>0||Boolean(dragPointer.current))?h('div',{className:'dsh-mm-direct-toolbar',style:boxStyle(toolbar),role:'group','aria-label':'Thao tác node đang chọn'},
       !visible?btn('◎','Đưa node vào vùng nhìn',()=>{p.onSelect(node.ref.id);p.onFocusCanvas()},p.busy):null,
       btn('✎','Sửa tên (F2)',()=>act('rename'),!editable),
