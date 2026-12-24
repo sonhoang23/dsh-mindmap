@@ -157,7 +157,11 @@ async function testIntegrated(browser,url){
     const startStatus=await page.evaluate(()=>window.toolbarStatus.length)
     const configWrites=writes.length
     await page.getByRole('combobox',{name:'Bố cục sơ đồ',exact:true}).selectOption('two-sided')
-    await page.waitForFunction(start=>window.toolbarStatus.slice(start).some(s=>s.saveState==='saved'),startStatus)
+    await page.waitForFunction(start=>{
+      const slice=window.toolbarStatus.slice(start)
+      return slice.some(s=>s.dirty===true)&&slice.at(-1)?.dirty===false
+    },startStatus)
+    assert(await page.evaluate(start=>!window.toolbarStatus.slice(start).some(s=>s.saveState==='saved'),startStatus),'preview autosave suppresses saved state to avoid tab reload')
     assert.equal(state(path).content,saved.content)
     assert(writes.length>configWrites&&writes.slice(configWrites).every(x=>x===companion),'configuration-only writes touch JSON only')
     assert.equal(JSON.parse(state(companion).content).current.appearance.layout,'two-sided')
@@ -212,6 +216,20 @@ try{
     await page.waitForFunction(()=>document.querySelector('markmap-view')?.mm?.result?.layout?.byId?.size>=4)
     const canvas=page.locator('markmap-view')
     assert((await canvas.boundingBox()).width>250,'usable canvas')
+    if(!mobile){
+      await page.getByRole('button',{name:'Tìm node',exact:true}).click()
+      const readingSearch=page.getByRole('combobox',{name:'Tìm node theo tên hoặc nhánh',exact:true})
+      await readingSearch.waitFor()
+      await page.keyboard.press('Escape')
+      await readingSearch.waitFor({state:'detached'})
+      assert(await page.evaluate(()=>document.activeElement?.getAttribute('data-dsh-mm-picker-trigger')==='true'),'Escape restores focus to Reading picker trigger')
+      await page.getByRole('button',{name:'Tìm node',exact:true}).click()
+      await readingSearch.fill('root beta')
+      await page.getByRole('option',{name:/Beta/}).waitFor()
+      await readingSearch.press('Enter')
+      await readingSearch.waitFor({state:'detached'})
+      assert.equal(await page.evaluate(()=>document.querySelector('markmap-view')?.markdown),source)
+    }
     await page.getByRole('button',{name:mobile?'Sửa node':'Chỉnh sửa node',exact:true}).click()
     const select=async(index)=>{
       const p=await page.evaluate(i=>{

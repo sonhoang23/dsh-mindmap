@@ -1771,7 +1771,7 @@ export function MindmapPanel(props: MindmapPanelProps) {
       view==='mindmap'&&relations.warning?h('div',{className:'dsh-mindmap-feedback dsh-mindmap-error',role:'status'},relations.warning,editing?button('Khôi phục',()=>openRelations(),undefined,saving):null):null,
       editing&&view==='mindmap'&&relationPanel?h(RelationEditor,{map:editorMap,state:relations,selected:selectedId,edgeId:relationEdge,busy:saving,onClose:()=>{setRelationPanel(false);setRelationEdge(undefined)},onEdge:setRelationEdge,onCommit:runRelationCommand}):null,
       editing && view==='mindmap' && selectedId ? h('div',{ref:highlightRef,className:'dsh-mm-node-highlight','aria-hidden':true}) : null,
-      readingPicker && !editing && view === 'mindmap' ? h(NodePickerMenu, { map: readingMap, className: 'dsh-mm-reading-picker', onPick: jumpToReadingNode, onClose: () => setReadingPicker(false) }) : null,
+      readingPicker && !editing && view === 'mindmap' ? h(NodePickerMenu, { map: readingMap, className: 'dsh-mm-reading-picker', onPick: jumpToReadingNode, onClose: () => { setReadingPicker(false); panelRef.current?.querySelector<HTMLButtonElement>('[data-dsh-mm-picker-trigger="true"]')?.focus() } }) : null,
       view === 'markdown' ? h('textarea', {
             className: 'dsh-mindmap-editor',
             value: cleanDraft,

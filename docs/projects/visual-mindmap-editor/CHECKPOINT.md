@@ -1,11 +1,11 @@
 # MM-EDITOR — Resume checkpoint
 
 ## Current state
-- Date: 2026-12-23
+- Date: 2026-12-25
 - Branch: main
 - Reviewed implementation baseline: 9cccd8b0555e2126b4a08f3208a8ed1a9f8c5e94
-- Latest verified implementation: 9915096 (plus DI12 local `pnpm run check` 209/209 passed across 30 files)
-- Last completed work: DI12 Reading-mode node search (`Tìm node` via shared `NodePickerMenu` + `focusNode`), space-separated multi-word breadcrumb token matching in `move-targets.ts`, and `Escape` fix for open `picker`/`moveMode` on canvas. DI6–DI12 and DI-A01–DI-A16 remain `LIVE_PENDING` on real desktop/mobile DSH.
+- Latest verified implementation: 51a30cf (plus DI12 browser-smoke fix & Reading-mode picker focus restoration)
+- Last completed work: Fixed CI `scripts/browser-smoke.mjs:160` timeout caused by `151323a` suppressing preview-mode `saveState: 'saved'`, added Reading-mode **Tìm node** (`DI12`) browser smoke coverage, and restored focus to `[data-dsh-mm-picker-trigger="true"]` when closing the Reading-mode picker. `pnpm run check` passed 209/209 across 30 files; `lib/client.js` rebuilt. DI6–DI12 and DI-A01–DI-A16 remain `LIVE_PENDING` on real desktop/mobile DSH.
 - Task status: 17/34 DONE, 16/34 LIVE_PENDING, 1/34 BLOCKED (release gate). LIVE_PENDING includes live-only tasks, not completed acceptance.
 - Current phase: MM-DIRECT DI1–DI6 source complete / LIVE_PENDING; desktop/mobile acceptance and release review outstanding.
 - Next task: retest DI6 and remaining DI-A01–DI-A09 on desktop and real mobile; record evidence. Do not mark mobile accepted.
@@ -209,3 +209,11 @@ Owner approved scoped relation IDs/metadata in Markdown. See [Connected Mindmap 
 - Implemented DI12: extracted shared `NodePickerMenu` in `node-editor-ui.tsx`, wired a **Tìm node** button in Reading mode (desktop toolbar and compact/mobile menu in `preview.tsx`) using lazy `buildNodeSourceMap` and `mm.focusNode(id, { animate: true })` (unfolding collapsed ancestors without mutating Markdown), updated `searchNodeTargets` for multi-word token matching (case- and Vietnamese-accent-insensitive), and fixed `act('escape')` to close `picker`/`moveMode` before deselecting.
 - Verification: `pnpm run check` passed (`tsc --noEmit`, 209/209 Vitest tests across 30 files including new multi-word assertions in `tests/move-targets.test.ts`, `tsdown` build, and `scripts/check-client-bundle.mjs` bundle audit); `lib/client.js` (860.84 kB) rebuilt and verified.
 - Limitations / blockers: Computer Use (`cua`) is unavailable in this session, so live DSH desktop/mobile/screen-reader acceptance (`DI-A01`–`DI-A16`, `P21`) remains `LIVE_PENDING`.
+
+## 2026-12-25 — CI browser-smoke fix & Reading-mode picker focus restoration
+
+- Started clean on `main` at `51a30cf` (0 ahead / 0 behind `origin/main` after `git fetch origin`). Baseline `pnpm run check` passed 209/209 tests across 30 files.
+- CI inspection via `gh run list` / `gh run view --log-failed` found that runs `51193110255` (DI11) and `51459427115` (DI12) both timed out at `scripts/browser-smoke.mjs:160` (`testIntegrated`), because `151323a` (`sidebarToolbarState`) intentionally suppresses `saveState: 'saved'` in Reading (`preview`) mode to prevent Better Sidebar tab reloads, while `browser-smoke.mjs` still waited for `saveState === 'saved'`.
+- Fixed `scripts/browser-smoke.mjs:160` to wait for the `dirty: true` -> `dirty: false` autosave cycle and assert `saveState: 'saved'` is not emitted in preview mode; added a desktop Reading-mode **Tìm node** (`DI12`) smoke check (`Escape` focus restoration + multi-word `root beta` jump without mutating Markdown); and updated `src/client/preview.tsx` so closing the Reading-mode picker restores focus to `[data-dsh-mm-picker-trigger="true"]`.
+- Verification: `pnpm run check` passed (`tsc --noEmit`, 209/209 Vitest tests across 30 files, `tsdown` build, and `scripts/check-client-bundle.mjs` bundle audit); `lib/client.js` (860.91 kB) rebuilt and verified.
+- Limitations / blockers: `scripts/browser-smoke.mjs` requires `MINDMAP_BROWSER_DEPS` (Playwright + React UMD, installed in CI) and was not executed locally; Computer Use (`cua`) is unavailable in this session, so live DSH desktop/mobile/screen-reader acceptance (`DI-A01`–`DI-A16`, `P21`) remains `LIVE_PENDING`.
