@@ -1,5 +1,5 @@
 import {describe,expect,it} from 'vitest'
-import {editorShortcut,isTap} from '../src/client/editor-shortcuts.ts'
+import {editorShortcut,isTap,readingShortcut} from '../src/client/editor-shortcuts.ts'
 describe('editor keyboard and pointer policy',()=>{
   it('maps edit shortcuts without stealing Tab or IME',()=>{
     expect(editorShortcut({key:'F2'})).toBe('rename')
@@ -17,6 +17,17 @@ describe('editor keyboard and pointer policy',()=>{
     expect(editorShortcut({key:'s',metaKey:true})).toBe('save')
     expect(editorShortcut({key:'Z',ctrlKey:true,shiftKey:true})).toBe('redo')
     expect(editorShortcut({key:'z',ctrlKey:true,altKey:true})).toBeUndefined()
+  })
+  it('maps Reading-mode / shortcut without stealing modifiers or IME',()=>{
+    expect(readingShortcut({key:'/'})).toBe('pickNode')
+    expect(readingShortcut({key:'/',ctrlKey:true})).toBeUndefined()
+    expect(readingShortcut({key:'/',metaKey:true})).toBeUndefined()
+    expect(readingShortcut({key:'/',altKey:true})).toBeUndefined()
+    expect(readingShortcut({key:'/',shiftKey:true})).toBeUndefined()
+    expect(readingShortcut({key:'/',isComposing:true})).toBeUndefined()
+    expect(readingShortcut({key:'/',defaultPrevented:true})).toBeUndefined()
+    expect(readingShortcut({key:'Process'})).toBeUndefined()
+    expect(readingShortcut({key:'Escape'})).toBeUndefined()
   })
   it('rejects pan or multipointer gestures as taps',()=>{
     expect(isTap({x:0,y:0},{x:3,y:4},false)).toBe(true)

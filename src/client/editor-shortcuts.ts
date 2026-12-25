@@ -36,6 +36,12 @@ export function editorShortcut(e: KeyInput, selected = false): EditorShortcut | 
   if (!e.shiftKey && key === 'arrowup') return 'navigateUp'
   if (!e.shiftKey && key === 'arrowdown') return 'navigateDown'
 }
+export type ReadingShortcut = 'pickNode'
+export function readingShortcut(e: KeyInput): ReadingShortcut | undefined {
+  if (e.isComposing || e.defaultPrevented || e.key === 'Process') return
+  if (e.ctrlKey || e.metaKey || e.altKey || e.shiftKey) return
+  if (e.key === '/') return 'pickNode'
+}
 export function isTap(start: {x:number;y:number}, end:{x:number;y:number}, multiple: boolean, threshold = 8) {
   return !multiple && Math.hypot(end.x-start.x,end.y-start.y) <= threshold
 }

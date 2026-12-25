@@ -36,7 +36,7 @@ import { executeNodeCommand } from './node-editor.ts'
 import type { NodeCommand } from './node-editor.ts'
 import { NodeEditorUI, NodePickerMenu } from './node-editor-ui.tsx'
 import type { EditorRequest } from './node-editor-ui.tsx'
-import { editorShortcut, isTap } from './editor-shortcuts.ts'
+import { editorShortcut, isTap, readingShortcut } from './editor-shortcuts.ts'
 import { directionalNode, dropPosition } from './editor-geometry.ts'
 import type { Direction, DropPreview, EditorGeometry } from './editor-geometry.ts'
 import type { Markmap } from '@markmap/view'
@@ -1659,6 +1659,10 @@ export function MindmapPanel(props: MindmapPanelProps) {
     h('option', { value: 'all' }, 'All'),
   )
 
+  const focusReadingPickerTrigger = () => {
+    panelRef.current?.querySelector<HTMLButtonElement>('[data-dsh-mm-picker-trigger="true"]')?.focus()
+  }
+
   const jumpToReadingNode = (id: string) => {
     const mm = mapRef.current?.mm
     if (!mm) {
@@ -1669,6 +1673,7 @@ export function MindmapPanel(props: MindmapPanelProps) {
     interacted.current = true
     mm.focusNode(id, { animate: true })
     setReadingPicker(false)
+    focusReadingPickerTrigger()
   }
 
   const mapControl = (text: string, ariaLabel: string, action: 'fit' | 'zoomIn' | 'zoomOut') =>
@@ -1709,13 +1714,25 @@ export function MindmapPanel(props: MindmapPanelProps) {
     ) : null,
   )
 
-  return h('div', { className: 'dsh-mindmap' + (compact ? ' dsh-mindmap-compact' : '') + (focusMode ? ' dsh-mindmap-focus' : ''), ref: panelRef },
+  const handlePanelKeyDown = (event: React.KeyboardEvent<HTMLDivElement>) => {
+    if (editing || view !== 'mindmap' || readingPicker) return
+    const target = event.target
+    if (target instanceof HTMLElement && (/^(INPUT|TEXTAREA|SELECT)$/.test(target.tagName) || target.isContentEditable)) return
+    if (readingShortcut(event.nativeEvent) === 'pickNode') {
+      event.preventDefault()
+      event.stopPropagation()
+      setMobileMenuOpen(false)
+      setReadingPicker(true)
+    }
+  }
+
+  return h('div', { className: 'dsh-mindmap' + (compact ? ' dsh-mindmap-compact' : '') + (focusMode ? ' dsh-mindmap-focus' : ''), ref: panelRef, onKeyDown: handlePanelKeyDown },
     h('style', null, CSS),
     h('div', { className: 'dsh-mindmap-toolbar dsh-mindmap-toolbar-desktop' },
       button('Mindmap', () => switchView('mindmap'), view === 'mindmap'),
       button('Markdown', () => switchView('markdown'), view === 'markdown'),
       view === 'mindmap' ? button(editing ? 'Đọc' : 'Chỉnh sửa node', toggleEditor, editing, saving) : null,
-      view === 'mindmap' && !editing ? button('Tìm node', () => setReadingPicker(v => !v), readingPicker, false, { 'data-dsh-mm-picker-trigger': 'true', 'aria-expanded': readingPicker, 'aria-haspopup': 'true', title: 'Tìm và nhảy tới node' }) : null,
+      view === 'mindmap' && !editing ? button('Tìm node', () => setReadingPicker(v => !v), readingPicker, false, { 'data-dsh-mm-picker-trigger': 'true', 'aria-expanded': readingPicker, 'aria-haspopup': 'true', 'aria-keyshortcuts': '/', title: 'Tìm và nhảy tới node (/)' }) : null,
       view === 'mindmap' ? mapControl('Fit', 'Vừa màn hình (cả đường nối)', 'fit') : null,
       layoutSelect(),
       nodeWidthSelect(),
@@ -1771,7 +1788,7 @@ export function MindmapPanel(props: MindmapPanelProps) {
       view==='mindmap'&&relations.warning?h('div',{className:'dsh-mindmap-feedback dsh-mindmap-error',role:'status'},relations.warning,editing?button('Khôi phục',()=>openRelations(),undefined,saving):null):null,
       editing&&view==='mindmap'&&relationPanel?h(RelationEditor,{map:editorMap,state:relations,selected:selectedId,edgeId:relationEdge,busy:saving,onClose:()=>{setRelationPanel(false);setRelationEdge(undefined)},onEdge:setRelationEdge,onCommit:runRelationCommand}):null,
       editing && view==='mindmap' && selectedId ? h('div',{ref:highlightRef,className:'dsh-mm-node-highlight','aria-hidden':true}) : null,
-      readingPicker && !editing && view === 'mindmap' ? h(NodePickerMenu, { map: readingMap, className: 'dsh-mm-reading-picker', onPick: jumpToReadingNode, onClose: () => { setReadingPicker(false); panelRef.current?.querySelector<HTMLButtonElement>('[data-dsh-mm-picker-trigger="true"]')?.focus() } }) : null,
+      readingPicker && !editing && view === 'mindmap' ? h(NodePickerMenu, { map: readingMap, className: 'dsh-mm-reading-picker', onPick: jumpToReadingNode, onClose: () => { setReadingPicker(false); focusReadingPickerTrigger() } }) : null,
       view === 'markdown' ? h('textarea', {
             className: 'dsh-mindmap-editor',
             value: cleanDraft,

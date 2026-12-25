@@ -2,7 +2,8 @@
 
 ## Unreleased — Reading-mode node search & multi-word filtering (DI12)
 
-- Add a **Tìm node** search picker in Reading mode (desktop toolbar and compact/mobile menu) that filters nodes and jumps to any match via `focusNode`, unfolding collapsed ancestors without mutating Markdown; restore focus to the trigger button when closed.
+- Add a **Tìm node** search picker in Reading mode (desktop toolbar, `/` shortcut, and compact/mobile menu) that filters nodes and jumps to any match via `focusNode`, unfolding collapsed ancestors without mutating Markdown; restore focus to the trigger button when closed or after jumping to a node.
+- Fix `scripts/browser-smoke.mjs` Reading-mode search assertion to compare against the hydrated `markmap-view.markdown` baseline rather than unhydrated source.
 - Support space-separated multi-word token matching across ancestor breadcrumbs in both node picker and branch-move destination search (case- and Vietnamese-accent-insensitive).
 - Fix `Escape` handling on the editing canvas so an open node picker (`☷` / `/`) or move destination menu (`⠿`) closes before deselecting the active node.
 

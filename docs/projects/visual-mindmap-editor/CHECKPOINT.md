@@ -1,11 +1,11 @@
 # MM-EDITOR — Resume checkpoint
 
 ## Current state
-- Date: 2026-12-25
+- Date: 2026-12-26
 - Branch: main
 - Reviewed implementation baseline: 9cccd8b0555e2126b4a08f3208a8ed1a9f8c5e94
-- Latest verified implementation: 51a30cf (plus DI12 browser-smoke fix & Reading-mode picker focus restoration)
-- Last completed work: Fixed CI `scripts/browser-smoke.mjs:160` timeout caused by `151323a` suppressing preview-mode `saveState: 'saved'`, added Reading-mode **Tìm node** (`DI12`) browser smoke coverage, and restored focus to `[data-dsh-mm-picker-trigger="true"]` when closing the Reading-mode picker. `pnpm run check` passed 209/209 across 30 files; `lib/client.js` rebuilt. DI6–DI12 and DI-A01–DI-A16 remain `LIVE_PENDING` on real desktop/mobile DSH.
+- Latest verified implementation: 7842d2a (plus DI12 browser-smoke hydrated-Markdown assertion fix, Reading-mode `/` shortcut, and post-jump focus restoration)
+- Last completed work: Investigated CI `51682928217` failure at `scripts/browser-smoke.mjs:231` (where `PortableMindmapPanel` hydrates plain Markdown with `---\nmarkmap: true\n---\n`), updated the smoke assertion to verify Markdown is unchanged across Reading-mode **Tìm node**, added the Reading-mode `/` keyboard shortcut (`readingShortcut` in `editor-shortcuts.ts`) and focus restoration after jumping to a node, and rebuilt `lib/client.js`. DI6–DI12 and DI-A01–DI-A16 remain `LIVE_PENDING` on real desktop/mobile DSH.
 - Task status: 17/34 DONE, 16/34 LIVE_PENDING, 1/34 BLOCKED (release gate). LIVE_PENDING includes live-only tasks, not completed acceptance.
 - Current phase: MM-DIRECT DI1–DI6 source complete / LIVE_PENDING; desktop/mobile acceptance and release review outstanding.
 - Next task: retest DI6 and remaining DI-A01–DI-A09 on desktop and real mobile; record evidence. Do not mark mobile accepted.
@@ -217,3 +217,11 @@ Owner approved scoped relation IDs/metadata in Markdown. See [Connected Mindmap 
 - Fixed `scripts/browser-smoke.mjs:160` to wait for the `dirty: true` -> `dirty: false` autosave cycle and assert `saveState: 'saved'` is not emitted in preview mode; added a desktop Reading-mode **Tìm node** (`DI12`) smoke check (`Escape` focus restoration + multi-word `root beta` jump without mutating Markdown); and updated `src/client/preview.tsx` so closing the Reading-mode picker restores focus to `[data-dsh-mm-picker-trigger="true"]`.
 - Verification: `pnpm run check` passed (`tsc --noEmit`, 209/209 Vitest tests across 30 files, `tsdown` build, and `scripts/check-client-bundle.mjs` bundle audit); `lib/client.js` (860.91 kB) rebuilt and verified.
 - Limitations / blockers: `scripts/browser-smoke.mjs` requires `MINDMAP_BROWSER_DEPS` (Playwright + React UMD, installed in CI) and was not executed locally; Computer Use (`cua`) is unavailable in this session, so live DSH desktop/mobile/screen-reader acceptance (`DI-A01`–`DI-A16`, `P21`) remains `LIVE_PENDING`.
+
+## 2026-12-26 — CI browser-smoke assertion fix & Reading-mode `/` shortcut
+
+- Started clean on `main` at `7842d2a` (in sync with `origin/main` after `git fetch origin`). Baseline `pnpm run check` passed 209/209 tests across 30 files.
+- CI inspection via `gh run view 51682928217 --log-failed` found that `scripts/browser-smoke.mjs:231` failed because `PortableMindmapPanel` hydrates plain Markdown with `---\nmarkmap: true\n---\n`, so `markmap-view.markdown` includes frontmatter rather than matching raw `source`.
+- Fixed `scripts/browser-smoke.mjs` to capture `beforeMarkdown` before opening Reading-mode **Tìm node** and assert `afterMarkdown === beforeMarkdown` and `afterMarkdown.endsWith(source)`.
+- UX audit of Reading mode found `/` did not open **Tìm node** (unlike Editing mode) and `jumpToReadingNode` left focus on `document.body` after closing `NodePickerMenu`. Added `readingShortcut` in `src/client/editor-shortcuts.ts`, wired `/` and post-jump focus restoration in `src/client/preview.tsx`, added `readingShortcut` unit tests in `tests/editor-shortcuts.test.ts`, and updated `browser-smoke.mjs`, `README.md`, `README.vi.md`, and `CHANGELOG.md`.
+- Verification and limitations: see final session checks below (`pnpm run check` + `lib/client.js` rebuild). `scripts/browser-smoke.mjs` requires `MINDMAP_BROWSER_DEPS` (CI Playwright + React UMD) and was not run locally; `cua` is unavailable in this session, so live DSH desktop/mobile/screen-reader acceptance remains `LIVE_PENDING`.
