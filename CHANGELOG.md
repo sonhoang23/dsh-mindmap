@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased — Keyboard branch fold/unfold, Reading/Markdown Ctrl+S & mobile focus (DI13)
+
+- Add `Space` shortcut in Editing mode to collapse/expand (`toggleFold`) the currently selected branch without leaving the keyboard.
+- Support `Ctrl+S` / `Cmd+S` in both Reading mode and the raw Markdown editor to save writable documents or export a copy instead of triggering the browser's Save Page dialog.
+- Restore focus to the compact menu button (`mobileMenuButtonRef`) after closing or jumping from Reading-mode **Tìm node** on compact/mobile viewports.
+
 ## Unreleased — Reading-mode node search & multi-word filtering (DI12)
 
 - Add a **Tìm node** search picker in Reading mode (desktop toolbar, `/` shortcut, and compact/mobile menu) that filters nodes and jumps to any match via `focusNode`, unfolding collapsed ancestors without mutating Markdown; restore focus to the trigger button when closed or after jumping to a node.

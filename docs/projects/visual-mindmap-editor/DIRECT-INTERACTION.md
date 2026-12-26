@@ -16,6 +16,7 @@
 | DI10 | Searchable node picker and inline Editing export fix | LIVE_PENDING |
 | DI11 | Keyboard-navigable picker and move target listboxes | LIVE_PENDING |
 | DI12 | Reading-mode node search, multi-word filtering, Escape fix | LIVE_PENDING |
+| DI13 | Keyboard branch fold/unfold (`Space`), Reading/Markdown `Ctrl+S`, compact focus restore | LIVE_PENDING |
 | DI-A13 | Viewport-only persistence without renderer redraw | LIVE_PENDING |
 
 Design: public screenRect and render/zoom/fold events drive CSS-pixel overlay. No shadow DOM edits. New node is provisional until valid text is applied, so cancel leaves Markdown/undo untouched. Leaf deletion without dialog, subtree deletion still confirms; undo available. Escape deselects canvas, then Tab traverses normally; inputs preserve native focus/IME. Keep advanced functions hidden in more menu and accessible picker available. Drag begins on dedicated handle, not canvas body, to preserve pan and pinch. All live interaction still requires DSH acceptance.
@@ -52,3 +53,7 @@ The Editing-mode node picker (`☷`) now filters all editable and read-only node
 ## DI12 — Reading-mode node search & multi-word filtering
 
 Extracts `NodePickerMenu` so Reading mode (`!editing`) also exposes **Tìm node** in the desktop toolbar and compact/mobile menu, jumping to any node via `mm.focusNode(id, { animate: true })` (unfolding collapsed ancestors without mutating Markdown). Updates `searchNodeTargets` to match space-separated multi-word queries across ancestor breadcrumbs (case- and Vietnamese-accent-insensitive), and fixes `act('escape')` in `NodeEditorUI` to close an open `picker` or `moveMode` before deselecting. Automated typecheck, unit tests, build, and bundle audit pass; live DSH/device acceptance remains pending.
+
+## DI13 — Keyboard branch fold/unfold, Reading/Markdown Ctrl+S & compact focus restore
+
+Adds `Space` (`toggleFold`) in `editorShortcut` so keyboard users in Editing mode can collapse/expand the selected node's branch via `mm.setFoldedIds`, extends `readingShortcut` with `Ctrl+S`/`Cmd+S` (`save`) for both Reading mode and the raw Markdown editor, and restores focus to `mobileMenuButtonRef` on compact/mobile viewports after using Reading-mode **Tìm node**. Automated typecheck, unit tests, build, and bundle audit pass; live DSH/device acceptance remains pending.

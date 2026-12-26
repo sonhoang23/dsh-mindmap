@@ -1,11 +1,11 @@
 # MM-EDITOR — Resume checkpoint
 
 ## Current state
-- Date: 2026-12-26
+- Date: 2026-12-27
 - Branch: main
 - Reviewed implementation baseline: 9cccd8b0555e2126b4a08f3208a8ed1a9f8c5e94
-- Latest verified implementation: 7842d2a (plus DI12 browser-smoke hydrated-Markdown assertion fix, Reading-mode `/` shortcut, and post-jump focus restoration)
-- Last completed work: Investigated CI `51682928217` failure at `scripts/browser-smoke.mjs:231` (where `PortableMindmapPanel` hydrates plain Markdown with `---\nmarkmap: true\n---\n`), updated the smoke assertion to verify Markdown is unchanged across Reading-mode **Tìm node**, added the Reading-mode `/` keyboard shortcut (`readingShortcut` in `editor-shortcuts.ts`) and focus restoration after jumping to a node, and rebuilt `lib/client.js`. DI6–DI12 and DI-A01–DI-A16 remain `LIVE_PENDING` on real desktop/mobile DSH.
+- Latest verified implementation: 06f94e2 (plus DI13: Space fold/unfold in Editing mode, Ctrl/Cmd+S save/export in Reading & Markdown views, and compact Reading picker focus restore)
+- Last completed work: Added `Space` (`toggleFold`) in Editing mode to collapse/expand the selected branch, extended `readingShortcut` with `Ctrl+S`/`Cmd+S` (`save`) for Reading mode and raw Markdown editor, and fixed `focusReadingPickerTrigger()` on compact/mobile viewports to focus `mobileMenuButtonRef`. Rebuilt `lib/client.js` and updated `tests/editor-shortcuts.test.ts`, docs, and changelog. DI6–DI13 and DI-A01–DI-A17 remain `LIVE_PENDING` on real desktop/mobile DSH.
 - Task status: 17/34 DONE, 16/34 LIVE_PENDING, 1/34 BLOCKED (release gate). LIVE_PENDING includes live-only tasks, not completed acceptance.
 - Current phase: MM-DIRECT DI1–DI6 source complete / LIVE_PENDING; desktop/mobile acceptance and release review outstanding.
 - Next task: retest DI6 and remaining DI-A01–DI-A09 on desktop and real mobile; record evidence. Do not mark mobile accepted.
@@ -225,3 +225,11 @@ Owner approved scoped relation IDs/metadata in Markdown. See [Connected Mindmap 
 - Fixed `scripts/browser-smoke.mjs` to capture `beforeMarkdown` before opening Reading-mode **Tìm node** and assert `afterMarkdown === beforeMarkdown` and `afterMarkdown.endsWith(source)`.
 - UX audit of Reading mode found `/` did not open **Tìm node** (unlike Editing mode) and `jumpToReadingNode` left focus on `document.body` after closing `NodePickerMenu`. Added `readingShortcut` in `src/client/editor-shortcuts.ts`, wired `/` and post-jump focus restoration in `src/client/preview.tsx`, added `readingShortcut` unit tests in `tests/editor-shortcuts.test.ts`, and updated `browser-smoke.mjs`, `README.md`, `README.vi.md`, and `CHANGELOG.md`.
 - Verification and limitations: see final session checks below (`pnpm run check` + `lib/client.js` rebuild). `scripts/browser-smoke.mjs` requires `MINDMAP_BROWSER_DEPS` (CI Playwright + React UMD) and was not run locally; `cua` is unavailable in this session, so live DSH desktop/mobile/screen-reader acceptance remains `LIVE_PENDING`.
+
+## 2026-12-27 — DI13 keyboard branch fold/unfold, Reading/Markdown `Ctrl+S` & compact focus
+
+- Started clean on `main` at `06f94e2` (in sync with `origin/main` after `git fetch origin`). Latest CI run `51861348912` passed. Baseline `pnpm run check` passed 210/210 tests across 30 files.
+- UX/source audit found: (1) Editing mode supported keyboard node navigation and structural edits, but had no keyboard shortcut to collapse/expand (`fold`/`unfold`) the selected branch; (2) `Ctrl+S`/`Cmd+S` in Reading mode and the raw Markdown editor (`view === 'markdown'`) fell through to the browser's Save Page dialog; (3) `focusReadingPickerTrigger()` on compact/mobile viewports targeted the hidden desktop toolbar button instead of `mobileMenuButtonRef`.
+- Implemented DI13: added `'toggleFold'` (`Space` when a node is selected) in `src/client/editor-shortcuts.ts` and `mm.setFoldedIds(..., { animate: true })` handling in `src/client/preview.tsx`; added `'save'` (`Ctrl+S`/`Cmd+S`) to `readingShortcut` and `handlePanelKeyDown` for Reading and Markdown views; updated `focusReadingPickerTrigger()` for compact viewports; expanded `tests/editor-shortcuts.test.ts`; updated `README.md`, `README.vi.md`, `CHANGELOG.md`, `DIRECT-INTERACTION.md`, `ACCEPTANCE.md`, and `TASKS.md`.
+- Verification: `pnpm run check` passed (`tsc --noEmit`, 210/210 Vitest tests across 30 files, `tsdown` build, and `scripts/check-client-bundle.mjs` bundle audit); `lib/client.js` rebuilt.
+- Limitations / blockers: Computer Use (`cua`) is unavailable in this session and `scripts/browser-smoke.mjs` requires `MINDMAP_BROWSER_DEPS` (CI), so live DSH desktop/mobile/screen-reader acceptance (`DI-A01`–`DI-A17`, `P21`) remains `LIVE_PENDING`.

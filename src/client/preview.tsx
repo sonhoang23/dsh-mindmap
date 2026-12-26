@@ -821,6 +821,14 @@ export function MindmapPanel(props: MindmapPanelProps) {
         if(next)selectEditorNode(next,true)
         return
       }
+      if(action==='toggleFold'){
+        const id=history.current.selected
+        const node=id?editorMapRef.current?.byId.get(id):undefined
+        if(!id||!node||!node.children.length)return
+        const next=mm.foldedIds.has(id)?[...mm.foldedIds].filter(foldedId=>foldedId!==id):[...mm.foldedIds,id]
+        mm.setFoldedIds(next,{animate:true})
+        return
+      }
       setEditorRequest(prev=>({action,sequence:(prev?.sequence??0)+1}))
     }
     el.addEventListener('pointerdown',down,true);el.addEventListener('pointermove',move,true);window.addEventListener('pointerup',up,true);window.addEventListener('pointercancel',cancel,true)
@@ -1660,6 +1668,10 @@ export function MindmapPanel(props: MindmapPanelProps) {
   )
 
   const focusReadingPickerTrigger = () => {
+    if (compact) {
+      mobileMenuButtonRef.current?.focus()
+      return
+    }
     panelRef.current?.querySelector<HTMLButtonElement>('[data-dsh-mm-picker-trigger="true"]')?.focus()
   }
 
@@ -1715,10 +1727,23 @@ export function MindmapPanel(props: MindmapPanelProps) {
   )
 
   const handlePanelKeyDown = (event: React.KeyboardEvent<HTMLDivElement>) => {
-    if (editing || view !== 'mindmap' || readingPicker) return
+    if (editing) return
+    const shortcut = readingShortcut(event.nativeEvent)
+    if (!shortcut) return
+    if (shortcut === 'save') {
+      event.preventDefault()
+      event.stopPropagation()
+      if (onSave && baseline !== undefined) {
+        if (dirty) void save()
+      } else {
+        exportMarkdown()
+      }
+      return
+    }
+    if (view !== 'mindmap' || readingPicker) return
     const target = event.target
     if (target instanceof HTMLElement && (/^(INPUT|TEXTAREA|SELECT)$/.test(target.tagName) || target.isContentEditable)) return
-    if (readingShortcut(event.nativeEvent) === 'pickNode') {
+    if (shortcut === 'pickNode') {
       event.preventDefault()
       event.stopPropagation()
       setMobileMenuOpen(false)
