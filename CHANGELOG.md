@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased — Editing-mode canvas focus & panel shortcuts (DI14)
+
+- Focus `<markmap-view>` automatically on desktop when entering Editing mode via **Chỉnh sửa node** so keyboard shortcuts (`Arrow*`, `Tab`, `Enter`, `F2`, `Space`, `/`, `Ctrl/Cmd+Z`, `Ctrl/Cmd+S`) work immediately without an extra canvas click.
+- Handle `Ctrl/Cmd+S` (`save`/`export`) across the entire Editing panel, including inline node text fields and toolbar buttons, and support `Ctrl/Cmd+Z`, `Ctrl/Cmd+Shift+Z`/`Ctrl/Cmd+Y`, and `/` when focus is on toolbar buttons without stealing native text-input undo or typing.
+
 ## Unreleased — Keyboard branch fold/unfold, Reading/Markdown Ctrl+S & mobile focus (DI13)
 
 - Add `Space` shortcut in Editing mode to collapse/expand (`toggleFold`) the currently selected branch without leaving the keyboard.

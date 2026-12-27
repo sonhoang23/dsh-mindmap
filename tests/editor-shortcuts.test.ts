@@ -1,5 +1,5 @@
 import {describe,expect,it} from 'vitest'
-import {editorShortcut,isTap,readingShortcut} from '../src/client/editor-shortcuts.ts'
+import {editingPanelShortcut,editorShortcut,isTap,readingShortcut} from '../src/client/editor-shortcuts.ts'
 describe('editor keyboard and pointer policy',()=>{
   it('maps edit shortcuts without stealing Tab or IME',()=>{
     expect(editorShortcut({key:'F2'})).toBe('rename')
@@ -39,6 +39,21 @@ describe('editor keyboard and pointer policy',()=>{
     expect(readingShortcut({key:'/',defaultPrevented:true})).toBeUndefined()
     expect(readingShortcut({key:'Process'})).toBeUndefined()
     expect(readingShortcut({key:'Escape'})).toBeUndefined()
+  })
+  it('maps Editing panel shortcuts across toolbar buttons and inline inputs without stealing text undo',()=>{
+    expect(editingPanelShortcut({key:'s',ctrlKey:true},false)).toBe('save')
+    expect(editingPanelShortcut({key:'S',metaKey:true},true)).toBe('save')
+    expect(editingPanelShortcut({key:'s',ctrlKey:true,shiftKey:true},true)).toBeUndefined()
+    expect(editingPanelShortcut({key:'z',ctrlKey:true},false)).toBe('undo')
+    expect(editingPanelShortcut({key:'z',ctrlKey:true,shiftKey:true},false)).toBe('redo')
+    expect(editingPanelShortcut({key:'y',metaKey:true},false)).toBe('redo')
+    expect(editingPanelShortcut({key:'z',ctrlKey:true},true)).toBeUndefined()
+    expect(editingPanelShortcut({key:'y',ctrlKey:true},true)).toBeUndefined()
+    expect(editingPanelShortcut({key:'/'},false)).toBe('pickNode')
+    expect(editingPanelShortcut({key:'/'},true)).toBeUndefined()
+    expect(editingPanelShortcut({key:'Enter'},false)).toBeUndefined()
+    expect(editingPanelShortcut({key:' '},false)).toBeUndefined()
+    expect(editingPanelShortcut({key:'s',ctrlKey:true,isComposing:true},false)).toBeUndefined()
   })
   it('rejects pan or multipointer gestures as taps',()=>{
     expect(isTap({x:0,y:0},{x:3,y:4},false)).toBe(true)

@@ -36,7 +36,7 @@ import { executeNodeCommand } from './node-editor.ts'
 import type { NodeCommand } from './node-editor.ts'
 import { NodeEditorUI, NodePickerMenu } from './node-editor-ui.tsx'
 import type { EditorRequest } from './node-editor-ui.tsx'
-import { editorShortcut, isTap, readingShortcut } from './editor-shortcuts.ts'
+import { editingPanelShortcut, editorShortcut, isTap, readingShortcut } from './editor-shortcuts.ts'
 import { directionalNode, dropPosition } from './editor-geometry.ts'
 import type { Direction, DropPreview, EditorGeometry } from './editor-geometry.ts'
 import type { Markmap } from '@markmap/view'
@@ -339,7 +339,9 @@ export function MindmapPanel(props: MindmapPanelProps) {
   const toggleEditor = () => {
     if(directForm.current||!allowLeaveForm())return
     formActive.current=false
-    history.breakGroup();setEditing(value=>!value);setSelectedLink(undefined);setEditorRequest(undefined)
+    const next=!editing
+    history.breakGroup();setEditing(next);setSelectedLink(undefined);setEditorRequest(undefined)
+    if (next && !compact && view === 'mindmap') window.requestAnimationFrame(() => mapRef.current?.focus({ preventScroll: true }))
   }
   const [autoPersist, setAutoPersist] = useState(Boolean(props.onPersistState))
   const [rememberPosition, setRememberPosition] = useState(true)
@@ -1727,7 +1729,18 @@ export function MindmapPanel(props: MindmapPanelProps) {
   )
 
   const handlePanelKeyDown = (event: React.KeyboardEvent<HTMLDivElement>) => {
-    if (editing) return
+    const target = event.target
+    const inEditableControl = target instanceof HTMLElement && (/^(INPUT|TEXTAREA|SELECT)$/.test(target.tagName) || target.isContentEditable)
+    if (editing) {
+      if (view !== 'mindmap') return
+      const shortcut = editingPanelShortcut(event.nativeEvent, inEditableControl)
+      if (!shortcut) return
+      if (shortcut === 'pickNode' && (directForm.current || relationPanel)) return
+      event.preventDefault()
+      event.stopPropagation()
+      setEditorRequest(prev => ({ action: shortcut, sequence: (prev?.sequence ?? 0) + 1 }))
+      return
+    }
     const shortcut = readingShortcut(event.nativeEvent)
     if (!shortcut) return
     if (shortcut === 'save') {
@@ -1741,8 +1754,7 @@ export function MindmapPanel(props: MindmapPanelProps) {
       return
     }
     if (view !== 'mindmap' || readingPicker) return
-    const target = event.target
-    if (target instanceof HTMLElement && (/^(INPUT|TEXTAREA|SELECT)$/.test(target.tagName) || target.isContentEditable)) return
+    if (inEditableControl) return
     if (shortcut === 'pickNode') {
       event.preventDefault()
       event.stopPropagation()

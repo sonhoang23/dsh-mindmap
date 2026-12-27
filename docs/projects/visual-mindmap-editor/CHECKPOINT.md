@@ -1,11 +1,11 @@
 # MM-EDITOR — Resume checkpoint
 
 ## Current state
-- Date: 2026-12-27
+- Date: 2026-12-28
 - Branch: main
 - Reviewed implementation baseline: 9cccd8b0555e2126b4a08f3208a8ed1a9f8c5e94
-- Latest verified implementation: 06f94e2 (plus DI13: Space fold/unfold in Editing mode, Ctrl/Cmd+S save/export in Reading & Markdown views, and compact Reading picker focus restore)
-- Last completed work: Added `Space` (`toggleFold`) in Editing mode to collapse/expand the selected branch, extended `readingShortcut` with `Ctrl+S`/`Cmd+S` (`save`) for Reading mode and raw Markdown editor, and fixed `focusReadingPickerTrigger()` on compact/mobile viewports to focus `mobileMenuButtonRef`. Rebuilt `lib/client.js` and updated `tests/editor-shortcuts.test.ts`, docs, and changelog. DI6–DI13 and DI-A01–DI-A17 remain `LIVE_PENDING` on real desktop/mobile DSH.
+- Latest verified implementation: 4b1c1fd (plus DI14: automatic desktop canvas focus on entering Editing mode and panel-wide Editing `Ctrl+S`/`Ctrl+Z`/`Ctrl+Y`/`/` shortcuts)
+- Last completed work: Added automatic desktop `<markmap-view>` focus when entering Editing mode via **Chỉnh sửa node**, and added `editingPanelShortcut` in `src/client/editor-shortcuts.ts` + `handlePanelKeyDown` in `src/client/preview.tsx` so `Ctrl+S`/`Cmd+S` works across inline node inputs and toolbar buttons and `Ctrl+Z`/`Ctrl+Y`/`/` work on toolbar buttons without stealing native input undo. Rebuilt `lib/client.js` and updated `tests/editor-shortcuts.test.ts`, docs, and changelog. DI6–DI14 and DI-A01–DI-A18 remain `LIVE_PENDING` on real desktop/mobile DSH.
 - Task status: 17/34 DONE, 16/34 LIVE_PENDING, 1/34 BLOCKED (release gate). LIVE_PENDING includes live-only tasks, not completed acceptance.
 - Current phase: MM-DIRECT DI1–DI6 source complete / LIVE_PENDING; desktop/mobile acceptance and release review outstanding.
 - Next task: retest DI6 and remaining DI-A01–DI-A09 on desktop and real mobile; record evidence. Do not mark mobile accepted.
@@ -233,3 +233,11 @@ Owner approved scoped relation IDs/metadata in Markdown. See [Connected Mindmap 
 - Implemented DI13: added `'toggleFold'` (`Space` when a node is selected) in `src/client/editor-shortcuts.ts` and `mm.setFoldedIds(..., { animate: true })` handling in `src/client/preview.tsx`; added `'save'` (`Ctrl+S`/`Cmd+S`) to `readingShortcut` and `handlePanelKeyDown` for Reading and Markdown views; updated `focusReadingPickerTrigger()` for compact viewports; expanded `tests/editor-shortcuts.test.ts`; updated `README.md`, `README.vi.md`, `CHANGELOG.md`, `DIRECT-INTERACTION.md`, `ACCEPTANCE.md`, and `TASKS.md`.
 - Verification: `pnpm run check` passed (`tsc --noEmit`, 210/210 Vitest tests across 30 files, `tsdown` build, and `scripts/check-client-bundle.mjs` bundle audit); `lib/client.js` rebuilt.
 - Limitations / blockers: Computer Use (`cua`) is unavailable in this session and `scripts/browser-smoke.mjs` requires `MINDMAP_BROWSER_DEPS` (CI), so live DSH desktop/mobile/screen-reader acceptance (`DI-A01`–`DI-A17`, `P21`) remains `LIVE_PENDING`.
+
+## 2026-12-28 — DI14 Editing-mode canvas focus & panel shortcuts
+
+- Started clean on `main` at `4b1c1fd` (in sync with `origin/main` after `git fetch origin`). Baseline `pnpm run check` passed 210/210 tests across 30 files.
+- UX/source audit found: (1) clicking **Chỉnh sửa node** (`toggleEditor`) on desktop left focus on the toolbar button instead of `<markmap-view>`, so canvas shortcuts (`Arrow*`, `Tab`, `Enter`, `F2`, `Space`, `/`, `Ctrl+Z`, `Ctrl+S`) did not work until clicking the canvas; (2) `handlePanelKeyDown` returned early when `editing` was true, so `Ctrl+S`/`Cmd+S` inside an inline node `<textarea>` or on toolbar buttons triggered the browser's Save Page dialog, and `Ctrl+Z`/`Ctrl+Y`/`/` on toolbar buttons did nothing.
+- Implemented DI14: updated `toggleEditor` in `src/client/preview.tsx` to focus `mapRef.current` on desktop when entering Editing mode; added `editingPanelShortcut` in `src/client/editor-shortcuts.ts` and wired it into `handlePanelKeyDown` (`save` across inputs and toolbar controls; `undo`/`redo`/`pickNode` on non-input controls); added unit tests in `tests/editor-shortcuts.test.ts`; updated `README.md`, `README.vi.md`, `CHANGELOG.md`, `DIRECT-INTERACTION.md`, `ACCEPTANCE.md`, and `TASKS.md`.
+- Verification: `pnpm run check` passed (`tsc --noEmit`, 211/211 Vitest tests across 30 files, `tsdown` build, and `scripts/check-client-bundle.mjs` bundle audit); `lib/client.js` rebuilt.
+- Limitations / blockers: Computer Use (`cua`) is unavailable in this session and `scripts/browser-smoke.mjs` requires `MINDMAP_BROWSER_DEPS` (CI), so live DSH desktop/mobile/screen-reader acceptance (`DI-A01`–`DI-A18`, `P21`) remains `LIVE_PENDING`.

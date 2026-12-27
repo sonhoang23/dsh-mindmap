@@ -45,6 +45,22 @@ export function readingShortcut(e: KeyInput): ReadingShortcut | undefined {
   if (mod || e.altKey || e.shiftKey) return
   if (e.key === '/') return 'pickNode'
 }
+export type EditingPanelShortcut = 'save' | 'undo' | 'redo' | 'pickNode'
+/** Panel-level Editing shortcuts when focus is outside `<markmap-view>`. */
+export function editingPanelShortcut(e: KeyInput, inEditableControl: boolean): EditingPanelShortcut | undefined {
+  if (e.isComposing || e.defaultPrevented || e.key === 'Process') return
+  const mod = e.ctrlKey || e.metaKey
+  const key = e.key.toLowerCase()
+  if (mod && !e.altKey) {
+    if (!e.shiftKey && key === 's') return 'save'
+    if (inEditableControl) return
+    if (key === 'z') return e.shiftKey ? 'redo' : 'undo'
+    if (key === 'y') return 'redo'
+    return
+  }
+  if (inEditableControl || mod || e.altKey || e.shiftKey) return
+  if (key === '/') return 'pickNode'
+}
 export function isTap(start: {x:number;y:number}, end:{x:number;y:number}, multiple: boolean, threshold = 8) {
   return !multiple && Math.hypot(end.x-start.x,end.y-start.y) <= threshold
 }

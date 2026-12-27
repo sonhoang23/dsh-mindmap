@@ -17,6 +17,7 @@
 | DI11 | Keyboard-navigable picker and move target listboxes | LIVE_PENDING |
 | DI12 | Reading-mode node search, multi-word filtering, Escape fix | LIVE_PENDING |
 | DI13 | Keyboard branch fold/unfold (`Space`), Reading/Markdown `Ctrl+S`, compact focus restore | LIVE_PENDING |
+| DI14 | Editing-mode automatic canvas focus & panel-wide `Ctrl+S` / `Ctrl+Z` / `/` shortcuts | LIVE_PENDING |
 | DI-A13 | Viewport-only persistence without renderer redraw | LIVE_PENDING |
 
 Design: public screenRect and render/zoom/fold events drive CSS-pixel overlay. No shadow DOM edits. New node is provisional until valid text is applied, so cancel leaves Markdown/undo untouched. Leaf deletion without dialog, subtree deletion still confirms; undo available. Escape deselects canvas, then Tab traverses normally; inputs preserve native focus/IME. Keep advanced functions hidden in more menu and accessible picker available. Drag begins on dedicated handle, not canvas body, to preserve pan and pinch. All live interaction still requires DSH acceptance.
@@ -57,3 +58,7 @@ Extracts `NodePickerMenu` so Reading mode (`!editing`) also exposes **Tìm node*
 ## DI13 — Keyboard branch fold/unfold, Reading/Markdown Ctrl+S & compact focus restore
 
 Adds `Space` (`toggleFold`) in `editorShortcut` so keyboard users in Editing mode can collapse/expand the selected node's branch via `mm.setFoldedIds`, extends `readingShortcut` with `Ctrl+S`/`Cmd+S` (`save`) for both Reading mode and the raw Markdown editor, and restores focus to `mobileMenuButtonRef` on compact/mobile viewports after using Reading-mode **Tìm node**. Automated typecheck, unit tests, build, and bundle audit pass; live DSH/device acceptance remains pending.
+
+## DI14 — Editing-mode canvas focus & panel shortcuts
+
+Focuses `<markmap-view>` on desktop when entering Editing mode via **Chỉnh sửa node** so canvas keyboard shortcuts work immediately, and adds `editingPanelShortcut` so `Ctrl+S`/`Cmd+S` (across inline node inputs and toolbar controls) and `Ctrl+Z`/`Ctrl+Y`/`/` (on non-input toolbar controls) work without triggering the browser Save Page dialog or stealing native input undo. Automated typecheck, unit tests, build, and bundle audit pass; live DSH/device acceptance remains pending.
